@@ -2,6 +2,7 @@
 #define AppVersion "0.7.0"
 #endif
 [Setup]
+#include "signing.iss"
 UninstallDisplayIcon={code:InstalledAppIcon}
 AppId={{7412358D-0556-4978-AEA4-8297976D4992}
 AppName=MGC YFC Operations

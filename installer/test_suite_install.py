@@ -16,6 +16,11 @@ with tempfile.TemporaryDirectory(prefix='retail-suite-') as folder:
   assert result.returncode in (0,3010),(selection,result.returncode)
   for path,digest in sentinels:assert hashlib.sha256(path.read_bytes()).hexdigest()==digest,(selection,path)
  for path in (server/'MGC YFC Operations Server.exe',office/'CoastYouth Retail OFFICE.exe',desk/'MGC YFC Point of Sale.exe',ops/'CoastYouth Retail STORE OPS.exe'):assert path.is_file(),path
+ # Inspect the actual installed payload, including the generated uninstallers.
+ # A signed outer installer alone is insufficient for Smart App Control.
+ for directory in (server,office,desk,ops):
+  subprocess.run(['pwsh','-NoProfile','-NonInteractive','-File',str(root/'installer/signing/sign-files.ps1'),
+                  '-Directory',str(directory),'-VerifyOnly'],check=True,timeout=240)
  for exe in (office/'CoastYouth Retail OFFICE.exe',desk/'MGC YFC Point of Sale.exe',ops/'CoastYouth Retail STORE OPS.exe'):
   assert subprocess.run([str(exe),'--smoke-test'],env=env,timeout=60).returncode==0
 print('PASS Server/OFFICE/POS/Custom suite installation and repeat installation preserve server data and all three client settings')

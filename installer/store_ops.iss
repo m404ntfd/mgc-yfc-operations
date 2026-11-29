@@ -1,4 +1,5 @@
 [Setup]
+#include "signing.iss"
 UninstallDisplayIcon={app}\CoastYouth Retail STORE OPS.exe
 AppId={{A302D8B1-4C13-4DED-9B51-E64922F1A973}
 AppName=CoastYouth Retail STORE OPS

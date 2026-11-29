@@ -32,6 +32,7 @@ jobs:
       - run: python -m unittest test_application_connection_settings test_connection_preferences
       - run: python -m unittest test_installer_registration
       - run: python -m unittest test_desktop_update_security
+      - run: python -m unittest test_release_signing
       - run: python -m unittest test_desk_connection test_register_shifts test_online_requests
       - run: python -m unittest test_clover_connection test_clover_setup
       - run: python -m unittest test_cash_advances test_thrift_retail.ThriftTests test_retail_stores.StoreTests test_pickup_followup.PickupTests test_hr_catalog test_catalog_hierarchy test_hr_browser test_hr_completion test_hr_formats test_hr_sources
@@ -130,8 +131,38 @@ jobs:
   windows-installer:
     needs: [test, mobile-browser, giving]
     runs-on: windows-latest
+    environment: release-signing
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SIGNING_ENDPOINT: ${{ vars.SIGNING_ENDPOINT }}
+      SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
+      SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
+      SIGNING_PUBLISHER: ${{ vars.SIGNING_PUBLISHER }}
     steps:
       - uses: actions/checkout@v4
+      - name: Require a configured publisher before building a release
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          foreach ($name in 'SIGNING_ENDPOINT','SIGNING_ACCOUNT','SIGNING_PROFILE','SIGNING_PUBLISHER','AZURE_CLIENT_ID','AZURE_TENANT_ID','AZURE_SUBSCRIPTION_ID') {
+            if (-not [Environment]::GetEnvironmentVariable($name)) { throw "Missing $name. Configure release-signing; unsigned releases are not permitted." }
+          }
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Prepare Microsoft Artifact Signing
+        shell: pwsh
+        run: ./installer/signing/initialize.ps1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -144,9 +175,9 @@ jobs:
       - run: python test_retail_office_native.py
       - run: python test_store_ops_native.py
       - run: python assets/create_icon.py
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon assets/remote.ico --add-data "assets/remote.ico:assets" --paths . --name "MGC YFC Operations Remote Manager" remote/remote_manager.py
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon assets/dispatch.ico --add-data "assets/dispatch.ico:assets" --add-data "assets/dispatch.png:assets" --hidden-import pystray._win32 --name "MGC YFC Operations Server" server_desktop.py
-      - run: python -m PyInstaller --noconfirm --clean --onefile --console --icon assets/dispatch.ico --add-data "assets/dispatch.ico:assets" --add-data "assets/dispatch.png:assets" --hidden-import pystray._win32 --name "MGC YFC Operations Server Console" server_desktop.py
+      - run: python installer/build_signed_app.py remote
+      - run: python installer/build_signed_app.py server
+      - run: python installer/build_signed_app.py console
       - name: Verify Remote Manager and restore utility startup
         shell: pwsh
         run: |
@@ -156,10 +187,10 @@ jobs:
             if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "Remote Manager smoke test timed out" }
             if ($p.ExitCode -ne 0) { throw "Remote Manager smoke test failed" }
           }
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon assets/desk.ico --name "MGC YFC Point of Sale" pos_desktop.py
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon assets/office.ico --name "CoastYouth Retail OFFICE" office_desktop.py
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon assets/store-ops.ico --name "CoastYouth Retail STORE OPS" store_ops_desktop.py
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon assets/remote.ico --name "CoastYouth Retail Computer Registration" computer_setup.py
+      - run: python installer/build_signed_app.py desk
+      - run: python installer/build_signed_app.py office
+      - run: python installer/build_signed_app.py ops
+      - run: python installer/build_signed_app.py registration
       - name: Verify computer registration wizard
         shell: pwsh
         run: |
@@ -176,6 +207,9 @@ jobs:
           $p = Start-Process -WindowStyle Hidden -FilePath 'dist/MGC YFC Point of Sale.exe' -ArgumentList '--smoke-test' -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw 'POS launcher test failed' }
       - run: python installer/prepare_runtime.py
+      - name: Sign and verify the separately installed server runtime
+        shell: pwsh
+        run: ./installer/signing/sign-files.ps1 -Directory runtime
       - run: python build_release.py
       - name: Verify populated release upgrade and rollback
         shell: pwsh
@@ -186,22 +220,12 @@ jobs:
           $env:RETAIL_BASE_SOURCE = $baseline
           python test_retail_release_upgrade.py
           if ($LASTEXITCODE -ne 0) { throw 'Populated data-preservation check failed' }
-      - name: Build unified installer
+      - name: Build signed installers and verify installed launchers
         shell: pwsh
         run: |
           $compiler = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
           if (-not (Test-Path $compiler)) { choco install innosetup --yes --no-progress }
-          $version = (Get-Content VERSION).Trim()
-          & $compiler "/DAppVersion=$version" installer/setup.iss
-          if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
-          & $compiler installer/pos.iss
-          if ($LASTEXITCODE -ne 0) { throw "POS installer build failed" }
-          & $compiler installer/office.iss
-          if ($LASTEXITCODE -ne 0) { throw "OFFICE installer build failed" }
-          & $compiler installer/store_ops.iss
-          if ($LASTEXITCODE -ne 0) { throw "STORE OPS installer build failed" }
-          & $compiler "/DAppVersion=$version" installer/suite.iss
-          if ($LASTEXITCODE -ne 0) { throw "Computer setup installer build failed" }
+          ./installer/build_signed_installers.ps1
           $officeInstall = Join-Path $env:RUNNER_TEMP 'OfficeInstallTest'
           $p = Start-Process -WindowStyle Hidden -FilePath 'dist/CoastYouth-Retail-OFFICE-Setup-v1.21.0.exe' -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$officeInstall") -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw 'OFFICE install failed' }
@@ -237,6 +261,12 @@ jobs:
           }
           python installer/smoke_install.py "$install"
           if ($LASTEXITCODE -ne 0) { throw "Installed server test failed" }
+      - name: Final installer signature gate
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -LiteralPath dist -Filter '*-Setup-*.exe')
+          if ($files.Count -ne 5) { throw 'Expected five signed release installers.' }
+          ./installer/signing/sign-files.ps1 -Files $files.FullName -VerifyOnly -FirstParty
       - uses: actions/upload-artifact@v4
         with:
           name: dispatch-release

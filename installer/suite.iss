@@ -2,6 +2,7 @@
 #define AppVersion "0.49.0"
 #endif
 [Setup]
+#include "signing.iss"
 AppId={{2F34FB97-834C-4672-B7F2-E5463D1A3A0A}
 AppName=CoastYouth Retail Computer Setup
 AppVersion={#AppVersion}
