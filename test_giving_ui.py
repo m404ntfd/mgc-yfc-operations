@@ -12,7 +12,7 @@ try:
   b=pw.chromium.launch(**({'executable_path':os.environ['TEST_CHROMIUM']} if os.environ.get('TEST_CHROMIUM') else {}))
   p=b.new_page(viewport={'width':1440,'height':1000});errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
   p.goto(f'http://127.0.0.1:{f.port}/office');p.locator('#login [name=name]').fill('Admin');p.locator('#login [name=password]').fill('testpassword');p.locator('#login button').click()
-  expect(p.locator('#officeTiles [data-office-category]')).to_have_count(7)
+  expect(p.locator('#officeTiles [data-office-category]')).to_have_count(8)
   expect(p.locator('#officeStatusBar')).to_contain_text('Signed in: Admin')
   expect(p.locator('#officeStatusBar')).to_have_attribute('data-state','connected')
   assert p.locator('.workspace').bounding_box()['y']+p.locator('.workspace').bounding_box()['height'] <= p.locator('#officeStatusBar').bounding_box()['y']+1

@@ -77,81 +77,154 @@ jobs:
           fi
           printf 'Acquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nAcquire::Retries "2";\n' | sudo tee /etc/apt/apt.conf.d/80download-timeouts
       - run: python -m playwright install --with-deps chromium webkit
+        id: install-browsers
         timeout-minutes: 15
       - run: python test_mobile.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_purpose_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_revision28.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_revision29_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_page_colors_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_receipt_assignment_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_receipts_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_roles_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_comms_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_workforce_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_schedule_redesign_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_update_connections_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_user_settings_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_update_coordination_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_activity_controller_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_pos_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_pos_product_start_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_store_checkout_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_product_tax_checkout_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_desk_touch_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python -m unittest test_training.TrainingTests test_terminal_devices.TerminalDeviceTests test_update_policy
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_desk_experience_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_desk_focus_menu_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_desk_connection_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_register_shifts_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_desk_tools_completion_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_checkout_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_checkout_roundup_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_checkout_focus_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_terminal_removal_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python -m unittest test_checkout
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_pos_kiosk_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_clover_setup_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_pos_credit_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_retail_office_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python -m unittest test_retail_terminals test_retail_workflows test_retail_finance test_customer_services test_office_expansion
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_retail_terminals_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_retail_workflows_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_customer_services_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_thrift_retail_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_retail_stores_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_cash_advances_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_pickup_followup_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_security_reports_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_hr_catalog_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_catalog_hierarchy_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_setup_list_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_search_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_navigation_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_hr_browser_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_hr_sources_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_expansion_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_store_ops_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_request_photos_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_online_requests_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_terminal_registration_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_terminal_recovery_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_connection_status_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_connection_policy_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_pos_redesign_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_daily.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_login.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_mobile_intro.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_mobile_autoplay.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
         env:
           TEST_WEBKIT: '1'
       - run: python test_desktop_links.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_sections.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_receipt_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_security_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_appearance.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_theme_contrast.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_settings_revision.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_video_status.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
   windows-installer:
     if: github.event_name != 'pull_request'
     needs: [test, mobile-browser, giving, upgrade-preservation]
