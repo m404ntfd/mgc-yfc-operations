@@ -1,5 +1,6 @@
 """Safety checks for signing, without a cloud account or real signing charges."""
 import io
+import json
 import os
 from pathlib import Path
 import shutil
@@ -11,6 +12,7 @@ from unittest.mock import patch
 
 from installer import signing_bundle as signing
 from installer.build_signed_app import APPLICATIONS, spec_source
+from installer.release_policy import unsigned_release
 
 
 def pe_bytes(tail=b'fixture'):
@@ -32,6 +34,24 @@ class FakeArchive:
 
 
 class SigningTests(unittest.TestCase):
+    def test_unsigned_authorization_applies_only_to_its_exact_version(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);(root/'installer').mkdir();(root/'VERSION').write_text('0.68.0')
+            self.assertFalse(unsigned_release(root))
+            policy=root/'installer/release_policy.json'
+            policy.write_text(json.dumps(dict(unsigned_version='0.68.0',authorized_on='2026-12-01',reason='Owner authorization')))
+            self.assertTrue(unsigned_release(root))
+            (root/'VERSION').write_text('0.69.0');self.assertFalse(unsigned_release(root))
+            policy.write_text('{"unsigned_version":"*"}')
+            with self.assertRaises(ValueError):unsigned_release(root)
+
+    def test_explicit_unsigned_specs_keep_packaging_and_disable_binary_rewriting(self):
+        for key in APPLICATIONS:
+            source=spec_source(key,signed=False);compile(source,'<authorized unsigned spec>','exec')
+            self.assertIn('strip=False, upx=False',source)
+            self.assertNotIn('a.binaries = sign_toc',source)
+            self.assertNotIn('a.datas = sign_toc',source)
+
     def test_stages_dependencies_without_changing_originals_and_preserves_destinations(self):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)

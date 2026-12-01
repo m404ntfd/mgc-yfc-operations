@@ -110,10 +110,11 @@ def extract_native_payloads(reader, directory):
     return paths
 
 
-def verify_bundle(executable):
+def verify_bundle(executable, *, signatures=True):
     from PyInstaller.archive.readers import CArchiveReader
     parent = ROOT / 'build' / 'signature-verification'
     parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=parent) as directory:
         paths = extract_native_payloads(CArchiveReader(str(executable)), directory)
-        sign_files(paths, verify_only=True)
+        if signatures:
+            sign_files(paths, verify_only=True)

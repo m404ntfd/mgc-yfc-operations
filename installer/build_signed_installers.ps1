@@ -8,13 +8,19 @@ $pwsh = (Get-Command pwsh -ErrorAction Stop).Source
 $signCommand = '$q' + $pwsh + '$q -NoProfile -NonInteractive -File $q' + $signScript + '$q -FirstParty -Files $f'
 $version = (Get-Content -LiteralPath VERSION -Raw).Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release version.' }
+$mode = & python installer/release_policy.py
+if ($LASTEXITCODE -ne 0 -or $mode -notin @('signed','unsigned')) { throw 'Release authorization could not be checked.' }
 & python installer/build_signed_app.py verify-all
-if ($LASTEXITCODE -ne 0) { throw 'The application payload signature gate failed.' }
-& $signScript -Directory runtime -VerifyOnly
+if ($LASTEXITCODE -ne 0) { throw 'The application payload check failed.' }
+if ($mode -eq 'signed') { & $signScript -Directory runtime -VerifyOnly }
 foreach ($definition in 'setup','pos','office','store_ops','suite') {
-    & $compiler "/DAppVersion=$version" ("/Scoastyouth=" + $signCommand) "installer/$definition.iss"
-    if ($LASTEXITCODE -ne 0) { throw "Signed $definition installer build failed." }
+    if ($mode -eq 'signed') {
+        & $compiler "/DAppVersion=$version" ("/Scoastyouth=" + $signCommand) "installer/$definition.iss"
+    } else {
+        & $compiler "/DAppVersion=$version" '/DAuthorizedUnsignedRelease=1' "installer/$definition.iss"
+    }
+    if ($LASTEXITCODE -ne 0) { throw "$definition installer build failed." }
 }
 $installers = @(Get-ChildItem -LiteralPath dist -File -Filter '*-Setup-*.exe')
-if ($installers.Count -ne 5) { throw 'Expected exactly five current signed installers in dist.' }
-& $signScript -Files $installers.FullName -VerifyOnly -FirstParty
+if ($installers.Count -ne 5) { throw 'Expected exactly five current installers in dist.' }
+if ($mode -eq 'signed') { & $signScript -Files $installers.FullName -VerifyOnly -FirstParty }

@@ -79,7 +79,7 @@ def run():
    limited.locator('#officeTiles [data-office-category=staff]').click();expect(limited.locator('#officeGroups button')).to_have_count(1)
    expect(limited.locator('#officeTiles [data-office-action=roles]')).to_have_count(0)
    limited.locator('#officeTiles [data-office-action=users]').click();expect(limited.locator('#officeUserRows')).to_be_visible()
-   limited.locator('#signOut').click();login(limited,'Employee');expect(limited.locator('#officeHeading')).to_have_text('OFFICE settings')
+   limited.locator('#signOut').click();expect(limited.locator('#auth')).to_be_visible();login(limited,'Employee');expect(limited.locator('#officeHeading')).to_have_text('OFFICE settings')
    desk=b.new_page();desk.goto(f'http://127.0.0.1:{f.port}/pos');expect(desk.locator('#officeNavigation')).to_have_count(0)
    assert not errors,errors;b.close()
   print('PASS focused groups, full tool coverage, search paths, navigation guards, permissions, catalog preservation, themes and widths.')

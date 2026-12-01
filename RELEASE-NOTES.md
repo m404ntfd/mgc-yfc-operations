@@ -38,7 +38,7 @@ Update the Operations server first. It supplies the scheduling screens to the we
 
 Install the server component of the all-in-one package once to add the local PDF preview library. Core web updates remain compatible with the existing updater size limit. Without the PDF library, images still preview and print, and PDFs offer Save copy for opening and printing in a PDF application. Later web updates retain the installed library.
 
-**Release preparation status:** Publication is pending Microsoft Artifact Signing setup and the first verified signed Windows build. The release process does not publish unsigned applications or installers. No v0.68.0 installer is available until those checks pass.
+**Publisher signing:** The owner authorized this v0.68.0 release without Microsoft signing on December 1, 2026 while Azure support is pending. These applications and installers are unsigned, so Windows Smart App Control may still block them. This release does not change Windows protection settings. The exception applies only to v0.68.0; future versions require signing unless separately authorized.
 
 ## Data preservation
 

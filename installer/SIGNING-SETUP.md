@@ -68,7 +68,9 @@ Repository: `m404ntfd/mgc-yfc-operations`.
 
 ## Build and release behavior
 
-- The release job refuses to proceed when its signing configuration is missing.
+- The release job requires signing configuration by default. The owner authorized
+  v0.68.0 without signing on December 1, 2026. `release_policy.json` records that
+  exact-version exception; changing VERSION automatically restores required signing.
 - `azure/login` obtains a short-lived identity token through GitHub OIDC.
 - Microsoft Artifact Signing Client 1.0.151 and x64 Windows SDK SignTool are used
   with .NET 10. The Microsoft tools' signatures are checked before use.
@@ -84,7 +86,8 @@ Repository: `m404ntfd/mgc-yfc-operations`.
   installers are signed before they are bundled in Computer Setup.
 - Signatures require Windows trust validation and a timestamp. Newly signed and
   first-party files must match the approved publisher. Test/lifetime-only
-  certificates are rejected. There is no production unsigned fallback.
+  certificates are rejected. Missing signing configuration never silently switches
+  to unsigned packaging; only the explicit version authorization permits that mode.
 - Actual installed files and the final five installer assets are checked again.
   Existing data-preservation, populated upgrade, backup, and rollback tests remain.
 - No signing keys, account passwords, business records, or databases are packaged.
