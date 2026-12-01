@@ -30,6 +30,13 @@ def run():
    office_setting(page,'receipt-accounting').click();frame=page.frame_locator('#officeReceiptsFrame');expect(frame.locator('#receipts')).to_be_visible();expect(frame.locator('#receiptCategoriesOpen')).to_be_hidden()
    frame.get_by_role('button',name='Receipt reports',exact=True).click();expect(frame.locator('#receiptHistoryResults')).to_contain_text('Uploaded by Admin');expect(frame.locator('#receiptHistoryScope')).to_have_value('all')
    frame.locator('a[href="/api/receipt-file/'+'a'*32+'"]').click();expect(frame.locator('#receiptViewer img')).to_be_visible();expect(frame.locator('[data-receipt-print]')).to_be_enabled();assert len(page.context.pages)==1
+   for theme in ['midnight','harbor-blue','glass-teal']:
+    page.locator('body').evaluate('(el,theme)=>el.dataset.retailTheme=theme',theme)
+    expected=page.locator('body').evaluate("el=>getComputedStyle(el).getPropertyValue('--rt-text').trim()")
+    expect(frame.locator('body')).to_have_attribute('data-retail-theme',theme)
+    assert frame.locator('body').evaluate("el=>getComputedStyle(el).getPropertyValue('--rt-text').trim()")==expected
+    contrast=frame.locator('#receiptViewerStatus').evaluate("""el=>{const lum=color=>{const rgb=color.match(/[\\d.]+/g).slice(0,3).map(x=>{const c=Number(x)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4});return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722};const a=lum(getComputedStyle(el).color),b=lum(getComputedStyle(el.closest('dialog')).backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)}""")
+    assert contrast>=4.5,(theme,contrast)
    with page.expect_download() as download:frame.locator('[data-receipt-save]').click()
    assert Path(download.value.path()).read_bytes()==png
    frame.locator('[data-receipt-print]').click();expect(frame.locator('#receiptAttachmentPrint img')).to_have_count(1)

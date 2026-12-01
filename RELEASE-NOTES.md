@@ -25,7 +25,7 @@ Employee Home brings existing scheduling, timekeeping, requests, and messages in
 ## Installation and automatic updates
 
 - OFFICE includes **Accounting → Receipts & Accounting** for administrators and staff with permission to view all users' receipts. It uses the same receipts, reimbursement requests, reports, and permissions as Operations.
-- Receipt images and PDFs open inside the signed-in application, with **Save copy** and **Print receipt**. Files no longer depend on a separate browser's sign-in. PDF previews stay on the Operations server and can print all pages.
+- Receipt images and PDFs open inside the signed-in application, with **Save copy** and **Print receipt**. Files no longer depend on a separate browser's sign-in. PDF previews render locally in the application and can print all pages, without sending receipts to an outside viewer.
 - Receipt category maintenance remains administrator-only. Existing employee receipt ownership and other access restrictions remain enforced by the server.
 - Desktop updates wait for the installed application file to be released before replacing it. If another window or process still holds it, the update stops with instructions to close the application or restart Windows; an **Open installer log** button helps diagnose installer failures. Existing settings backups are retained.
 
