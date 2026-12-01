@@ -7,15 +7,17 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
-from test_server import Tests as F
+# Import the module so unittest does not collect and rerun its TestCase here.
+# The complete server tests already run in their own release-check step.
+import test_server as fixture
 
 class OfficeReceiptTests(unittest.TestCase):
  @classmethod
- def setUpClass(cls):F.setUpClass()
+ def setUpClass(cls):fixture.Tests.setUpClass()
  @classmethod
- def tearDownClass(cls):F.tearDownClass()
+ def tearDownClass(cls):fixture.Tests.tearDownClass()
  def test_shared_access_files_and_unchanged_records(self):
-  call=F.call;call('setup',dict(name='Admin',password='testpassword'))
+  call=fixture.Tests.call;call('setup',dict(name='Admin',password='testpassword'))
   clients={}
   for name in ('Submitter','Accounting','Other'):
    call('user',dict(name=name,password='testpassword'))
@@ -27,11 +29,11 @@ class OfficeReceiptTests(unittest.TestCase):
   ident='a'*32
   self.assertEqual(call('receipt-submit',dict(id=ident,category='Ministry',filename='Original receipt.pdf',body=base64.b64encode(body).decode(),reimbursement_required=True),clients['Submitter'])[0],200)
   def records():
-   with closing(sqlite3.connect(Path(F.tmp.name)/'schedule.db')) as c:
+   with closing(sqlite3.connect(Path(fixture.Tests.tmp.name)/'schedule.db')) as c:
     return {t:c.execute('SELECT * FROM '+t).fetchall() for t in ('receipts','receipt_ownership','receipt_details','receipt_categories','work_periods','work_breaks','jobs','photos')}
   def get(path,client):
    try:
-    with client.open(f'http://127.0.0.1:{F.port}'+path) as r:return r.status,r.headers,r.read()
+    with client.open(f'http://127.0.0.1:{fixture.Tests.port}'+path) as r:return r.status,r.headers,r.read()
    except urllib.error.HTTPError as e:return e.code,e.headers,e.read()
   before=records()
   for name in ('Submitter','Accounting'):
@@ -55,7 +57,7 @@ class OfficeReceiptTests(unittest.TestCase):
  def test_pdf_library_routes_are_local_and_allowlisted(self):
   def get(path):
    try:
-    with urllib.request.urlopen(f'http://127.0.0.1:{F.port}'+path) as r:return r.status,r.headers,r.read()
+    with urllib.request.urlopen(f'http://127.0.0.1:{fixture.Tests.port}'+path) as r:return r.status,r.headers,r.read()
    except urllib.error.HTTPError as e:return e.code,e.headers,e.read()
   status,headers,body=get('/receipt-pdf/pdf.mjs');self.assertEqual(status,200);self.assertIn('javascript',headers['Content-Type']);self.assertIn(b'pdfjs',body)
   self.assertEqual(get('/receipt-pdf/../server.py')[0],404)
