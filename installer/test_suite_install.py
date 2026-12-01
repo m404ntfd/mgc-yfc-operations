@@ -1,6 +1,8 @@
 """Exercise the real role-selection installer in isolated directories on Windows."""
 import hashlib,os,subprocess,tempfile
 from pathlib import Path
+from release_policy import unsigned_release
+from signing_bundle import is_pe, PE_SUFFIXES
 root=Path(__file__).resolve().parents[1]
 setup=root/'dist'/('CoastYouth-Retail-Computer-Setup-v'+(root/'VERSION').read_text().strip()+'.exe')
 with tempfile.TemporaryDirectory(prefix='retail-suite-') as folder:
@@ -19,8 +21,14 @@ with tempfile.TemporaryDirectory(prefix='retail-suite-') as folder:
  # Inspect the actual installed payload, including the generated uninstallers.
  # A signed outer installer alone is insufficient for Smart App Control.
  for directory in (server,office,desk,ops):
-  subprocess.run(['pwsh','-NoProfile','-NonInteractive','-File',str(root/'installer/signing/sign-files.ps1'),
-                  '-Directory',str(directory),'-VerifyOnly'],check=True,timeout=240)
+  if not unsigned_release():
+   subprocess.run(['pwsh','-NoProfile','-NonInteractive','-File',str(root/'installer/signing/sign-files.ps1'),
+                   '-Directory',str(directory),'-VerifyOnly'],check=True,timeout=240)
+  else:
+   native=[p for p in directory.rglob('*') if p.is_file() and p.suffix.lower() in PE_SUFFIXES]
+   assert native,directory
+   for payload in native:
+    with payload.open('rb') as stream:assert is_pe(stream),payload
  for exe in (office/'CoastYouth Retail OFFICE.exe',desk/'MGC YFC Point of Sale.exe',ops/'CoastYouth Retail STORE OPS.exe'):
   assert subprocess.run([str(exe),'--smoke-test'],env=env,timeout=60).returncode==0
 print('PASS Server/OFFICE/POS/Custom suite installation and repeat installation preserve server data and all three client settings')
