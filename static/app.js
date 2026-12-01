@@ -532,8 +532,9 @@ function closeStoreMenu(){$('storeMenu').hidden=true;$('storeMenuButton').setAtt
 document.addEventListener('pointerdown',e=>{if(!$('storeMenu').contains(e.target)&&!$('storeMenuButton').contains(e.target))closeStoreMenu();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeStoreMenu();});
 document.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||isMobileView()||$('storeMenu').hidden)return;const a=$('storeMenu').getBoundingClientRect(),b=$('storeMenuButton').getBoundingClientRect();if(e.clientX<Math.min(a.left,b.left)||e.clientX>Math.max(a.right,b.right)||e.clientY<Math.min(a.top,b.top)||e.clientY>Math.max(a.bottom,b.bottom))closeStoreMenu();});
-$('storeMenuButton').onclick=()=>{const open=$('storeMenu').hidden;$('storeMenu').hidden=!open;$('storeMenuButton').setAttribute('aria-expanded',String(open));};
+$('storeMenuButton').onclick=()=>{headerMenu.open=false;const open=$('storeMenu').hidden;$('storeMenu').hidden=!open;$('storeMenuButton').setAttribute('aria-expanded',String(open));};
 function storeSection(section){
+ if(section==='workforce'){workOpen();return;}
  if(!requireSignIn())return;
  section=section===true?'paging':section===false?'dispatch':section;document.body.classList.remove('settingsView');$('settings').hidden=true;
  $('receiptUpload').hidden=true;if($('receiptHistory'))$('receiptHistory').hidden=true;
@@ -563,12 +564,13 @@ function setSectionHeader(title,section){
  }
  if(section!=='comms'&&!commPanel.hidden){commPanel.hidden=true;commVersion++;$('commPrefsDialog').close();}
  $('currentSection').textContent=title;document.body.dataset.section=section;
+ workDockSync();
  document.querySelector('meta[name="theme-color"]').content=({dispatch:'#b51f2b',paging:'#7a1520',receipts:'#067a06',print:'#073ea6',comms:'#9fcf04',workforce:'#cb04cf'})[section]||'#215baa';applyPageColors();
 }
 let requestedReceipts=false;
 function populateDailySections(preference){
  const choices=$('sectionChoices');choices.replaceChildren();
- for(const id of ['dispatch','paging','receipts','print'])$(id+'Section').hidden=!preference.options.some(o=>o.id===id);
+ for(const id of ['dispatch','paging','receipts','print','workforce'])$(id+'Section').hidden=!preference.options.some(o=>o.id===id);
  for(const option of preference.options){const label=document.createElement('label');label.className='sectionChoice';const input=document.createElement('input');input.type='radio';input.name='section';input.value=option.id;input.required=true;input.checked=option.id===(requestedReceipts?'receipts':preference.section||preference.options[0].id);label.append(input,document.createTextNode(option.label));choices.append(label);}
  $('sectionChoiceError').textContent='';$('sectionDay').textContent=preference.date+' (server calendar day)';
 }
@@ -658,7 +660,7 @@ async function loadReceiptSettings(){
  receiptSettings.hidden=!user?.admin;if(!user?.admin)return;
  try{const r=await api('receipt-categories');$('receiptCodes').value=r.categories.join('\n');await loadReceipts();}catch(e){$('receiptSettingsResult').textContent=e.message;}
 }
-async function loadReceipts(){try{const r=await api('admin/receipts');$('receiptList').innerHTML=r.receipts.map(x=>`<p>${esc(new Date(x.at*1000).toLocaleString())} · ${x.guest_assigned?'Assigned by guest to ':''}${esc(x.actor)} · ${esc(x.category)} · Reimbursement: ${x.reimbursement_required?'Required':'Not required'} · <a href="/api/admin/receipt-file/${esc(x.id)}" target="_blank" rel="noopener">${esc(x.filename)}</a> · Email pending</p>`).join('')||'<p>No receipts submitted.</p>';}catch(e){$('receiptSettingsResult').textContent=e.message;}}
+async function loadReceipts(){try{const r=await api('admin/receipts');$('receiptList').innerHTML=r.receipts.map(x=>`<p>${esc(new Date(x.at*1000).toLocaleString())} · ${x.guest_assigned?'Assigned by guest to ':''}${esc(x.actor)} · ${esc(x.category)} · Reimbursement: ${x.reimbursement_required?'Required':'Not required'} · <a href="/api/admin/receipt-file/${esc(x.id)}" data-filename="${esc(x.filename)}">${esc(x.filename)}</a> · Email pending</p>`).join('')||'<p>No receipts submitted.</p>';}catch(e){$('receiptSettingsResult').textContent=e.message;}}
 $('refreshReceipts').onclick=loadReceipts;
 $('receiptCategoryForm').onsubmit=async e=>{e.preventDefault();try{await api('admin/receipt-categories',{categories:$('receiptCodes').value.split('\n').map(x=>x.trim()).filter(Boolean)});$('receiptSettingsResult').textContent='Receipt categories saved.';}catch(err){$('receiptSettingsResult').textContent=err.message;}};
 
@@ -697,7 +699,7 @@ const receiptActions=document.createElement('div');receiptActions.className='rec
 const receiptHistory=document.createElement('section');receiptHistory.id='receiptHistory';receiptHistory.hidden=true;receiptHistory.innerHTML='<h1 id="receiptHistoryTitle">My Receipts</h1><form id="receiptHistoryFilters" class="panel grid"><label>Search filename, category or uploader<input id="receiptHistorySearch" type="search" maxlength="200"></label><label>From date<input id="receiptHistoryFrom" type="date"></label><label>Through date<input id="receiptHistoryTo" type="date"></label><label>Category<select id="receiptHistoryCategory"><option value="">All categories</option></select></label><label id="receiptScopeLabel">Receipts<select id="receiptHistoryScope"><option value="mine">My receipts</option><option value="all">All users’ receipts</option></select></label><button type="submit">Search receipts</button></form><p id="receiptHistorySummary" role="status"></p><div id="receiptHistoryResults"></div><div class="receiptHistoryPaging"><button id="receiptHistoryPrevious" type="button">Previous</button><button id="receiptHistoryNext" type="button">Next</button><button id="receiptHistoryPrint" type="button">Print receipt report</button><button id="receiptHistoryBack" type="button">Return to Receipts &amp; Accounting</button></div>';$('receipts').after(receiptHistory);
 let receiptHistoryOffset=0,receiptHistoryRequest=0;
 async function openReceiptHistory(report){if(!user)return;storeSection('receipts');$('receipts').hidden=true;receiptHistory.hidden=false;$('receiptUpload').hidden=true;$('receiptHistoryTitle').textContent=report?'Receipt Reports':'My Receipts';setSectionHeader(report?'Receipt Reports':'My Receipts','receipts');$('receiptHistoryScope').value=report&&can('view_all_receipts')?'all':'mine';receiptHistoryOffset=0;try{const r=await api('receipt-categories');const select=$('receiptHistoryCategory'),value=select.value;select.replaceChildren(new Option('All categories',''));for(const code of r.categories)select.add(new Option(code,code));select.value=value;await loadReceiptHistory();}catch(e){$('receiptHistorySummary').textContent=e.message;}}
-async function loadReceiptHistory(){const request=++receiptHistoryRequest;const query=new URLSearchParams({scope:$('receiptHistoryScope').value,search:$('receiptHistorySearch').value,from:$('receiptHistoryFrom').value,to:$('receiptHistoryTo').value,category:$('receiptHistoryCategory').value,offset:String(receiptHistoryOffset)});try{const r=await api('receipts?'+query);if(request!==receiptHistoryRequest)return;$('receiptScopeLabel').hidden=!r.can_view_all;$('receiptHistorySummary').textContent=r.total+' receipt(s) found'+(r.total?' · Showing '+(r.offset+1)+'–'+(r.offset+r.receipts.length):'');$('receiptHistoryResults').innerHTML=r.receipts.map(row=>'<article class="panel receiptRecord"><h2>'+esc(row.filename)+'</h2><p>'+esc(new Date(row.at*1000).toLocaleString())+' · '+esc(row.category)+' · '+(row.guest_assigned?'Assigned by guest to ':'Uploaded by ')+esc(row.actor)+' · Reimbursement: '+(row.reimbursement_required?'Required':'Not required')+'</p><a target="_blank" rel="noopener" href="/api/receipt-file/'+encodeURIComponent(row.id)+'">View receipt</a></article>').join('')||'<p>No receipts match your filters.</p>';$('receiptHistoryPrevious').disabled=r.offset===0;$('receiptHistoryNext').disabled=r.offset+r.receipts.length>=r.total;}catch(e){if(request!==receiptHistoryRequest)return;$('receiptHistorySummary').textContent=e.message;$('receiptHistoryResults').replaceChildren();}}
+async function loadReceiptHistory(){const request=++receiptHistoryRequest;const query=new URLSearchParams({scope:$('receiptHistoryScope').value,search:$('receiptHistorySearch').value,from:$('receiptHistoryFrom').value,to:$('receiptHistoryTo').value,category:$('receiptHistoryCategory').value,offset:String(receiptHistoryOffset)});try{const r=await api('receipts?'+query);if(request!==receiptHistoryRequest)return;$('receiptScopeLabel').hidden=!r.can_view_all;$('receiptHistorySummary').textContent=r.total+' receipt(s) found'+(r.total?' · Showing '+(r.offset+1)+'–'+(r.offset+r.receipts.length):'');$('receiptHistoryResults').innerHTML=r.receipts.map(row=>'<article class="panel receiptRecord"><h2>'+esc(row.filename)+'</h2><p>'+esc(new Date(row.at*1000).toLocaleString())+' · '+esc(row.category)+' · '+(row.guest_assigned?'Assigned by guest to ':'Uploaded by ')+esc(row.actor)+' · Reimbursement: '+(row.reimbursement_required?'Required':'Not required')+'</p><a data-filename="'+esc(row.filename)+'" href="/api/receipt-file/'+encodeURIComponent(row.id)+'">View receipt</a></article>').join('')||'<p>No receipts match your filters.</p>';$('receiptHistoryPrevious').disabled=r.offset===0;$('receiptHistoryNext').disabled=r.offset+r.receipts.length>=r.total;}catch(e){if(request!==receiptHistoryRequest)return;$('receiptHistorySummary').textContent=e.message;$('receiptHistoryResults').replaceChildren();}}
 $('receiptHistoryFilters').onsubmit=e=>{e.preventDefault();receiptHistoryOffset=0;loadReceiptHistory();};$('receiptHistoryPrevious').onclick=()=>{receiptHistoryOffset=Math.max(0,receiptHistoryOffset-100);loadReceiptHistory();};$('receiptHistoryNext').onclick=()=>{receiptHistoryOffset+=100;loadReceiptHistory();};$('receiptHistoryBack').onclick=()=>storeSection('receipts');$('receiptHistoryPrint').onclick=()=>window.print();
 
 const pageColorNames={dispatch:'Thrift Mart Dispatch',paging:'Store Associate Paging',receipts:'Receipts & Accounting',print:'Dashboard',settings:'Settings',signin:'Sign-in Page'};
@@ -1439,32 +1441,35 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) comm
 const workMenu = document.createElement('button');
 workMenu.type = 'button';
 workMenu.id = 'workforceSection';
-workMenu.textContent = 'Time Functions';
+workMenu.textContent = 'Employee Home';
 $('commsSection').after(workMenu);
 const workPanel = document.createElement('section');
 workPanel.id = 'workforce';
 workPanel.hidden = true;
 workPanel.innerHTML = `
- <div class="workHead"><p class="workKicker">STAFF OPERATIONS</p><h2>Scheduling &amp; Time Clock</h2></div>
- <nav class="workTabs" aria-label="Scheduling and time clock">
-  <button type="button" data-work-view="clock">Time Clock</button>
-  <details class="workDropdown"><summary>My Timekeeping <span aria-hidden="true">▾</span></summary><div>
-   <button type="button" data-work-view="mine">My Schedule</button>
-   <button type="button" data-work-view="requests">My Requests</button>
-   <button type="button" data-work-view="availability">My Availability</button>
-   <button type="button" data-work-view="my-cards">My Timecards</button>
-  </div></details>
-  <details class="workDropdown" id="workManagerMenu" hidden><summary>Manager Functions <span aria-hidden="true">▾</span></summary><div>
+ <div class="workHead"><div><p class="workKicker">COASTYOUTH • EMPLOYEE WORKSPACE</p><h2 id="workPageTitle">My work</h2></div><button type="button" data-work-view="clock" class="workClockShortcut">Time Clock</button></div>
+ <nav class="workTabs workMainNav" aria-label="Employee navigation"><button type="button" data-work-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg><span>Home</span></button><button type="button" data-work-view="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2"/></svg><span>Schedule</span></button><button type="button" data-work-message><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a8 8 0 0 1-8 8H7l-4 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4zM7 8h10M7 12h7"/></svg><span>Messages</span></button><button type="button" data-work-view="requests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l3 3v15H4V3zm1 6h8m-8 4h8m-8 4h5"/></svg><span>Requests</span></button><button type="button" data-work-view="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>More</span></button></nav>
+ <section data-work-panel="home" hidden>
+  <div class="workWelcome"><div><p id="workWelcomeDate"></p><h3 id="workWelcomeName">Welcome back</h3><span id="workWelcomeRole"></span></div><span class="workWelcomeMark" aria-hidden="true">YFC</span></div>
+  <div class="workHomeMetrics"><div><span class="workMetricIcon" aria-hidden="true">◷</span><strong id="workHomeHours">—</strong><span>Scheduled hours this week</span></div><div><span class="workMetricIcon" aria-hidden="true">▦</span><strong id="workHomeShiftCount">—</strong><span>Shifts still to come this week</span></div></div>
+  <div class="workSectionHeading"><h3>Upcoming shifts</h3><button type="button" data-work-view="mine">Full schedule <span aria-hidden="true">›</span></button></div><div id="workHomeShifts" class="workShiftStrip"></div>
+  <div class="workHomeColumns"><section class="workHomeCard"><div class="workSectionHeading"><h3>My requests</h3><button type="button" data-work-view="requests">View all <span aria-hidden="true">›</span></button></div><div id="workHomeRequests" role="status">Loading requests…</div><button type="button" data-work-new="time-off" class="workWideButton">Request time off</button></section>
+  <section class="workHomeCard workHomeClockCard"><div class="workSectionHeading"><h3>Time clock</h3><span id="workHomeClockState" class="workPill"></span></div><strong id="workHomeWorked" class="workClockTotal">—</strong><p>Worked today, excluding breaks</p><div class="workHomePunches"><button type="button" id="workHomePunch" data-work-home-punch data-work-punch="in" class="primary" disabled>Clock in</button><button type="button" id="workHomeBreak" data-work-home-punch data-work-punch="start_break" disabled>Start break</button></div><p id="workHomePunchHint"></p><p id="workHomePunchStatus" role="status"></p><button type="button" data-work-view="clock" class="workWideButton" id="workHomeClockOpen">Open time clock</button></section></div>
+  <section id="workHomeManager" class="workHomeCard" hidden><div class="workSectionHeading"><h3>Manager workspace</h3><button type="button" data-work-view="more">All tools <span aria-hidden="true">›</span></button></div><div class="workActionGrid"><button type="button" data-work-view="review" hidden><strong>Review requests</strong><span id="workHomeReviewCount">Availability and time off</span></button><button type="button" data-work-view="team" hidden><strong>Team schedule</strong><span>Coverage, shifts and conflicts</span></button><button type="button" data-work-view="time-cards" hidden><strong>Time cards</strong><span>Review employee clock records</span></button></div><p class="workDesktopHint">Use Team schedule to view and manage shifts.</p></section>
+ </section>
+ <section data-work-panel="more" hidden><div class="workProfileCard"><span class="workProfileInitial" id="workProfileInitial" aria-hidden="true"></span><div><h3 id="workMoreName"></h3><p id="workMoreRole"></p></div><button type="button" data-work-profile>My profile</button></div>
+  <h3>My tools</h3><div class="workActionGrid"><button type="button" data-work-view="clock">Time Clock</button><button type="button" data-work-view="my-cards">My timecards</button><button type="button" data-work-view="availability">My availability</button><button type="button" data-work-message>Team messages</button><button type="button" data-work-receipts>My receipts</button><button type="button" data-work-settings>Appearance &amp; settings</button><button type="button" data-work-operations>Operations pages</button></div>
+  <section class="workToolSection" id="workManagerMenu" hidden><h3>Manager tools</h3><div class="workActionGrid">
    <button type="button" data-work-view="review" hidden>Review Requests</button>
    <button type="button" data-work-view="time-cards" hidden>Time Cards</button>
    <button type="button" data-work-view="team" hidden>Scheduling</button>
    <button type="button" data-work-view="time-card-audit" hidden>Time Card Audit</button>
    <button type="button" data-work-view="payroll" hidden>Payroll Export</button>
-  </div></details>
-  <details class="workDropdown" id="workSetupMenu" hidden><summary>Time Clock Setup <span aria-hidden="true">▾</span></summary><div>
+  </div></section>
+  <section class="workToolSection" id="workSetupMenu" hidden><h3>Time clock setup</h3><div class="workActionGrid">
    <button type="button" data-work-view="sites" hidden>Work Sites</button>
-  </div></details>
- </nav>
+  </div></section>
+<button type="button" data-work-logout class="workWideButton">Sign out</button></section>
  <p id="workStatus" role="status"></p>
  <button id="workQuickBack" type="button" hidden>Back to sign in</button>
  <div id="workWeekControls" class="workWeek" hidden>
@@ -1488,16 +1493,20 @@ workPanel.innerHTML = `
   </div>
  </section>
  <section data-work-panel="mine" hidden>
-  <h3>My schedule <span id="workMyRange"></span></h3>
+  <h3 id="workMyRange"></h3>
+  <div id="workUpcomingShift" class="workUpcomingShift"></div>
   <div class="workTotals workScheduleTotals"><div><span>Scheduled hours</span><strong id="workScheduledHours">—</strong></div><div><span>Total shifts</span><strong id="workScheduledCount">—</strong></div></div>
-  <div class="workTotals">
+  <div id="workMyShifts" class="workList"></div>
+  <div class="workEmployeeActions"><button type="button" id="workScheduleTimeOff">Request time off</button><button type="button" data-work-view="availability">My availability</button><button type="button" data-work-view="requests">My requests</button></div>
+  <details class="workRequestHistory"><summary>Time clock totals for this week</summary><div class="workTotals">
    <div><span>Clocked in this week</span><strong id="workWeekGross">—</strong></div>
    <div><span>Worked this week, excluding breaks</span><strong id="workWeekNet">—</strong></div>
-  </div>
-  <div id="workMyShifts" class="workList"></div>
+  </div></details>
  </section>
  <section data-work-panel="team" hidden>
-  <div class="workScheduleHeading"><h3>Scheduling</h3><button type="button" id="workCopyWeek">Copy week…</button></div>
+  <div class="workScheduleHeading"><h3>Scheduling</h3><div class="workEmployeeActions"><button type="button" data-work-view="review">Review requests</button><button type="button" id="workCopyWeek">Copy week…</button></div></div>
+  <div class="workManagerFilters"><label>Employee<select id="workTeamEmployee"><option value="">All employees</option></select></label><label>Job<select id="workTeamJob"><option value="">All jobs</option></select></label><label>Location<select id="workTeamLocation"><option value="">All locations</option></select></label><button type="button" id="workTeamClear">Clear filters</button></div>
+  <div id="workTeamSummary" class="workManagerSummary" role="status"></div>
   <p class="workLegend">Dashed shifts belong to another job. Pending requests are marked for review.</p>
   <p>Shift dates and times use the server’s local time.</p>
   <div id="workTeamShifts" class="workList"></div>
@@ -1516,26 +1525,36 @@ workPanel.innerHTML = `
  </section>
  <section data-work-panel="availability" hidden><h3>My availability</h3><p>Approved recurring unavailable periods and pending changes.</p><button type="button" id="workAvailabilityEdit">Request availability change</button><div id="workOwnAvailability" class="workList"></div></section>
  <section data-work-panel="my-cards" hidden><h3>My timecards</h3><div id="workOwnCards" class="workList"></div></section>
- <dialog id="workCopyDialog"><form id="workCopyForm" class="workForm"><h3>Copy shifts to another week</h3><p>Copies shifts starting in the source week, with the same employees, jobs, sites and local times. Existing shifts are kept. If any shift overlaps, nothing is copied.</p><label>Source Sunday<input type="date" name="source" required></label><label>Destination Sunday<input type="date" name="target" required></label><p id="workCopyError" role="alert"></p><div class="actions"><button type="button" id="workCopyCancel">Cancel</button><button class="primary">Copy shifts</button></div></form></dialog>
+ <dialog id="workCopyDialog"><form id="workCopyForm" class="workForm"><h3>Copy shifts to another week</h3><p>Copies the entire source week with the same employees, jobs, sites and local times. Schedule filters do not limit which shifts are copied. Existing shifts are kept. If any shift overlaps, nothing is copied.</p><label>Source Sunday<input type="date" name="source" required></label><label>Destination Sunday<input type="date" name="target" required></label><p id="workCopyError" role="alert"></p><div class="actions"><button type="button" id="workCopyCancel">Cancel</button><button class="primary">Copy shifts</button></div></form></dialog>
  <section data-work-panel="requests" hidden>
   <h3>My requests</h3>
-  <div class="actions"><button type="button" id="workAvailability">Request availability change</button><button type="button" id="workTimeOff">Request time off</button></div>
+  <div class="workRequestTiles"><button type="button" data-work-view="availability"><span class="workTileIcon" aria-hidden="true">◷</span><span><strong>Availability</strong><small>Your recurring unavailable times</small></span><span aria-hidden="true">›</span></button><button type="button" id="workTimeOff"><span class="workTileIcon" aria-hidden="true">▦</span><span><strong>Time off</strong><small>Request a day or a few hours off</small></span><span aria-hidden="true">＋</span></button></div>
+  <button type="button" id="workAvailability" hidden>Request availability change</button>
+  <div class="workRequestFilters"><label>Show<select id="workOwnKind"><option value="">All request types</option><option value="time-off">Time off</option><option value="availability">Availability</option></select></label><input id="workOwnStatus" type="hidden" value="pending"></div>
+  <nav class="workStatusTabs" aria-label="Request status"><button type="button" data-work-status="pending">Awaiting approval</button><button type="button" data-work-status="approved">Approved</button><button type="button" data-work-status="declined">Declined</button><button type="button" data-work-status="history">History</button><button type="button" data-work-status="all">All</button></nav><p id="workOwnCount" role="status"></p>
   <div id="workMyRequests" class="workList"></div>
  </section>
  <section data-work-panel="review" hidden>
   <h3>Review staff requests</h3>
+  <p>Review the request and affected shifts before approving or declining. Existing shifts stay in place.</p>
+  <div class="workManagerFilters"><label>Employee<select id="workReviewEmployee"><option value="">All employees</option></select></label><label>Request type<select id="workReviewKind"><option value="">All requests</option><option value="time-off">Time off</option><option value="availability">Availability</option></select></label><label>Status<select id="workReviewStatus"><option value="pending">Awaiting approval</option><option value="history">Previously reviewed or withdrawn</option><option value="all">All statuses</option></select></label></div>
+  <p id="workReviewCount" role="status"></p>
   <div id="workReviewRequests" class="workList"></div>
  </section>
+ <dialog id="workReviewDialog" aria-labelledby="workReviewTitle"><h3 id="workReviewTitle">Review request</h3><div id="workReviewDetails"></div><p id="workReviewError" role="alert"></p><div class="actions"><button type="button" id="workReviewClose">Close</button><button type="button" data-review-decision="declined" disabled>Decline request</button><button type="button" class="primary" data-review-decision="approved" disabled>Approve request</button></div></dialog>
  <dialog id="workRequestDialog"><form id="workRequestForm" class="workForm">
   <h3 id="workRequestTitle"></h3>
   <div id="workAvailabilityFields">
    <p>List all recurring periods when you cannot work. Once approved, this replaces your previous weekly availability. Leave the list empty to clear recurring restrictions.</p>
+   <p id="workAvailabilitySource" role="status"></p>
    <div id="workAvailabilityBlocks"></div><button type="button" id="workAddBlock">Add unavailable period</button>
   </div>
-  <div id="workTimeOffFields" class="workRequestDates">
-   <label>First day off<input type="date" name="start"></label>
-   <label>Last day off (inclusive)<input type="date" name="end"></label>
-   <label>From (optional, single day)<input type="time" name="from_time"></label><label>Until<input type="time" name="until_time"></label>
+  <div id="workTimeOffFields">
+   <div class="workRequestDates"><label>First day off<input type="date" name="start"></label>
+   <label>Last day off (inclusive)<input type="date" name="end"></label></div>
+   <label class="workCheck"><input type="checkbox" id="workTimeOffAllDay" checked>All day</label>
+   <p id="workTimeOffHint">For part of one day, clear All day and enter the hours.</p>
+   <div id="workTimeOffTimes" class="workRequestDates" hidden><label>From<input type="time" name="from_time"></label><label>Until<input type="time" name="until_time"></label></div>
   </div>
   <label>Note for your administrator<textarea name="notes" maxlength="500" rows="2"></textarea></label>
   <p id="workRequestError" role="alert"></p>
@@ -1606,12 +1625,30 @@ workPanel.innerHTML = `
  </section>`;
 document.querySelector('main').append(workPanel);
 
+const workDock=document.createElement('nav');
+workDock.id='workDock';workDock.hidden=true;workDock.setAttribute('aria-label','Employee navigation');
+workDock.innerHTML='<button type="button" data-work-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg><span>Home</span></button><button type="button" data-work-view="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2"/></svg><span>Schedule</span></button><button type="button" data-work-message><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a8 8 0 0 1-8 8H7l-4 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4zM7 8h10M7 12h7"/></svg><span>Messages</span></button><button type="button" data-work-view="requests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l3 3v15H4V3zm1 6h8m-8 4h8m-8 4h5"/></svg><span>Requests</span></button><button type="button" data-work-view="more"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>More</span></button>';document.body.append(workDock);
+function workDockSync(){
+ const section=document.body.dataset.section;
+ const active=section==='workforce'&&!workQuick||section==='comms'&&workMessaging;
+ document.body.classList.toggle('employeeWorkspace',active);
+ workDock.hidden=!active;
+ const selected=section==='comms'?'messages':['requests','availability'].includes(workView)?'requests':['home','mine'].includes(workView)?workView:'more';
+ for(const button of [...workDock.querySelectorAll('button'),...workPanel.querySelectorAll('.workMainNav button')]){
+  const current=(button.dataset.workView||'messages')===selected;
+  button.setAttribute('aria-current',current?'page':'false');
+ }
+}
+function workOpenMessages(){workMessaging=true;commOpen();}
+workDock.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(!guardUpdateNavigation())return;if(b.hasAttribute('data-work-message'))workOpenMessages();else if(workPanel.hidden)workOpen(false,b.dataset.workView);else workSelect(b.dataset.workView);};
 const workApi = (path, data) => api('workforce/' + path, data);
 let workQuick=false,workQuickTimeout;
 let workView = 'clock', workWeek = '', workData, workLoadedAt = 0, workVersion = 0, workFetch = 0, workBusy = false;
 let workTeam = {people:[],shifts:[]}, workSites = [], workEditingShift = null, workEditingSite = null;
+let workReviewResult=null,workReviewContext=null,workReviewLoad=0;
+let workOwnRequests=null,workMessaging=false,workPendingReviews=0;
 
-function workStatus(message = '') { $('workStatus').textContent = message; }
+function workStatus(message = '') { $('workStatus').textContent = workView==='home'?'':message; $('workHomePunchStatus').textContent=workView==='home'?message:''; }
 function workDuration(value) {
  const seconds = Math.floor(Math.max(0,value));
  return `${Math.floor(seconds/3600)}h ${String(Math.floor(seconds/60)%60).padStart(2,'0')}m ${String(seconds%60).padStart(2,'0')}s`;
@@ -1625,6 +1662,7 @@ function workTick() {
   ? Math.max(0,Math.min(elapsed,workData.week_end-workData.now)) : 0;
  $('workGross').textContent = workDuration(clock.gross + (clock.state!=='out' ? dayDelta : 0));
  $('workNet').textContent = workDuration(clock.worked + (clock.state==='working' ? dayDelta : 0));
+ $('workHomeWorked').textContent=$('workNet').textContent;
  $('workWeekGross').textContent = workDuration(clock.week_gross + (clock.state!=='out' ? weekDelta : 0));
  $('workWeekNet').textContent = workDuration(clock.week_worked + (clock.state==='working' ? weekDelta : 0));
 }
@@ -1649,19 +1687,22 @@ function workRender(data) {
   ? (data.sites_ready ? 'Clock in and out from an approved work site.' : 'A manager needs to assign you a work site before clock-in and clock-out.')
   : 'Location checks are off.';
  const allowed = ({out:['in'],working:['out','start_break'],break:['out','end_break']})[data.clock.state];
+ $('workHomePunch').dataset.workPunch=data.clock.state==='out'?'in':'out';
+ $('workHomePunch').textContent=data.clock.state==='out'?'Clock in':'Clock out';
+ $('workHomeBreak').dataset.workPunch=data.clock.state==='break'?'end_break':'start_break';
+ $('workHomeBreak').textContent=data.clock.state==='break'?'End break':'Start break';
+ $('workHomePunchHint').textContent=data.require_location?$('workGeoStatus').textContent:data.clock.state==='out'?'Clock in before starting a break.':'';
  for (const button of workPanel.querySelectorAll('[data-work-punch]')) {
   const punch=button.dataset.workPunch;
-  button.hidden=!allowed.includes(punch);
-  button.disabled=workBusy || (data.require_location&&!data.sites_ready&&['in','out'].includes(punch));
+  button.hidden=!button.hasAttribute('data-work-home-punch')&&!allowed.includes(punch);
+  button.disabled=workBusy || !allowed.includes(punch) || (data.require_location&&!data.sites_ready&&['in','out'].includes(punch));
  }
- workPanel.querySelector('[data-work-view=team]').hidden = !data.manage_schedule || !workIsDesktop();
- workPanel.querySelector('[data-work-view=review]').hidden = !data.manage_review;
- workPanel.querySelector('[data-work-view=time-cards]').hidden = !data.edit_time_cards&&!data.add_time_cards;
- workPanel.querySelector('[data-work-view=time-card-audit]').hidden = !user?.admin;
- workPanel.querySelector('[data-work-view=payroll]').hidden = !data.export_payroll;
- workPanel.querySelector('[data-work-view=sites]').hidden = !data.manage_sites;
- $('workManagerMenu').hidden=![...$('workManagerMenu').querySelectorAll('button')].some(b=>!b.hidden);
+ const permissions={team:data.manage_schedule,review:data.manage_review,'time-cards':data.edit_time_cards||data.add_time_cards,'time-card-audit':!!user?.admin,payroll:data.export_payroll,sites:data.manage_sites};
+ for(const [view,allowed] of Object.entries(permissions))for(const b of workPanel.querySelectorAll('[data-work-view="'+view+'"]'))b.hidden=!allowed;
+ $('workManagerMenu').hidden=!Object.values(permissions).some(Boolean);
  $('workSetupMenu').hidden=!data.manage_sites;
+ $('workHomeManager').hidden=!data.manage_schedule&&!data.manage_review&&!data.edit_time_cards&&!data.add_time_cards&&!data.export_payroll&&!data.manage_sites&&!user?.admin;
+ workRenderHome(data);
  workRenderMine(data);
  workTick();
 }
@@ -1692,11 +1733,11 @@ async function workLoad(version = workVersion) {
    $('workOwnCards').innerHTML=result.cards.map(card=>`<article class="workRow"><div><strong>${esc(card.start.replace('T',' '))} – ${card.end?esc(card.end.replace('T',' ')):'Still clocked in'}</strong><p>${card.breaks.length?card.breaks.map(b=>'Break: '+esc(b.start.replace('T',' '))+' – '+(b.end?esc(b.end.replace('T',' ')):'In progress')).join('<br>'):'No breaks recorded'}</p></div></article>`).join('')||'<p>No timecards this week.</p>';
   }
   if(workView==='time-card-audit')await workLoadAudit();
-  if (['requests','availability','review'].includes(workView)) {
+  if (['home','requests','availability','review'].includes(workView)&&!workQuick) {
    const review=workView==='review';
    const result=await workApi(review?'review-requests':'requests');
    if (workPanel.hidden || version!==workVersion || request!==workFetch || user!==signedIn) return;
-   workRenderRequests(result,review);
+   if(review)workRenderRequests(result,true);else{workOwnRequests=result;workRenderOwnRequests();}
   }
   if (workView==='sites') {
    const result=await workApi('sites');
@@ -1716,14 +1757,20 @@ async function workLoad(version = workVersion) {
  }
 }
 function workSelect(view) {
- if(view==='team'&&!workIsDesktop())view='mine';
+ if(workQuick)view='clock';
+ if(view==='home')workWeek='';
+ closeStoreMenu();
  for(const menu of workPanel.querySelectorAll('.workDropdown'))menu.open=false;
  workView=view;
+ workPanel.dataset.view=view;
+ const titles={home:'My work',mine:'My schedule',requests:'My requests',availability:'My availability',more:'More',clock:'Time clock',team:'Team schedule',review:'Review requests','my-cards':'My timecards','time-cards':'Time cards','time-card-audit':'Time card audit',payroll:'Payroll export',sites:'Work sites'};
+ $('workPageTitle').textContent=titles[view]||'My work';
+ workDockSync();
  $('workCopyDialog').close();
  workVersion++;
  workStatus();
  $('workWeekControls').hidden=!['mine','team','time-cards','my-cards'].includes(view);
- $('workShiftDialog').close();$('workRequestDialog').close();$('workCardDialog').close();
+ $('workShiftDialog').close();$('workRequestDialog').close();$('workCardDialog').close();$('workReviewDialog').close();
  $('workShiftForm').hidden=$('workSiteForm').hidden=true;
  if(view==='time-cards'){$('workTimeCards').textContent='Loading time cards…';$('workAddCard').hidden=true;}
  if(view==='time-card-audit'){$('workTimeAudit').textContent='Loading audit entries…';$('workAuditOlder').hidden=true;}
@@ -1737,29 +1784,40 @@ function workSelect(view) {
  }
  for (const tab of workPanel.querySelectorAll('[data-work-view]')) tab.setAttribute('aria-pressed',String(tab.dataset.workView===view));
  for (const panel of workPanel.querySelectorAll('[data-work-panel]')) panel.hidden=panel.dataset.workPanel!==view;
+ window.scrollTo({top:0,left:0,behavior:'instant'});
  workLoad();
 }
-function workOpen(quick=false,view='clock'){
+function workOpen(quick=false,view='home'){
  if (!quick&&!requireSignIn()) return;
  workQuick=quick;
  if(quick)$('auth').hidden=true;
  else storeSection('dispatch');
  $('app').hidden=true;
  workPanel.hidden=false;
- workPanel.querySelector('.workHead h2').textContent=quick?'Time Clock':'Time Functions';
+ workPanel.classList.toggle('workQuick',quick);
+ workMessaging=false;
  workPanel.querySelector('.workTabs').hidden=quick;
  $('workQuickBack').hidden=!quick;
- setSectionHeader(quick?'Time Clock':'Time Functions','workforce');
+ setSectionHeader(quick?'Time Clock':'Employee Home','workforce');
  workWeek='';
  workPayrollReset();
  workData=null;
  workTeam={people:[],shifts:[]};
+ workReviewResult=null;workReviewContext=null;workReviewLoad++;
+ $('workHomeManager').hidden=$('workManagerMenu').hidden=$('workSetupMenu').hidden=true;
+ for(const id of ['workHomeHours','workHomeShiftCount','workHomeWorked'])$(id).textContent='—';
+ $('workHomeClockState').textContent='';
+ workOwnRequests=null;$('workHomeRequests').textContent='Loading requests…';$('workMyRequests').replaceChildren();$('workOwnCount').textContent='';$('workOwnStatus').value='pending';$('workOwnKind').value='';
+ $('workWelcomeName').textContent='Welcome back, '+(user?.name||'');$('workHomeShifts').textContent='Loading your schedule…';
+ for(const id of ['workTeamEmployee','workTeamJob','workTeamLocation','workReviewEmployee'])$(id).replaceChildren(new Option('All',''));
+ $('workReviewKind').value='';$('workReviewStatus').value='pending';
+ $('workReviewRequests').replaceChildren();$('workReviewCount').textContent='';
  workSites=[];
  $('workClockState').textContent='Loading time clock…';
  for(const id of ['workGeoStatus','workMyShifts','workTeamShifts','workSiteList'])$(id).textContent='';
  for(const id of ['workGross','workNet','workWeekGross','workWeekNet'])$(id).textContent='—';
  for(const button of workPanel.querySelectorAll('[data-work-punch],[data-work-view=team],[data-work-view=sites],[data-work-view=payroll],[data-work-view=time-cards],[data-work-view=time-card-audit]'))button.hidden=true;
- workSelect(view);
+ workSelect(quick?'clock':view);
 }
 workMenu.onclick=()=>workOpen();
 function workMoveWeek(days) {
@@ -1911,6 +1969,14 @@ workPanel.addEventListener('click',e=>{
  if(!button)return;
  const {workView:view,workPunch:punch,editShift,removeShift,editSite,removeSite}=button.dataset;
  if(view){workSelect(view);return;}
+ if(button.dataset.workStatus){$('workOwnStatus').value=button.dataset.workStatus;workRenderOwnRequests();return;}
+ if(button.hasAttribute('data-work-message')){workOpenMessages();return;}
+ if(button.dataset.workNew){workRequestOpen(button.dataset.workNew);return;}
+ if(button.hasAttribute('data-work-profile')){profileMenu.click();return;}
+ if(button.hasAttribute('data-work-receipts')){openReceiptHistory(false);return;}
+ if(button.hasAttribute('data-work-settings')){tab('settings');return;}
+ if(button.hasAttribute('data-work-operations')){window.scrollTo({top:0,behavior:'instant'});$('storeMenuButton').click();return;}
+ if(button.hasAttribute('data-work-logout')){$('logout').click();return;}
  if(punch){workPunch(punch);return;}
  if(editShift)workEditShift(workTeam.shifts.find(s=>s.id===Number(editShift)));
  if(removeShift&&confirm('Remove this scheduled shift?')){
@@ -1922,7 +1988,7 @@ workPanel.addEventListener('click',e=>{
 });
 setInterval(workTick,1000);
 setInterval(()=>{
- if((user||workQuick)&&!workPanel.hidden&&!workBusy&&['clock','mine'].includes(workView))workLoad();
+ if((user||workQuick)&&!workPanel.hidden&&!workBusy&&['home','clock','mine'].includes(workView))workLoad();
 },20000);
 
 const headerShortcuts=document.createElement('div');
@@ -1937,7 +2003,7 @@ headerShortcuts.innerHTML=`
  </button>`;
 $('connection').after(headerShortcuts);
 $('headerHome').onclick=()=>$('accountButton').click();
-$('headerClock').onclick=()=>workOpen();
+$('headerClock').onclick=()=>workOpen(false,'clock');
 
 const loginClock=document.createElement('a');
 loginClock.id='loginTimeClock';
@@ -2096,6 +2162,7 @@ function profileReviewStatus(result){
  renderHeaderAvatar(result.profile_account,result.profile_photo_revision);
  profileWelcome.hidden=profilePromptSkipped||!!result.profile_photo_revision||!!result.profile_photo_pending;
  const photos=result.pending_photos||0, schedule=result.pending_schedule||0;
+ workPendingReviews=schedule;$('workHomeReviewCount').textContent=schedule?`${schedule} awaiting your review`:'No requests awaiting review';
  const count=photos+schedule;
  showPhotoReview=result.photo_review;
  photoNotifications.hidden=!result.photo_review&&!result.schedule_review;
@@ -2412,42 +2479,86 @@ function workRenderMine(data){
  const unique=[...new Map(data.shifts.map(s=>[s.id,s])).values()];
  $('workScheduledHours').textContent=(unique.reduce((n,s)=>n+s.week_seconds,0)/3600).toLocaleString(undefined,{maximumFractionDigits:2});
  $('workScheduledCount').textContent=unique.length;
- $('workMyRange').textContent=`${data.week} – ${workDateOffset(data.week,6)}`;
+ $('workMyRange').textContent=`${workFriendlyDate(data.week)} – ${workFriendlyDate(workDateOffset(data.week,6))}`;
+ const currentWeek=data.today>=data.week&&data.today<=workDateOffset(data.week,6);
+ const upcoming=unique.filter(s=>s.end>data.local_now).sort((a,b)=>a.start.localeCompare(b.start))[0];
+ $('workUpcomingShift').hidden=!currentWeek;
+ $('workUpcomingShift').innerHTML=upcoming?`<div><span class="workKicker">${upcoming.start<=data.local_now?'Scheduled now':'Next shift this week'}</span><strong>${esc(workFriendlyDate(upcoming.start.slice(0,10)))} · ${workShiftTime(upcoming.start)} – ${workShiftTime(upcoming.end)}</strong><p>${esc(upcoming.job||'Scheduled shift')} · ${esc(upcoming.location||'No location specified')}${upcoming.start.slice(0,10)!==upcoming.end.slice(0,10)?' · Ends '+esc(workFriendlyDate(upcoming.end.slice(0,10))):''}</p></div><button type="button" data-work-view="clock">Time Clock</button>`:'<strong>No upcoming shifts in this week’s schedule.</strong>';
  $('workMyShifts').innerHTML=Array.from({length:7},(_,i)=>{
   const day=workDateOffset(data.week,i),next=workDateOffset(day,1);
   // Show each shift once, on its starting day (or the first visible day for an overnight carry-in).
   const shifts=unique.filter(s=>s.start.slice(0,10)===day||(i===0&&s.start<day&&s.end>day));
   const label=new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
-  return `<section class="workDay"><h4>${esc(label)}</h4>${shifts.length?shifts.map(s=>`<article class="workPersonalShift"><strong>${workShiftTime(s.start)} – ${workShiftTime(s.end)}${s.start.slice(0,10)!==s.end.slice(0,10)?' (ends '+esc(s.end.slice(0,10))+')':''}</strong><b>${esc(s.job||'Scheduled shift')}</b><span>${esc(s.location||'No location specified')}</span>${s.notes?`<p>${esc(s.notes)}</p>`:''}</article>`).join(''):'<div class="workDayEmpty">You don’t have any shifts on this day.</div>'}</section>`;
+  return `<section class="workDay${day===data.today?' workToday':''}"><h4>${esc(label)}${day===data.today?' <span class="workTodayBadge">Today</span>':''}</h4>${shifts.length?shifts.map(s=>`<article class="workPersonalShift"><strong>${workShiftTime(s.start)} – ${workShiftTime(s.end)}${s.start.slice(0,10)!==s.end.slice(0,10)?' (ends '+esc(workFriendlyDate(s.end.slice(0,10)))+')':''}</strong><b>${esc(s.job||'Scheduled shift')}</b><span>${esc(s.location||'No location specified')}</span>${s.notes?`<p>${esc(s.notes)}</p>`:''}</article>`).join(''):'<div class="workDayEmpty">No shifts scheduled.</div>'}</section>`;
  }).join('');
+}
+function workFriendlyDate(day){return new Date(day+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});}
+function workFilterOptions(id,first,options){
+ const select=$(id),selected=select.value;
+ select.replaceChildren(new Option(first,''),...options.map(([value,label])=>new Option(label,value)));
+ select.value=options.some(([value])=>value===selected)?selected:'';
+}
+function workShiftOverlapsAbsence(shift,absence){
+ const start=absence.day+'T'+(absence.start||'00:00');
+ const end=absence.end?absence.day+'T'+absence.end:workDateOffset(absence.day,1)+'T00:00';
+ return shift.account===absence.account&&shift.start<end&&shift.end>start;
 }
 function workRenderGrid(team,week){
  const days=[6,0,1,2,3,4,5].map((weekday,i)=>({label:workWeekdays[weekday],day:workDateOffset(week,i),next:workDateOffset(week,i+1)}));
- const jobs=[...new Set([...(team.jobs||[]),...team.people.flatMap(p=>p.jobs),...team.shifts.map(s=>s.job)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ let jobs=[...new Set([...(team.jobs||[]),...team.people.flatMap(p=>p.jobs),...team.shifts.map(s=>s.job)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
  if(team.people.some(p=>!p.jobs.length)||team.shifts.some(s=>!s.job))jobs.push('');
+ workFilterOptions('workTeamEmployee','All employees',team.people.map(p=>[p.id,p.name]));
+ workFilterOptions('workTeamJob','All jobs',jobs.map(job=>['job:'+job,job||'Unassigned job']));
+ const locations=[...new Set([...team.people.flatMap(p=>p.locations||[]),...team.shifts.map(s=>s.location)])].sort((a,b)=>a.localeCompare(b));
+ workFilterOptions('workTeamLocation','All locations',locations.map(site=>['site:'+site,site||'No location specified']));
+ const employee=$('workTeamEmployee').value,jobFilter=$('workTeamJob').value,siteFilter=$('workTeamLocation').value;
+ if(jobFilter)jobs=jobs.filter(j=>'job:'+j===jobFilter);
+ const siteShifts=team.shifts.filter(s=>!siteFilter||'site:'+s.location===siteFilter);
+ const visiblePeople=team.people.filter(p=>(!employee||p.id===employee)&&(!siteFilter||(p.locations||[]).some(s=>'site:'+s===siteFilter)||siteShifts.some(s=>s.account===p.id)));
+ const shownShifts=siteShifts.filter(s=>visiblePeople.some(p=>p.id===s.account)&&(!jobFilter||'job:'+s.job===jobFilter));
  const absences=[...(team.absences||[]),...(team.pending_absences||[]).map(b=>({...b,pending:true}))];
- $('workTeamShifts').innerHTML=`<div class="workGridScroll" tabindex="0" aria-label="Weekly staff schedule"><table class="workScheduleGrid"><thead><tr><th scope="col">Employee</th><th scope="col">Shifts</th>${days.map(d=>`<th scope="col">${d.label} ${d.day.slice(5)}</th>`).join('')}<th scope="col">Hours</th></tr><tr class="workDispatchRow"><th scope="row" colspan="2">Dispatch</th>${days.map(d=>`<td>${(team.dispatch||[]).filter(e=>e.start.slice(0,10)===d.day).map(e=>`<div class="workDispatch type${e.type}">${workShiftTime(e.start)} ${e.type}</div>`).join('')}</td>`).join('')}<td></td></tr></thead>${jobs.map(job=>{
-  const people=team.people.filter(p=>p.jobs.includes(job)||(!job&&!p.jobs.length)||team.shifts.some(s=>s.account===p.id&&s.job===job));
-  return `<tbody data-job-section="${esc(job)}"><tr class="workJobHeading"><th colspan="10" scope="rowgroup">${esc(job||'Unassigned job')} <small>${people.length} employees</small></th></tr>${people.map(person=>{
-   const all=team.shifts.filter(s=>s.account===person.id),own=all.filter(s=>s.job===job);
+ const conflictCount=shownShifts.filter(s=>(team.absences||[]).some(b=>workShiftOverlapsAbsence(s,b))).length;
+ const pendingCount=shownShifts.filter(s=>(team.pending_absences||[]).some(b=>workShiftOverlapsAbsence(s,b))).length;
+ $('workTeamSummary').innerHTML=`<div><span>Shown shifts</span><strong>${shownShifts.length}</strong></div><div><span>Scheduled hours shown</span><strong>${(shownShifts.reduce((n,s)=>n+s.week_seconds,0)/3600).toLocaleString(undefined,{maximumFractionDigits:2})}</strong></div><div><span>Shifts conflicting with approved requests</span><strong>${conflictCount}</strong></div><div><span>Shifts affected by pending requests</span><strong>${pendingCount}</strong></div>`;
+ if(!workIsDesktop()){
+  $('workTeamShifts').innerHTML=days.map(({day,next})=>{
+   const shifts=shownShifts.filter(s=>s.start<next+'T00:00'&&s.end>day+'T00:00').sort((a,b)=>a.start.localeCompare(b.start));
+   return `<section class="workTeamDay"><div class="workSectionHeading"><h4>${esc(workFriendlyDate(day))}</h4><button type="button" data-grid-account="${esc(employee)}" data-grid-day="${day}" data-grid-job="${esc(jobFilter?jobFilter.slice(4):'')}" aria-label="Add shift on ${day}">＋ Add shift</button></div>${shifts.map(s=>{
+    const person=team.people.find(p=>p.id===s.account),conflict=(team.absences||[]).some(b=>workShiftOverlapsAbsence(s,b)),pending=(team.pending_absences||[]).some(b=>workShiftOverlapsAbsence(s,b));
+    return `<button type="button" class="workTeamAgendaShift" data-edit-shift="${s.id}"><strong>${esc(person?.name||'Employee')}</strong><span>${workShiftTime(s.start)} – ${workShiftTime(s.end)}${s.start.slice(0,10)!==s.end.slice(0,10)?' · Overnight':''}</span><span>${esc(s.job||'Unassigned job')} · ${esc(s.location||'No location specified')}</span>${conflict?'<span class="workConflictFlag">Approved request conflict</span>':pending?'<span class="workPill">Pending request overlaps</span>':''}</button>`;
+   }).join('')||'<p class="workDayEmpty">No shifts match these filters.</p>'}</section>`;
+  }).join('');
+  return;
+ }
+ let rowCount=0;
+ const body=jobs.map(job=>{
+  const people=visiblePeople.filter(p=>p.jobs.includes(job)||(!job&&!p.jobs.length)||siteShifts.some(s=>s.account===p.id&&s.job===job));
+  if(!people.length)return '';
+  rowCount+=people.length;
+  return `<tbody data-job-section="${esc(job)}"><tr class="workJobHeading"><th colspan="10" scope="rowgroup">${esc(job||'Unassigned job')} <small>${people.length} ${people.length===1?'employee':'employees'}</small></th></tr>${people.map(person=>{
+   const all=siteShifts.filter(s=>s.account===person.id),own=all.filter(s=>s.job===job);
    return `<tr><th scope="row">${esc(person.name)}</th><td>${own.length}</td>${days.map(({day,next})=>{
     const blocked=absences.filter(b=>b.account===person.id&&b.day===day);
     return `<td>${blocked.map(b=>`<div class="workAbsence ${b.kind==='time-off'?'timeOff':''} ${b.pending?'workPending':''}">${b.pending?'Pending · ':''}${b.kind==='time-off'?'Time off':'Unavailable'}${b.start?' '+workShiftTime(b.start)+' – '+workShiftTime(b.end):' · all day'}</div>`).join('')}${all.filter(s=>s.start<next+'T00:00'&&s.end>day+'T00:00').map(s=>{
      const ghost=s.job!==job;
-     const contents=`<strong>${workShiftTime(s.start)} – ${workShiftTime(s.end)}</strong><span>${esc(s.job||'Unassigned job')}${ghost?' · other job':''}</span>${s.location?`<span>${esc(s.location)}</span>`:''}${s.start.slice(0,10)!==s.end.slice(0,10)?'<span>Overnight shift</span>':''}`;
+     const conflict=(team.absences||[]).some(b=>workShiftOverlapsAbsence(s,b));
+     const contents=`<strong>${workShiftTime(s.start)} – ${workShiftTime(s.end)}</strong><span>${esc(s.job||'Unassigned job')}${ghost?' · other job':''}</span>${s.location?`<span>${esc(s.location)}</span>`:''}${s.start.slice(0,10)!==s.end.slice(0,10)?'<span>Overnight shift</span>':''}${conflict?'<span class="workConflictFlag">Approved request conflict</span>':''}`;
      return ghost?`<div class="workShiftCard workGhost" aria-label="Other job: ${esc(s.job)}">${contents}</div>`:`<button class="workShiftCard" type="button" data-edit-shift="${s.id}">${contents}</button>`;
     }).join('')}<button type="button" class="workGridAdd" data-grid-account="${esc(person.id)}" data-grid-day="${day}" data-grid-job="${esc(job)}" aria-label="Add ${esc(job)} shift for ${esc(person.name)} on ${day}">＋</button></td>`;
    }).join('')}<td>${(own.reduce((n,s)=>n+s.week_seconds,0)/3600).toLocaleString(undefined,{maximumFractionDigits:2})}</td></tr>`;
   }).join('')}</tbody>`;
- }).join('')}</table></div>`;
+ }).join('');
+ $('workTeamShifts').innerHTML=rowCount?`<div class="workGridScroll" tabindex="0" aria-label="Weekly staff schedule"><table class="workScheduleGrid"><thead><tr><th scope="col">Employee</th><th scope="col">Shifts</th>${days.map(d=>`<th scope="col">${d.label} ${d.day.slice(5)}<small class="workCoverage">${new Set(shownShifts.filter(s=>s.start<d.next+'T00:00'&&s.end>d.day+'T00:00').map(s=>s.account)).size} staff</small></th>`).join('')}<th scope="col">Hours</th></tr><tr class="workDispatchRow"><th scope="row" colspan="2">Dispatch · all vehicles</th>${days.map(d=>`<td>${(team.dispatch||[]).filter(e=>e.start.slice(0,10)===d.day).map(e=>`<div class="workDispatch type${e.type}">${workShiftTime(e.start)} ${e.type}</div>`).join('')}</td>`).join('')}<td></td></tr></thead>${body}</table></div>`:'<p>No employees match these filters.</p>';
 }
+for(const id of ['workTeamEmployee','workTeamJob','workTeamLocation'])$(id).onchange=()=>workRenderGrid(workTeam,workWeek);
+$('workTeamClear').onclick=()=>{for(const id of ['workTeamEmployee','workTeamJob','workTeamLocation'])$(id).value='';workRenderGrid(workTeam,workWeek);};
 $('workTeamShifts').addEventListener('click',e=>{
  const b=e.target.closest('[data-grid-account]');
  if(b)workEditShift(null,{account:b.dataset.gridAccount,day:b.dataset.gridDay,job:b.dataset.gridJob});
 });
 
 let workRequestKind='';
-function workAddBlock(){
+function workAddBlock(block){
  const list=$('workAvailabilityBlocks');
  if(list.children.length>=28)return;
  const row=document.createElement('div');
@@ -2458,12 +2569,19 @@ function workAddBlock(){
   <button type="button" aria-label="Remove unavailable period">Remove</button>`;
  const allDay=row.querySelector('input[type=checkbox]');
  const times=[...row.querySelectorAll('input[type=time]')];
- const update=()=>times.forEach(input=>{input.disabled=allDay.checked;input.required=!allDay.checked;});
+ if(block&&Number.isInteger(block.day)){
+  row.querySelector('select').value=String(block.day);
+  allDay.checked=!block.start;
+  times[0].value=block.start||'';times[1].value=block.end||'';
+ }
+ const update=()=>times.forEach(input=>{input.disabled=allDay.checked;input.required=!allDay.checked;input.parentElement.hidden=allDay.checked;});
  allDay.onchange=update;update();
  row.querySelector('button').onclick=()=>row.remove();
  list.append(row);
 }
-function workRequestOpen(kind){
+let workRequestLoad=0;
+async function workRequestOpen(kind){
+ const load=++workRequestLoad,version=workVersion,signedIn=user;
  workRequestKind=kind;
  const form=$('workRequestForm');
  form.reset();
@@ -2475,17 +2593,50 @@ function workRequestOpen(kind){
  for(const input of [$('workRequestForm').elements.start,$('workRequestForm').elements.end]){
   input.required=!availability;input.disabled=availability;input.min=workData?.today||'';
  }
- if(availability)workAddBlock();
+ if(availability)for(const input of [form.elements.from_time,form.elements.until_time]){input.required=false;input.disabled=true;}
+ const submit=form.querySelector('button.primary');
+ submit.disabled=availability;
+ $('workAddBlock').disabled=availability;
+ $('workAvailabilitySource').textContent=availability?'Loading your current availability…':'';
  $('workRequestError').textContent='';
+ if(!availability){form.elements.start.value=form.elements.end.value=workData?.today||'';workTimeOffDatesChanged();}
  $('workRequestDialog').showModal();
+ if(!availability)return;
+ const current=()=>load===workRequestLoad&&version===workVersion&&signedIn===user&&$('workRequestDialog').open;
+ try{
+  const result=await workApi('requests');
+  if(!current())return;
+  const availabilityRequests=result.requests.filter(r=>r.kind==='availability').sort((a,b)=>b.id-a.id);
+  const pending=availabilityRequests.find(r=>r.status==='pending');
+  const source=pending||availabilityRequests.find(r=>r.status==='approved');
+  if(source){source.details.blocks.forEach(workAddBlock);if(pending)form.elements.notes.value=pending.notes||'';}
+  else workAddBlock();
+  $('workAvailabilitySource').textContent=pending?'Your pending change is shown below. Submitting replaces that pending request; your approved availability stays in effect until approval.':source?'Your current approved restrictions are shown below. Keep any periods that still apply.':'No recurring restrictions are on file. Add the periods when you cannot work.';
+  submit.disabled=false;$('workAddBlock').disabled=false;
+ }catch(err){if(current()){$('workAvailabilitySource').textContent='';$('workRequestError').textContent='Could not load your availability. Close this window and try again. '+err.message;}}
 }
 $('workAvailability').onclick=()=>workRequestOpen('availability');
 $('workTimeOff').onclick=()=>workRequestOpen('time-off');
-$('workAddBlock').onclick=workAddBlock;
+$('workScheduleTimeOff').onclick=()=>workRequestOpen('time-off');
+$('workAddBlock').onclick=()=>workAddBlock();
 $('workRequestCancel').onclick=()=>$('workRequestDialog').close();
+function workTimeOffDatesChanged(){
+ const fields=$('workRequestForm').elements,allDay=$('workTimeOffAllDay');
+ fields.end.min=fields.start.value||workData?.today||'';
+ if(fields.start.value&&fields.end.value&&fields.end.value<fields.start.value)fields.end.value=fields.start.value;
+ const multiple=fields.start.value!==fields.end.value;
+ if(multiple)allDay.checked=true;
+ allDay.disabled=multiple;
+ const partial=!multiple&&!allDay.checked;
+ $('workTimeOffTimes').hidden=!partial;
+ for(const input of [fields.from_time,fields.until_time]){input.disabled=!partial;input.required=partial;}
+ $('workTimeOffHint').textContent=multiple?'Requests spanning several days cover each full day, including the last day.':'For part of one day, clear All day and enter the hours.';
+}
+for(const input of [$('workRequestForm').elements.start,$('workRequestForm').elements.end,$('workTimeOffAllDay')])input.addEventListener('change',workTimeOffDatesChanged);
 $('workRequestForm').onsubmit=async e=>{
  e.preventDefault();
  const form=e.currentTarget,button=e.submitter,version=workVersion;
+ if(form.querySelector('button.primary').disabled)return;
  const data={kind:workRequestKind,notes:form.elements.notes.value};
  if(workRequestKind==='availability'){
   data.blocks=[...$('workAvailabilityBlocks').children].map(row=>{
@@ -2493,32 +2644,117 @@ $('workRequestForm').onsubmit=async e=>{
    const [start,end]=[...row.querySelectorAll('input[type=time]')].map(i=>allDay?'':i.value);
    return {day:Number(row.querySelector('select').value),start,end};
   });
- }else{data.start=form.elements.start.value;data.end=form.elements.end.value;data.from_time=form.elements.from_time.value;data.until_time=form.elements.until_time.value;}
+ }else{data.start=form.elements.start.value;data.end=form.elements.end.value;data.from_time=$('workTimeOffAllDay').checked?'':form.elements.from_time.value;data.until_time=$('workTimeOffAllDay').checked?'':form.elements.until_time.value;}
  button.disabled=true;
  try{
   await workApi('request',data);
   if(version!==workVersion)return;
   $('workRequestDialog').close();
+  if(workView==='requests')$('workOwnStatus').value=user?.admin?'approved':'pending';
   workStatus(user?.admin?'Request applied.':can('manage_staff_schedule')?'Request pending. Open Review requests to approve it.':'Request sent for approval.');
   await workLoad();
  }catch(err){if(version===workVersion)$('workRequestError').textContent=err.message;}
  finally{button.disabled=false;}
 };
 function workRenderRequests(result,review){
+ if(review){workReviewResult=result;workRenderReview();return;}
  const list=$(review?'workReviewRequests':workView==='availability'?'workOwnAvailability':'workMyRequests');
  if(workView==='availability')result={...result,requests:result.requests.filter(r=>r.kind==='availability')};
- list.innerHTML=result.requests.map(request=>{
+ const requestCard=request=>{
   const availability=request.kind==='availability';
-  const summary=availability?(request.details.blocks.map(b=>`${workWeekdays[b.day]}: ${b.start?b.start+' – '+b.end:'All day'}`).join(', ')||'Clear weekly unavailability'):
-   `${request.details.start} to ${request.details.end}${request.details.from_time?" · "+request.details.from_time+" – "+request.details.until_time:""}`;
+  const summary=availability?(request.details.blocks.map(b=>`${workWeekdays[b.day]}: ${b.start?workShiftTime(b.start)+' – '+workShiftTime(b.end):'All day'}`).join(', ')||'No recurring restrictions'):
+   `${workFriendlyDate(request.details.start)}${request.details.end!==request.details.start?' – '+workFriendlyDate(request.details.end):''}${request.details.from_time?' · '+workShiftTime(request.details.from_time)+' – '+workShiftTime(request.details.until_time):' · All day'}`;
   const pending=request.status==='pending';
   return `<article class="workRow"><div><strong>${review?esc(request.name)+' · ':''}${availability?'Availability':'Time off'}</strong>
    <p>${esc(summary)}</p>${request.notes?`<p>${esc(request.notes)}</p>`:''}<p class="workRequestState">${esc(request.status)}${request.reviewer?' · '+esc(request.reviewer):''}</p></div>
    ${pending?`<div class="actions">${review?
     `<button type="button" data-work-request="${request.id}" data-work-decision="declined">Decline</button><button class="primary" type="button" data-work-request="${request.id}" data-work-decision="approved">Approve</button>`:
     `<button type="button" data-work-request="${request.id}">Withdraw</button>`}</div>`:''}</article>`;
- }).join('')||'<p>No requests yet.</p>';
+ };
+ if(workView==='availability'&&!review){
+  const approved=result.requests.filter(r=>r.status==='approved'),pending=result.requests.filter(r=>r.status==='pending');
+  const history=result.requests.filter(r=>!['approved','pending'].includes(r.status));
+  list.innerHTML=`<section class="workAvailabilitySection"><h4>Current approved availability</h4><p>Recurring times when you cannot work.</p>${approved.map(requestCard).join('')||'<p>No recurring restrictions are on file.</p>'}</section><section class="workAvailabilitySection"><h4>Awaiting approval</h4>${pending.length?'<p>Your current approved availability stays in effect until this change is approved.</p>'+pending.map(requestCard).join(''):'<p>No availability changes awaiting approval.</p>'}</section>${history.length?`<details class="workRequestHistory"><summary>Previous availability requests (${history.length})</summary>${history.map(requestCard).join('')}</details>`:''}`;
+ }else{
+  const kind=$('workOwnKind').value,status=$('workOwnStatus').value;
+  const shown=result.requests.filter(r=>(!kind||r.kind===kind)&&(status==='all'||(status==='history'?['withdrawn','superseded'].includes(r.status):r.status===status)));
+  $('workOwnCount').textContent=shown.length+' request'+(shown.length===1?'':'s')+' shown';
+  list.innerHTML=shown.map(requestCard).join('')||'<div class="workEmpty"><span aria-hidden="true">✓</span><p>No requests match this view.</p></div>';
+ }
 }
+function workRenderOwnRequests(){
+ if(!workOwnRequests)return;
+ for(const b of workPanel.querySelectorAll('[data-work-status]'))b.setAttribute('aria-pressed',String(b.dataset.workStatus===$('workOwnStatus').value));
+ if(workView==='home'){
+  const pending=workOwnRequests.requests.filter(r=>r.status==='pending');
+  $('workHomeRequests').innerHTML=pending.length?`<p><strong>${pending.length} awaiting approval</strong></p>`+pending.slice(0,2).map(r=>`<article class="workHomeRequest"><strong>${r.kind==='availability'?'Availability change':'Time off'}</strong><p>${esc(workRequestSummary(r))}</p><span class="workPill">Awaiting approval</span></article>`).join(''):'<div class="workEmpty"><span aria-hidden="true">✓</span><p>No requests awaiting approval.</p></div>';
+ }else if(['requests','availability'].includes(workView))workRenderRequests(workOwnRequests,false);
+}
+$('workOwnKind').onchange=$('workOwnStatus').onchange=workRenderOwnRequests;
+function workRenderHome(data){
+ const name=user?.name||'Team member',role=user?.admin?'Administrator':data.manage_schedule||data.manage_review?'Manager':'Team member';
+ $('workWelcomeName').textContent='Welcome back, '+name;
+ $('workWelcomeDate').textContent=workFriendlyDate(data.today);
+ $('workWelcomeRole').textContent=role;
+ $('workMoreName').textContent=name;$('workMoreRole').textContent=role;$('workProfileInitial').textContent=name.slice(0,2).toUpperCase();
+ $('workHomeClockState').textContent=({out:'Clocked out',working:'Clocked in',break:'On break'})[data.clock.state];
+ if(workView!=='home')return;
+ const shifts=[...new Map(data.shifts.map(s=>[s.id,s])).values()];
+ const upcoming=shifts.filter(s=>s.end>data.local_now).sort((a,b)=>a.start.localeCompare(b.start));
+ $('workHomeHours').textContent=(shifts.reduce((n,s)=>n+s.week_seconds,0)/3600).toLocaleString(undefined,{maximumFractionDigits:2});
+ $('workHomeShiftCount').textContent=upcoming.length;
+ $('workHomeShifts').innerHTML=upcoming.length?upcoming.slice(0,4).map(s=>`<article class="workHomeShift"><div><strong>${esc(workFriendlyDate(s.start.slice(0,10)))}</strong>${s.start<=data.local_now?'<span class="workPill">Scheduled now</span>':''}</div><p class="workShiftHours">${workShiftTime(s.start)} – ${workShiftTime(s.end)}</p><strong>${esc(s.job||'Scheduled shift')}</strong><span>${esc(s.location||'No location specified')}</span>${s.start.slice(0,10)!==s.end.slice(0,10)?'<small>Ends '+esc(workFriendlyDate(s.end.slice(0,10)))+'</small>':''}${s.notes?'<p>'+esc(s.notes)+'</p>':''}</article>`).join(''):'<div class="workEmpty"><span aria-hidden="true">▦</span><p>No upcoming shifts in this week’s schedule.</p></div>';
+}
+function workRequestSummary(request){
+ const d=request.details;
+ return request.kind==='availability'?(d.blocks.map(b=>`${workWeekdays[b.day]}: ${b.start?workShiftTime(b.start)+' – '+workShiftTime(b.end):'All day'}`).join(', ')||'No recurring restrictions'):
+  `${workFriendlyDate(d.start)}${d.end!==d.start?' – '+workFriendlyDate(d.end):''}${d.from_time?' · '+workShiftTime(d.from_time)+' – '+workShiftTime(d.until_time):' · All day'}`;
+}
+function workRenderReview(){
+ if(!workReviewResult)return;
+ const all=workReviewResult.requests;
+ const employees=[...new Map(all.map(r=>[r.account,r.name])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
+ workFilterOptions('workReviewEmployee','All employees',employees);
+ const employee=$('workReviewEmployee').value,kind=$('workReviewKind').value,status=$('workReviewStatus').value;
+ const shown=all.filter(r=>(!employee||r.account===employee)&&(!kind||r.kind===kind)&&(status==='all'||(status==='pending'?r.status==='pending':r.status!=='pending')));
+ $('workReviewCount').textContent=`${all.filter(r=>r.status==='pending').length} awaiting your review · ${shown.length} shown`;
+ $('workReviewRequests').innerHTML=shown.map(r=>`<article class="workReviewCard"><div><strong>${esc(r.name)}</strong><span class="workRequestState">${esc(r.status)}</span><h4>${r.kind==='availability'?'Availability change':'Time off'}</h4><p>${esc(workRequestSummary(r))}</p>${r.notes?`<p class="workRequestNote">${esc(r.notes)}</p>`:''}${r.reviewer?`<p>Reviewed by ${esc(r.reviewer)}${r.reviewed_at?' · '+esc(r.reviewed_at.replace('T',' ')):''}</p>`:''}</div><button type="button" class="${r.status==='pending'?'primary':''}" data-work-review="${r.id}">${r.status==='pending'?'Review request':'View details'}</button></article>`).join('')||'<p>No requests match these filters.</p>';
+}
+for(const id of ['workReviewEmployee','workReviewKind','workReviewStatus'])$(id).onchange=workRenderReview;
+async function workOpenReview(id){
+ const version=workVersion,signedIn=user,load=++workReviewLoad,dialog=$('workReviewDialog');
+ workReviewContext=null;
+ $('workReviewTitle').textContent='Review request';$('workReviewError').textContent='';
+ $('workReviewDetails').textContent='Loading request and scheduled shifts…';
+ for(const b of dialog.querySelectorAll('[data-review-decision]')){b.hidden=false;b.disabled=true;}
+ dialog.showModal();
+ const current=()=>dialog.open&&version===workVersion&&signedIn===user&&load===workReviewLoad;
+ try{
+  const result=await workApi('request-impact?id='+encodeURIComponent(id));
+  if(!current())return;
+  workReviewContext=result;
+  const r=result.request,pending=r.status==='pending';
+  $('workReviewTitle').textContent=r.name+' · '+(r.kind==='availability'?'Availability change':'Time off');
+  const original=result.current_availability;
+  $('workReviewDetails').innerHTML=`<p class="workRequestState">${esc(r.status)}${r.reviewer?' · Reviewed by '+esc(r.reviewer):''}</p><section class="workReviewSection"><h4>Requested ${r.kind==='availability'?'unavailable times':'time off'}</h4><p>${esc(workRequestSummary(r))}</p>${r.notes?`<p class="workRequestNote">${esc(r.notes)}</p>`:''}</section>${r.kind==='availability'?`<section class="workReviewSection"><h4>Current approved restrictions</h4><p>${original?esc(workRequestSummary(original)):'No recurring restrictions are on file.'}</p></section>`:''}<section class="workReviewSection"><h4>${result.conflict_count} affected scheduled ${result.conflict_count===1?'shift':'shifts'}</h4><p>${r.kind==='availability'?'Checks scheduled shifts from '+esc(workFriendlyDate(result.from_date))+' onward.':'Checks shifts overlapping the requested dates and hours.'}</p>${result.conflicts.map(s=>`<article class="workImpactShift"><strong>${esc(workFriendlyDate(s.start.slice(0,10)))} · ${workShiftTime(s.start)} – ${workShiftTime(s.end)}${s.start.slice(0,10)!==s.end.slice(0,10)?' (ends '+esc(workFriendlyDate(s.end.slice(0,10)))+')':''}</strong><p>${esc(s.job||'Unassigned job')} · ${esc(s.location||'No location specified')}</p></article>`).join('')||'<p>No scheduled shifts overlap this request.</p>'}${result.conflict_count>result.conflicts.length?'<p>Showing the first 100 affected shifts. Review the remaining dates in Scheduling.</p>':''}</section><p class="workReviewNotice">${pending?'Approving this request will not move, delete, or cancel any shift. Adjust affected shifts separately in Scheduling.':'This decision is recorded. Existing shifts are kept in Scheduling.'}</p>`;
+  for(const b of dialog.querySelectorAll('[data-review-decision]')){b.hidden=!pending;b.disabled=!pending;}
+ }catch(err){if(current()){$('workReviewDetails').textContent='';$('workReviewError').textContent=err.message+' Close and reopen this request to try again.';}}
+}
+$('workReviewRequests').addEventListener('click',e=>{const b=e.target.closest('[data-work-review]');if(b)workOpenReview(Number(b.dataset.workReview));});
+$('workReviewClose').onclick=()=>$('workReviewDialog').close();
+for(const button of $('workReviewDialog').querySelectorAll('[data-review-decision]'))button.onclick=async()=>{
+ const context=workReviewContext,version=workVersion,signedIn=user,load=workReviewLoad;
+ if(!context||context.request.status!=='pending'||button.disabled)return;
+ const buttons=[...$('workReviewDialog').querySelectorAll('[data-review-decision]')];
+ buttons.forEach(b=>b.disabled=true);$('workReviewError').textContent='';
+ try{
+  await workApi('review-request',{id:context.request.id,decision:button.dataset.reviewDecision});
+  if(version!==workVersion||user!==signedIn||load!==workReviewLoad)return;
+  $('workReviewDialog').close();workReviewContext=null;
+  workStatus(`Request ${button.dataset.reviewDecision}. Existing shifts were kept.`);
+  await workLoad(version);commPoll();
+ }catch(err){if(version===workVersion&&user===signedIn&&load===workReviewLoad){$('workReviewError').textContent=err.message+' Close and reopen the request to check its latest status before trying again.';}}
+};
 for(const id of ['workMyRequests','workReviewRequests','workOwnAvailability']){
  $(id).addEventListener('click',async e=>{
   const button=e.target.closest('[data-work-request]');
@@ -2962,7 +3198,7 @@ const workDesktop=window.matchMedia('(min-width: 1024px)');
 function workIsDesktop(){return mobileViewMode==='desktop'||(mobileViewMode!=='mobile'&&workDesktop.matches);}
 function workLayoutChanged(){
  if(workData)workRender(workData);
- if(!workIsDesktop()&&workView==='team'&&!workPanel.hidden){$('workCopyDialog').close();workSelect('mine');}
+ if(workView==='team'&&!workPanel.hidden)workRenderGrid(workTeam,workWeek);
 }
 workDesktop.addEventListener('change',workLayoutChanged);
 $('mobileViewMode').addEventListener('change',workLayoutChanged);
@@ -2991,6 +3227,7 @@ for(const id of ['chooseStartSection','appearanceMenu'])if($(id))$('headerMenuIt
 // Move the utility actions at the bottom of Pages, preserving their existing handlers.
 for(const button of [...$('storeMenu').children])if(!/Section$/.test(button.id))$('headerMenuItems').append(button);
 headerMenu.addEventListener('click',e=>{if(e.target.closest('button'))headerMenu.open=false;});
+headerMenu.addEventListener('toggle',()=>{if(headerMenu.open)closeStoreMenu();});
 $('storeMenuButton').before($('currentSection'));
 $('storeMenuButton').innerHTML='View Panel <span aria-hidden="true">▾</span>';
 
@@ -3281,6 +3518,7 @@ $('activitySettingsForm').onsubmit=async event=>{event.preventDefault();const bu
 const chooseLandingBeforePos=chooseLanding;
 chooseLanding=async function(force=false){
  const target=location.hash;
+ if(!force&&target==='#employee-home'){history.replaceState(null,'',location.pathname+location.search);workOpen();return;}
  if(!force&&['#retail-users','#retail-roles'].includes(target)){if(!officeSecurityPage){location.replace('/office'+target);return;}history.replaceState(null,'',location.pathname+location.search);if(!guardUpdateNavigation())return;if(!can(target==='#retail-roles'?'manage_roles':'manage_users')){toast('Your role does not have access to this setting.');return;}tab('settings');settingsSection(4);selectUserSettings(target==='#retail-roles'?'roles':'users');return;}
  if(!force&&location.hash==='#office-timekeeping'){history.replaceState(null,'',location.pathname);workOpen(false,'time-cards');return;}
  if(!force&&['#pos-time-clock','#pos-reservations','#pos-paging'].includes(target)){
@@ -3470,105 +3708,6 @@ const hrOpsButton=document.createElement('button');hrOpsButton.textContent='HR �
 api('account/retail-theme').then(pref=>{document.body.dataset.retailTheme=pref.theme==='default'?pref.default:pref.theme;}).catch(()=>{});
 api('session').then(s=>{hrOpsButton.hidden=!s.user||!(s.user.admin||s.user.grants?.manage_hr);}).catch(()=>{});
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // BEGIN TERMINAL REGISTRATION
 // Shared native desktop registration; ordinary web browsers keep their current login flow.
 (()=>{
@@ -3725,6 +3864,109 @@ api('session').then(s=>{hrOpsButton.hidden=!s.user||!(s.user.admin||s.user.grant
 })();
 
 // END UPDATE NOTICES
+// BEGIN RECEIPT WORKSPACE
+// Keep protected receipt attachments inside the authenticated application.
+(()=>{
+ const embedded=location.pathname==='/office-receipts';
+ let viewer=null,objectUrl=null,pdfTask=null,printCleanup=null;
+ const clear=()=>{printCleanup?.();if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;pdfTask?.destroy().catch(()=>{});pdfTask=null;};
+ async function receiptBlob(id){
+  const response=await window.ConnectionStatus.request('receipt-file/'+encodeURIComponent(id),{headers:{'X-Dispatch-Connection':connectionId},signal:AbortSignal.timeout(20000)});
+  if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||(response.status===401?'Your session ended. Sign in again to view this receipt.':'Unable to open this receipt.'));}
+  const blob=await response.blob();
+  if(!['image/jpeg','image/png','image/gif','image/webp','application/pdf'].includes(blob.type))throw Error('This receipt format cannot be previewed.');
+  return blob;
+ }
+ function closeViewer(){if(viewer){viewer.close();viewer.remove();viewer=null;}clear();}
+ async function openReceipt(link){
+  closeViewer();
+  const id=new URL(link.href,location.href).pathname.split('/').pop();
+  const filename=link.dataset.filename||link.textContent.trim()||'Receipt';
+  const d=document.createElement('dialog');viewer=d;d.id='receiptViewer';d.setAttribute('aria-labelledby','receiptViewerTitle');
+  d.innerHTML='<header><div><span>RECEIPTS &amp; ACCOUNTING</span><h2 id="receiptViewerTitle"></h2></div><button type="button" data-receipt-close>Close</button></header><p id="receiptViewerStatus" role="status">Opening receipt…</p><div id="receiptViewerContent"></div><footer><button type="button" data-receipt-save disabled>Save copy</button><button type="button" data-receipt-print disabled>Print receipt</button></footer>';
+  d.querySelector('h2').textContent=filename;document.body.append(d);d.showModal();
+  d.querySelector('[data-receipt-close]').onclick=closeViewer;d.oncancel=e=>{e.preventDefault();closeViewer();};
+  const status=d.querySelector('[role=status]'),content=d.querySelector('#receiptViewerContent');
+  try{
+   const loaded=await receiptBlob(id);if(viewer!==d)return;
+   d.querySelector('[data-receipt-save]').onclick=async()=>{
+    try{const blob=await receiptBlob(id);if(viewer!==d)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='Save requested. Choose where to keep your copy if prompted.';}catch(error){if(viewer===d)status.textContent=error.message;}
+   };
+   d.querySelector('[data-receipt-save]').disabled=false;
+   if(loaded.type==='application/pdf'){
+    const pdfjs=await import('/receipt-pdf/pdf.mjs').catch(()=>{throw Error('PDF preview needs the current full Operations server installer. Use Save copy to open and print this PDF in your PDF application.');});pdfjs.GlobalWorkerOptions.workerSrc='/receipt-pdf/pdf.worker.mjs';
+    if(viewer!==d)return;
+    pdfTask=pdfjs.getDocument({data:new Uint8Array(await loaded.arrayBuffer()),isEvalSupported:false,useWasm:false,disableFontFace:true,standardFontDataUrl:'/receipt-pdf/standard_fonts/'});
+    const pdf=await pdfTask.promise;
+    if(pdf.numPages>50)throw Error('This PDF has more than 50 pages. Use Save copy to open the complete document.');
+    for(let pageNumber=1;pageNumber<=pdf.numPages;pageNumber++){
+     if(viewer!==d)return;status.textContent=`Preparing page ${pageNumber} of ${pdf.numPages}…`;
+     const page=await pdf.getPage(pageNumber),base=page.getViewport({scale:1}),viewport=page.getViewport({scale:Math.min(2,1800/Math.max(base.width,base.height))});
+     const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+     await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;if(viewer!==d)return;
+     const img=document.createElement('img');img.alt=`${filename} · Page ${pageNumber} of ${pdf.numPages}`;img.className='receiptPdfPage';img.src=canvas.toDataURL('image/png');content.append(img);await img.decode();page.cleanup();canvas.width=canvas.height=0;
+    }
+    status.textContent=`${pdf.numPages} page(s) · Print includes every page. Save copy keeps the original PDF.`;
+   }else{
+    objectUrl=URL.createObjectURL(loaded);const img=document.createElement('img');img.alt=filename;img.src=objectUrl;content.append(img);await img.decode();
+    status.textContent='Original receipt · saved securely on the Operations server.';
+   }
+   if(viewer!==d)return;d.querySelectorAll('footer button').forEach(b=>b.disabled=false);
+  }catch(error){if(viewer!==d)return;status.textContent=error.message;d.querySelector('[data-receipt-print]').disabled=true;}
+  d.querySelector('[data-receipt-print]').onclick=async()=>{
+   try{
+    await receiptBlob(id);if(viewer!==d)return;
+    printCleanup?.();
+    const print=document.createElement('section');print.id='receiptAttachmentPrint';
+    for(const img of content.querySelectorAll('img'))print.append(img.cloneNode());document.body.append(print);
+    await Promise.all([...print.querySelectorAll('img')].map(img=>img.decode()));
+    document.body.classList.add('printingReceiptAttachment');
+    const cleanup=()=>{document.body.classList.remove('printingReceiptAttachment');print.remove();window.removeEventListener('afterprint',cleanup);printCleanup=null;};
+    printCleanup=cleanup;
+    window.addEventListener('afterprint',cleanup,{once:true});
+    try{window.print();}catch(error){cleanup();throw error;}
+   }catch(error){status.textContent=error.message;}
+  };
+ }
+ document.addEventListener('click',event=>{
+  const link=event.target.closest('a[href]');if(!link)return;
+  const url=new URL(link.href,location.href);
+  if(url.origin!==location.origin||!/^\/api\/(?:admin\/)?receipt-file\/[a-f0-9]{32}$/.test(url.pathname))return;
+  event.preventDefault();openReceipt(link);
+ });
+ // Also remove previews if another operation expires the current sign-in.
+ new MutationObserver(()=>{if(!$('auth').hidden)closeViewer();}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});
+ const reports=document.createElement('button');reports.id='receiptReportsOpen';reports.type='button';reports.textContent='Receipt reports';reports.onclick=()=>openReceiptHistory(true);receiptActions.append(reports);
+ const categories=document.createElement('button');categories.type='button';categories.id='receiptCategoriesOpen';categories.textContent='Receipt categories / codes';categories.hidden=true;receiptActions.append(categories);
+ categories.onclick=async()=>{
+  if(!user?.admin||storeSection('receipts')===false)return;$('receipts').hidden=true;
+  let root=$('receiptCategoryWorkspace');if(!root){root=document.createElement('section');root.id='receiptCategoryWorkspace';$('receipts').after(root);root.innerHTML='<button type="button" data-back>Return to Receipts &amp; Accounting</button><h1>Receipt categories / codes</h1><p>These choices are shared with Operations and all receipt submitters.</p><form><label>One category or code per line<textarea name="categories" rows="8" maxlength="20200"></textarea></label><button type="submit">Save receipt categories</button><button type="reset">Discard changes</button></form><p role="status"></p>';root.querySelector('[data-back]').onclick=()=>storeSection('receipts');}
+  root.hidden=false;const form=root.querySelector('form'),status=root.querySelector('[role=status]');
+  try{const data=await api('receipt-categories');form.elements.categories.value=form.elements.categories.defaultValue=data.categories.join('\n');changedForms.delete(form);status.textContent='';}catch(error){status.textContent=error.message;}
+  form.onsubmit=async e=>{e.preventDefault();try{await api('admin/receipt-categories',{categories:form.elements.categories.value.split('\n').map(x=>x.trim()).filter(Boolean)});form.elements.categories.defaultValue=form.elements.categories.value;changedForms.delete(form);status.textContent='Receipt categories saved.';}catch(error){status.textContent=error.message;}};
+ };
+ const previousSection=storeSection;
+ storeSection=function(...args){if($('receiptCategoryWorkspace')){const form=$('receiptCategoryWorkspace').querySelector('form');if(changedForms.has(form)&&!$('receiptCategoryWorkspace').hidden){toast('Save or discard the receipt category changes first.');return false;}$('receiptCategoryWorkspace').hidden=true;}previousSection(...args);reports.hidden=!user;categories.hidden=!user?.admin;};
+ if(embedded){
+  document.body.classList.add('officeReceiptsEmbed');document.title='CoastYouth Retail OFFICE · Receipts & Accounting';
+  const matchOfficeTheme=()=>{
+   if(window.parent===window)return;
+   for(const [local,outer] of [[document.documentElement,parent.document.documentElement],[document.body,parent.document.body]])for(const key of ['theme','retailTheme']){if(outer.dataset[key])local.dataset[key]=outer.dataset[key];else delete local.dataset[key];}
+   const palette=parent.getComputedStyle(parent.document.body);
+   for(const key of ['bg','head','surface','text','muted','border','action','accent'])document.body.style.setProperty('--rt-'+key,palette.getPropertyValue('--rt-'+key));
+   for(const [key,retail] of [['bg','bg'],['panel','surface'],['text','text'],['muted','muted'],['border','border'],['line','border'],['accent','accent']])document.body.style.setProperty('--'+key,palette.getPropertyValue('--rt-'+retail));
+  };
+  const beforeTheme=opsRetailTheme;opsRetailTheme=async function(){await beforeTheme();matchOfficeTheme();};
+  if(window.parent!==window){const observer=new MutationObserver(matchOfficeTheme);for(const element of [parent.document.documentElement,parent.document.body])observer.observe(element,{attributes:true,attributeFilter:['data-theme','data-retail-theme']});window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});}
+  chooseLanding=async function(){
+   if(!user)return;
+   if(!can('view_all_receipts')){storeSection('receipts');$('receipts').hidden=true;receiptHistory.hidden=false;$('receiptHistoryFilters').hidden=true;$('receiptHistoryResults').replaceChildren();$('receiptHistorySummary').textContent='Permission to view all users’ receipts is required for OFFICE accounting.';return;}
+   storeSection('receipts');matchOfficeTheme();
+  };
+ }
+})();
+
+// END RECEIPT WORKSPACE
 // BEGIN ONLINE REQUESTS
 /* Shared availability is server-owned; browser timers never decide acceptance. */
 function onlineRequestsMarkup(){

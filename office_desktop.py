@@ -2,7 +2,7 @@
 import json,os,sys,threading
 from pathlib import Path
 from desktop_connection import server_url, connect_before_open
-VERSION='1.21.0'
+VERSION='1.22.0'
 
 def save_connection(settings,address):
  from pos_kiosk import KioskStore
@@ -107,6 +107,7 @@ class OfficeBridge:
 
 def office_window(address,storage,hidden=False,setup=False):
  import webview
+ webview.settings['ALLOW_DOWNLOADS']=True
  bridge=OfficeBridge(server_url(address))
  window=webview.create_window('CoastYouth Retail OFFICE',server_url(address)+'/office'+('?setup=1' if setup else ''),js_api=bridge,width=1366,height=900,min_size=(1000,700),hidden=hidden)
  bridge._window=window;window.events.closing+=bridge._closing

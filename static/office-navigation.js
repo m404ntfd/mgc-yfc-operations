@@ -5,11 +5,13 @@ const officeNavigationSections=[
  ['sales','Sales','＄','Payment rules, transactions, refunds and cash drawers.'],
  ['accounts','Customers','◎','Customer accounts, rewards and customer communications.'],
  ['giving','Giving','♥','Donors, received gifts, monthly giving and statements.'],
+ ['accounting','Accounting','▤','Employee receipts, reimbursement requests and saved documents.'],
  ['staff','Staff','♙','Users, permissions, onboarding and timekeeping.'],
  ['reports','Reports','▥','Sales, store activity and labor reports.'],
  ['system','System','⚙','Stores, checkout screens, printers and installed versions.']
 ];
 const officeNavigationGroups=[
+ {section:'accounting',id:'receipts',title:'Receipts & Accounting',description:'Use the shared Operations receipt records and accounting tools.',actions:['receipt-accounting']},
  {section:"giving",id:"giving",title:"Donor management",description:"Keep ministry giving separate from store sales.",actions:["giving-workspace"]},
  {section:'products',id:'items',title:'Items & pricing',description:'Create products, manage prices and receive donated stock.',actions:['catalog','bundles','availability','bulk-catalog','thrift-intake']},
  {section:'products',id:'organization',title:'Product organization',description:'Revenue Centers → Departments → Sub Departments.',actions:['revenue-centers','departments','sub-departments']},

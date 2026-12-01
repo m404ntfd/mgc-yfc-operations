@@ -2,11 +2,13 @@ name: Test and release MGC YFC Operations
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: thrift-mart-dispatch-release
+  group: thrift-mart-dispatch-release-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   giving:
@@ -30,12 +32,34 @@ jobs:
       - run: python -m unittest test_terminal_removal.TerminalRemovalTests
       - run: python -m unittest test_desktop_reconnect.ReconnectTests
       - run: python -m unittest test_application_connection_settings test_connection_preferences
+      - run: python -m unittest test_office_receipts
+      - name: Verify Windows startup and failed-update dialogs
+        if: runner.os == 'Windows'
+        run: python test_startup_updates_ui.py
       - run: python -m unittest test_installer_registration
       - run: python -m unittest test_desktop_update_security
+      - run: python -m unittest test_release_signing
       - run: python -m unittest test_desk_connection test_register_shifts test_online_requests
       - run: python -m unittest test_clover_connection test_clover_setup
       - run: python -m unittest test_cash_advances test_thrift_retail.ThriftTests test_retail_stores.StoreTests test_pickup_followup.PickupTests test_hr_catalog test_catalog_hierarchy test_hr_browser test_hr_completion test_hr_formats test_hr_sources
-      - run: python -m unittest test_schedule_redesign test_data_integrity test_update_connections test_update_coordination test_activity_controller test_pos test_pos_quantity.QuantityTests test_pos_credit test_pos_kiosk test_pos_updates
+      - run: python -m unittest test_schedule_redesign test_manager_scheduling test_data_integrity test_update_connections test_update_coordination test_activity_controller test_pos test_pos_quantity.QuantityTests test_pos_credit test_pos_kiosk test_pos_updates
+  upgrade-preservation:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements-push.txt
+      - run: python build_release.py
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.67.0
+          path: .release-upgrade-baseline
+      - name: Verify existing records, backup and rollback before signing
+        env:
+          RETAIL_BASE_SOURCE: ${{ github.workspace }}/.release-upgrade-baseline
+        run: python test_retail_release_upgrade.py
   mobile-browser:
     runs-on: ubuntu-24.04
     steps:
@@ -53,88 +77,199 @@ jobs:
           fi
           printf 'Acquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nAcquire::Retries "2";\n' | sudo tee /etc/apt/apt.conf.d/80download-timeouts
       - run: python -m playwright install --with-deps chromium webkit
+        id: install-browsers
         timeout-minutes: 15
       - run: python test_mobile.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_purpose_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_revision28.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_revision29_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_page_colors_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_receipt_assignment_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
+      - run: python test_office_receipts_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_roles_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_comms_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_workforce_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_schedule_redesign_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_update_connections_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_user_settings_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_update_coordination_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_activity_controller_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_pos_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_pos_product_start_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_store_checkout_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_product_tax_checkout_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_desk_touch_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python -m unittest test_training.TrainingTests test_terminal_devices.TerminalDeviceTests test_update_policy
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_desk_experience_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_desk_focus_menu_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_desk_connection_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_register_shifts_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_desk_tools_completion_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_checkout_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_checkout_roundup_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_checkout_focus_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_terminal_removal_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python -m unittest test_checkout
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_pos_kiosk_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_clover_setup_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_pos_credit_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_retail_office_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python -m unittest test_retail_terminals test_retail_workflows test_retail_finance test_customer_services test_office_expansion
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_retail_terminals_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_retail_workflows_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_customer_services_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_thrift_retail_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_retail_stores_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_cash_advances_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_pickup_followup_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_security_reports_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_hr_catalog_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_catalog_hierarchy_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_setup_list_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_search_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_navigation_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_hr_browser_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_hr_sources_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_expansion_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_store_ops_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_request_photos_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_online_requests_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_terminal_registration_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_terminal_recovery_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_connection_status_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_connection_policy_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_pos_redesign_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_daily.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_login.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_mobile_intro.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_mobile_autoplay.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
         env:
           TEST_WEBKIT: '1'
       - run: python test_desktop_links.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_sections.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_receipt_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_security_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_appearance.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_theme_contrast.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_settings_revision.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_video_status.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
   windows-installer:
-    needs: [test, mobile-browser, giving]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-latest
+    environment: ${{ github.event_name == 'pull_request' && 'release-validation' || 'release-signing' }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SIGNING_ENDPOINT: ${{ vars.SIGNING_ENDPOINT }}
+      SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
+      SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
+      SIGNING_PUBLISHER: ${{ vars.SIGNING_PUBLISHER }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Check version-specific release authorization
+        id: release-policy
+        run: python installer/release_policy.py --github-output
+      - name: Require a configured publisher before building a release
+        if: steps.release-policy.outputs.signed == 'true'
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          foreach ($name in 'SIGNING_ENDPOINT','SIGNING_ACCOUNT','SIGNING_PROFILE','SIGNING_PUBLISHER','AZURE_CLIENT_ID','AZURE_TENANT_ID','AZURE_SUBSCRIPTION_ID') {
+            if (-not [Environment]::GetEnvironmentVariable($name)) { throw "Missing $name. Configure release-signing; unsigned releases are not permitted." }
+          }
+      - uses: azure/login@v2
+        if: steps.release-policy.outputs.signed == 'true'
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: actions/setup-dotnet@v4
+        if: steps.release-policy.outputs.signed == 'true'
+        with:
+          dotnet-version: '10.0.x'
+      - name: Prepare Microsoft Artifact Signing
+        if: steps.release-policy.outputs.signed == 'true'
+        shell: pwsh
+        run: ./installer/signing/initialize.ps1
       - run: python -m pip install -r requirements-push.txt pyinstaller==6.22.3 pystray==0.19.5 Pillow pywebview==6.1
       - run: python prepare_web_assets.py
       - run: python test_startup_updates_ui.py
@@ -144,9 +279,9 @@ jobs:
       - run: python test_retail_office_native.py
       - run: python test_store_ops_native.py
       - run: python assets/create_icon.py
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon assets/remote.ico --add-data "assets/remote.ico:assets" --paths . --name "MGC YFC Operations Remote Manager" remote/remote_manager.py
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon assets/dispatch.ico --add-data "assets/dispatch.ico:assets" --add-data "assets/dispatch.png:assets" --hidden-import pystray._win32 --name "MGC YFC Operations Server" server_desktop.py
-      - run: python -m PyInstaller --noconfirm --clean --onefile --console --icon assets/dispatch.ico --add-data "assets/dispatch.ico:assets" --add-data "assets/dispatch.png:assets" --hidden-import pystray._win32 --name "MGC YFC Operations Server Console" server_desktop.py
+      - run: python installer/build_signed_app.py remote
+      - run: python installer/build_signed_app.py server
+      - run: python installer/build_signed_app.py console
       - name: Verify Remote Manager and restore utility startup
         shell: pwsh
         run: |
@@ -156,10 +291,10 @@ jobs:
             if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "Remote Manager smoke test timed out" }
             if ($p.ExitCode -ne 0) { throw "Remote Manager smoke test failed" }
           }
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon assets/desk.ico --name "MGC YFC Point of Sale" pos_desktop.py
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon assets/office.ico --name "CoastYouth Retail OFFICE" office_desktop.py
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon assets/store-ops.ico --name "CoastYouth Retail STORE OPS" store_ops_desktop.py
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon assets/remote.ico --name "CoastYouth Retail Computer Registration" computer_setup.py
+      - run: python installer/build_signed_app.py desk
+      - run: python installer/build_signed_app.py office
+      - run: python installer/build_signed_app.py ops
+      - run: python installer/build_signed_app.py registration
       - name: Verify computer registration wizard
         shell: pwsh
         run: |
@@ -176,39 +311,33 @@ jobs:
           $p = Start-Process -WindowStyle Hidden -FilePath 'dist/MGC YFC Point of Sale.exe' -ArgumentList '--smoke-test' -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw 'POS launcher test failed' }
       - run: python installer/prepare_runtime.py
+      - name: Sign and verify the separately installed server runtime
+        if: steps.release-policy.outputs.signed == 'true'
+        shell: pwsh
+        run: ./installer/signing/sign-files.ps1 -Directory runtime
       - run: python build_release.py
       - name: Verify populated release upgrade and rollback
         shell: pwsh
         run: |
           $baseline = Join-Path $env:RUNNER_TEMP 'retail-upgrade-baseline'
-          git clone --depth 1 --branch v0.66.0 https://github.com/m404ntfd/mgc-yfc-operations.git $baseline
+          git clone --depth 1 --branch v0.67.0 https://github.com/m404ntfd/mgc-yfc-operations.git $baseline
           if ($LASTEXITCODE -ne 0) { throw 'Baseline checkout failed' }
           $env:RETAIL_BASE_SOURCE = $baseline
           python test_retail_release_upgrade.py
           if ($LASTEXITCODE -ne 0) { throw 'Populated data-preservation check failed' }
-      - name: Build unified installer
+      - name: Build authorized installers and verify installed launchers
         shell: pwsh
         run: |
           $compiler = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
           if (-not (Test-Path $compiler)) { choco install innosetup --yes --no-progress }
-          $version = (Get-Content VERSION).Trim()
-          & $compiler "/DAppVersion=$version" installer/setup.iss
-          if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
-          & $compiler installer/pos.iss
-          if ($LASTEXITCODE -ne 0) { throw "POS installer build failed" }
-          & $compiler installer/office.iss
-          if ($LASTEXITCODE -ne 0) { throw "OFFICE installer build failed" }
-          & $compiler installer/store_ops.iss
-          if ($LASTEXITCODE -ne 0) { throw "STORE OPS installer build failed" }
-          & $compiler "/DAppVersion=$version" installer/suite.iss
-          if ($LASTEXITCODE -ne 0) { throw "Computer setup installer build failed" }
+          ./installer/build_signed_installers.ps1
           $officeInstall = Join-Path $env:RUNNER_TEMP 'OfficeInstallTest'
-          $p = Start-Process -WindowStyle Hidden -FilePath 'dist/CoastYouth-Retail-OFFICE-Setup-v1.21.0.exe' -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$officeInstall") -PassThru -Wait
+          $p = Start-Process -WindowStyle Hidden -FilePath 'dist/CoastYouth-Retail-OFFICE-Setup-v1.22.0.exe' -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$officeInstall") -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw 'OFFICE install failed' }
           $p = Start-Process -WindowStyle Hidden -FilePath (Join-Path $officeInstall 'CoastYouth Retail OFFICE.exe') -ArgumentList '--smoke-test' -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw 'Installed OFFICE failed' }
           $posInstall = Join-Path $env:RUNNER_TEMP 'PosInstallTest'
-          $p = Start-Process -WindowStyle Hidden -FilePath 'dist/MGC-YFC-POS-Setup-v1.25.0.exe' -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$posInstall") -PassThru -Wait
+          $p = Start-Process -WindowStyle Hidden -FilePath 'dist/MGC-YFC-POS-Setup-v1.26.0.exe' -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$posInstall") -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw 'POS install failed' }
           $p = Start-Process -WindowStyle Hidden -FilePath (Join-Path $posInstall 'MGC YFC Point of Sale.exe') -ArgumentList '--smoke-test' -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw 'Installed POS failed' }
@@ -237,6 +366,13 @@ jobs:
           }
           python installer/smoke_install.py "$install"
           if ($LASTEXITCODE -ne 0) { throw "Installed server test failed" }
+      - name: Final installer signature gate
+        if: steps.release-policy.outputs.signed == 'true'
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -LiteralPath dist -Filter '*-Setup-*.exe')
+          if ($files.Count -ne 5) { throw 'Expected five signed release installers.' }
+          ./installer/signing/sign-files.ps1 -Files $files.FullName -VerifyOnly -FirstParty
       - uses: actions/upload-artifact@v4
         with:
           name: dispatch-release
@@ -249,7 +385,8 @@ jobs:
             dist/CoastYouth-Retail-Computer-Setup-*.exe
           if-no-files-found: error
   release:
-    needs: windows-installer
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [test, mobile-browser, giving, upgrade-preservation, windows-installer]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -271,4 +408,4 @@ jobs:
             echo "Release already exists; leaving published assets unchanged."
             exit 0
           fi
-          gh release create "$tag" dist/*.exe dist/Store-Dispatch-Update.zip --target "$GITHUB_SHA" --title "CoastYouth Retail Server Connection $tag" --notes-file RELEASE-NOTES.md
+          gh release create "$tag" dist/*.exe dist/Store-Dispatch-Update.zip --target "$GITHUB_SHA" --title "CoastYouth Retail Scheduling, Receipts & Update Recovery $tag" --notes-file RELEASE-NOTES.md

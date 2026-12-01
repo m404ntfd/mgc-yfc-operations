@@ -228,10 +228,14 @@ def startup_update(app, current, settings):
     # Surface a failed helper run once, instead of immediately repeating the update.
     result_path = Path(settings).parent / 'pos-update-result.json'
     failure = None
+    installer_log = None
     try:
         result = json.loads(result_path.read_text(encoding='utf-8'))
         if result.get('ok') is False and not result.get('acknowledged'):
             failure = result.get('error') or 'The previous installer did not finish.'
+            candidate=Path(result.get('installer_log',''))
+            if candidate.is_file() and candidate.name=='installer.log' and (Path(settings).parent/'updates').resolve() in candidate.resolve().parents:
+                installer_log=candidate
             result['acknowledged'] = True
             result_path.write_text(json.dumps(result), encoding='utf-8')
     except (OSError, ValueError):
@@ -241,6 +245,8 @@ def startup_update(app, current, settings):
         # Still perform this launch's check, but keep the failure visible until dismissed.
         progress.stop()
         text.set('The previous update did not finish. ' + failure + '\nContinue opening to use the application and restart to check again later.')
+        if installer_log:
+            ttk.Button(buttons,text='Open installer log',command=lambda:os.startfile(str(installer_log)),padding=12).pack(side='left')
     else:
         state['timer'] = root.after(100, poll)
     root.mainloop()

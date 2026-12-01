@@ -41,7 +41,7 @@ def run():
    staff.evaluate("workOpen(false,'requests')");expect(staff.locator('#workTimeOff')).to_be_visible();staff.locator('#workTimeOff').click()
    request=staff.locator('#workRequestForm');request.locator('[name=start]').fill('2026-12-03');request.locator('[name=end]').fill('2026-12-03')
    admin.route('**/api/update-check',lambda r:r.fulfill(json=dict(available=True,latest='99.0.0',current='0.39.2',notes='Test update')))
-   admin.locator('#serverUpdateButton').click();expect(admin.locator('#updateStatus')).to_contain_text('99.0.0')
+   admin.evaluate("tab('settings')");admin.locator('#settingsCategories').get_by_role('button',name='Application Settings',exact=True).click();admin.locator('#settingsSubcategories').get_by_role('button',name='Updates',exact=True).click();admin.locator('#checkUpdate').click();expect(admin.locator('#updateStatus')).to_contain_text('99.0.0')
    admin.on('dialog',lambda d:d.accept());admin.locator('#requestCoordinatedUpdate').click()
    expect(admin.locator('#updateFlowDialog')).to_be_visible()
    staff.evaluate('pollUpdateFlow()');second.evaluate('pollUpdateFlow()')

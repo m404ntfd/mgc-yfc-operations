@@ -18,6 +18,10 @@ def run():
         raise RuntimeError('Set INNO_COMPILER to the Inno Setup compiler.')
     version = (root/'VERSION').read_text().strip()
     source = (root/'installer/suite.iss').read_text(encoding='utf-8')
+    # These throwaway failure fixtures are not release artifacts and never use
+    # the production signing identity. All real installers require signing.iss.
+    assert '#include "signing.iss"' in source
+    source = source.replace('#include "signing.iss"', '')
     files = re.findall(r'Source: "\.\.\\dist\\([^"]+)"', source)
     files = [name.replace('{#AppVersion}', version) for name in files]
     assert len(files) == 5

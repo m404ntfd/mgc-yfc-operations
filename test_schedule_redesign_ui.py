@@ -39,11 +39,15 @@ def run():
                 page.locator('#headerClock').click();expect(page.locator('#workClockState')).to_have_text('Clocked out')
                 return page
             def choose(page,view,menu):
-                page.locator(menu+' summary').click();page.locator('[data-work-view="'+view+'"]').click()
+                # Both desktop navigation and the phone dock use the same routes.
+                direct=view if view in ('home','mine','requests','more') else 'more'
+                page.locator('nav [data-work-view="'+direct+'"]:visible').first.click()
+                if direct!=view:
+                    page.locator('[data-work-panel=more] [data-work-view="'+view+'"]').click()
             manager=open_page('Admin',1500)
             choose(manager,'team','#workManagerMenu')
             expect(manager.locator('[data-job-section="Host"] .workShiftCard:not(.workGhost)')).to_have_count(1)
-            expect(manager.locator('[data-job-section="Driver"]')).to_be_visible()
+            expect(manager.locator('[data-job-section="Driver"]')).to_have_count(0)
             expect(manager.locator('[data-job-section="Trainer"] .workGhost')).to_have_count(1)
             expect(manager.locator('[data-job-section="Trainer"] .workGhost')).to_contain_text('other job')
             manager.locator('[data-job-section="Trainer"] [data-grid-account]').first.click()
@@ -58,9 +62,23 @@ def run():
             manager.set_viewport_size({'width':1500,'height':1300})
             manager.screenshot(path=str(artifacts/'manager-schedule.png'))
             manager.set_viewport_size({'width':390,'height':844})
-            expect(manager.locator('[data-work-panel=mine]')).to_be_visible()
-            expect(manager.locator('[data-work-view=team]')).to_be_hidden()
+            expect(manager.locator('[data-work-panel=team]')).to_be_visible()
+            expect(manager.locator('.workTeamAgendaShift')).to_have_count(1)
             staff=open_page('Staff',390)
+            # Top menus remain reachable by touch, without extending off screen.
+            for width in (320,390):
+                staff.set_viewport_size({'width':width,'height':844})
+                staff.locator('#storeMenuButton').click()
+                expect(staff.locator('#storeMenu')).to_be_visible()
+                rect=staff.locator('#storeMenu').bounding_box()
+                assert rect['x']>=0 and rect['x']+rect['width']<=width
+                staff.locator('.headerMenu summary').click()
+                expect(staff.locator('#storeMenu')).to_be_hidden()
+                expect(staff.locator('#headerMenuItems')).to_be_visible()
+                rect=staff.locator('#headerMenuItems').bounding_box()
+                assert rect['x']>=0 and rect['x']+rect['width']<=width
+                staff.locator('.headerMenu summary').press('Escape')
+                expect(staff.locator('#headerMenuItems')).to_be_hidden()
             choose(staff,'mine','.workDropdown:has([data-work-view=mine])')
             expect(staff.locator('.workPersonalShift')).to_have_count(1)
             expect(staff.locator('#workScheduledCount')).to_have_text('1')
@@ -74,11 +92,13 @@ def run():
             choose(staff,'requests','.workDropdown:has([data-work-view=mine])')
             staff.locator('#workTimeOff').click()
             form=staff.locator('#workRequestForm');form.locator('[name=start]').fill(target);form.locator('[name=end]').fill(target)
+            staff.locator('#workTimeOffAllDay').uncheck()
             form.locator('[name=from_time]').fill('09:00');form.locator('[name=until_time]').fill('11:00');form.locator('button.primary').click()
-            expect(staff.locator('#workMyRequests')).to_contain_text('09:00')
+            expect(staff.locator('#workMyRequests')).to_contain_text('9:00 AM')
             choose(staff,'my-cards','.workDropdown:has([data-work-view=mine])')
             expect(staff.locator('#workOwnCards')).to_contain_text('No timecards')
-            staff.locator('.headerMenu summary').click();expect(staff.locator('#appearanceMenu')).to_be_visible()
+            choose(staff,'more',None)
+            staff.locator('[data-work-settings]').click();expect(staff.locator('#settings')).to_be_visible()
             manager.set_viewport_size({'width':1500,'height':1000})
             manager.locator('.headerMenu summary').click();manager.locator('#appearanceMenu').click()
             manager.get_by_role('button',name='Application Settings',exact=True).click()

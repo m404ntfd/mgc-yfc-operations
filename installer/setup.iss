@@ -2,6 +2,7 @@
 #define AppVersion "0.7.0"
 #endif
 [Setup]
+#include "signing.iss"
 UninstallDisplayIcon={code:InstalledAppIcon}
 AppId={{7412358D-0556-4978-AEA4-8297976D4992}
 AppName=MGC YFC Operations
@@ -42,6 +43,7 @@ Source: "..\LOGIN-SECURITY.md"; DestDir: "{app}"; Components: server; Flags: ign
 Source: "..\dist\MGC YFC Operations Server Console.exe"; DestDir: "{app}"; Components: server; Flags: ignoreversion
 Source: "..\dist\MGC YFC Operations Server.exe"; DestDir: "{app}"; Components: server; Flags: ignoreversion
 Source: "..\assets\dispatch.ico"; DestDir: "{app}\assets"; Components: server; Flags: ignoreversion
+Source: "..\assets\receipt-pdf.json"; DestDir: "{app}\assets"; Components: server; Flags: ignoreversion
 Source: "..\server.py"; DestDir: "{app}"; Components: server; Flags: ignoreversion
 Source: "..\updater.py"; DestDir: "{app}"; Components: server; Flags: ignoreversion
 Source: "..\launcher.py"; DestDir: "{app}"; Components: server; Flags: ignoreversion

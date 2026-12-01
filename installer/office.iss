@@ -1,8 +1,9 @@
 [Setup]
+#include "signing.iss"
 UninstallDisplayIcon={app}\CoastYouth Retail OFFICE.exe
 AppId={{CF27FBAA-F830-4BF3-A509-417F1D4A3B99}
 AppName=CoastYouth Retail OFFICE
-AppVersion=1.21.0
+AppVersion=1.22.0
 AppPublisher=CoastYouth Retail
 DefaultDirName={localappdata}\Programs\CoastYouthRetailOffice
 DefaultGroupName=CoastYouth Retail
@@ -10,7 +11,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=CoastYouth-Retail-OFFICE-Setup-v1.21.0
+OutputBaseFilename=CoastYouth-Retail-OFFICE-Setup-v1.22.0
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

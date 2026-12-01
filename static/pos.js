@@ -166,10 +166,10 @@ async function boot(){
   if(s.setup){$('authError').textContent='Set up the Operations server first, then sign in here.';return;}
   if(!user)return;
   await loadRetailTheme();
-  if(!can('use_pos')&&!(officeMode&&['view_cash_advances','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users','reset_passwords','rename_users','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests','manage_staff_schedule'].some(can))){$('posRoot').hidden=true;$('auth').hidden=false;$('authError').textContent='Ask an administrator to grant Point of Sale access to your role.';return;}
+  if(!can('use_pos')&&!(officeMode&&['view_all_receipts','view_cash_advances','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users','reset_passwords','rename_users','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests','manage_staff_schedule'].some(can))){$('posRoot').hidden=true;$('auth').hidden=false;$('authError').textContent='Ask an administrator to grant Point of Sale access to your role.';return;}
   $('navSetup').hidden=true;$('posSetupShortcut').hidden=true;
   for(const [id,allowed]of [['linkClock',true],['linkReservations',can('view_schedule')],['linkPaging',can('send_pages')]]){$(id).setAttribute('aria-disabled',String(!allowed));$(id).tabIndex=allowed?0:-1;}
-  if(officeMode&&!['view_cash_advances','manage_pos','manage_store_credit','view_pos_sales','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users','reset_passwords','rename_users','approve_pos_adjustments','transfer_pos_sales','refund_pos_sales','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests','manage_staff_schedule'].some(can)){$('posRoot').hidden=true;$('auth').hidden=false;$('authError').textContent='OFFICE requires POS configuration, account management, or sales reporting permission.';return;}
+  if(officeMode&&!['view_all_receipts','view_cash_advances','manage_pos','manage_store_credit','view_pos_sales','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users','reset_passwords','rename_users','approve_pos_adjustments','transfer_pos_sales','refund_pos_sales','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests','manage_staff_schedule'].some(can)){$('posRoot').hidden=true;$('auth').hidden=false;$('authError').textContent='OFFICE requires retail, accounting, staff management, or reporting permission.';return;}
   if(can('use_pos'))await posLoad();if(officeMode){officeRender();if(['#retail-users','#retail-roles'].includes(location.hash))await officeAction(location.hash==='#retail-roles'?'roles':'users');if(location.hash==='#terminals'&&can('manage_pos'))await retailEditor('terminals');}
  }catch(e){$('authError').textContent=e.message;}
 }
@@ -392,7 +392,7 @@ let officeSection='home';
 const officeHub=document.createElement('section');officeHub.id='officeHub';officeHub.hidden=!officeMode;officeHub.innerHTML=`<div class="officeIntro"><div><span class="eyebrow">COASTYOUTH RETAIL OFFICE</span><h1 id="officeHeading">Retail administration</h1><p>Configure your store. Keep checkout focused.</p></div><span class="officeConnected">● Shared Operations server</span></div><div id="officeTiles"></div><section id="officeWork" hidden><button id="officeBack" type="button">‹ Back to menu</button><h2 id="officeWorkTitle"></h2><div id="officeForms"></div><div id="officeCatalog"></div></section>`;posPanel.append(officeHub);
 const officeNav=document.createElement('nav');officeNav.id='officeNav';officeNav.hidden=!officeMode;officeNav.setAttribute('aria-label','OFFICE sections');officeNav.innerHTML=officeSections.map(([id,label,icon])=>`<button type="button" data-office-section="${id}"><span aria-hidden="true">${icon}</span>${label}</button>`).join('');document.querySelector('.sidebar').insertBefore(officeNav,$('navCheckout'));
 function officeRenderCatalog(){if(!officeMode||!posOverview)return;const products=posOverview.products;$('officeCatalog').innerHTML='<h3>Catalog · '+products.length+' products</h3><p>Groups become category buttons in DESK.</p><table><thead><tr><th>Product</th><th>Group</th><th>Price</th><th>Tax</th></tr></thead><tbody>'+products.map(x=>`<tr><td>${esc(x.name)}<small class="flowLineNote">${esc(flowLineDetails(x)+(x.tag?' · '+x.tag.name+' tag · '+posMoney(x.tag.discount)+' markdown':''))}</small></td><td>${esc(x.category)}</td><td>${posMoney(x.price)}</td><td>${x.taxable?'Taxable':'Non-taxable'}</td></tr>`).join('')+'</tbody></table>';}
-function officeAvailableCards(){return user?officeCards.filter(x=>(x.action==='user-setup'?['manage_users','reset_passwords','rename_users','manage_staff_schedule'].some(can):x.action==='timekeeping-manage'?['edit_time_cards','add_time_cards','manage_staff_schedule','export_payroll','manage_work_sites','review_requests'].some(can):x.action==='labor-reports'?['edit_time_cards','add_time_cards','export_payroll'].some(can):x.permission==='admin'?user?.admin:can(x.permission))&&(['training-report','cash-advance-report','hr-onboarding','users','user-setup','roles','server','updates','labor-reports','schedule-report','login-security','review-communications','timekeeping-manage'].includes(x.action)||can('use_pos'))):[];}
+function officeAvailableCards(){return user?officeCards.filter(x=>(x.action==='user-setup'?['manage_users','reset_passwords','rename_users','manage_staff_schedule'].some(can):x.action==='timekeeping-manage'?['edit_time_cards','add_time_cards','manage_staff_schedule','export_payroll','manage_work_sites','review_requests'].some(can):x.action==='labor-reports'?['edit_time_cards','add_time_cards','export_payroll'].some(can):x.permission==='admin'?user?.admin:can(x.permission))&&(['receipt-accounting','training-report','cash-advance-report','hr-onboarding','users','user-setup','roles','server','updates','labor-reports','schedule-report','login-security','review-communications','timekeeping-manage'].includes(x.action)||can('use_pos'))):[];}
 function officeRender(){if(!officeMode)return;const allowed=officeAvailableCards();$('officeHeading').textContent=officeSection==='home'?'Retail administration':officeSections.find(x=>x[0]===officeSection)[1];$('officeTiles').innerHTML=allowed.filter(x=>officeSection==='home'||x.section===officeSection).map(x=>`<button type="button" class="officeTile" data-office-action="${x.action}"><span class="officeIcon" aria-hidden="true">${x.icon}</span><span><strong>${x.title}</strong><small>${x.description}</small></span><span aria-hidden="true">›</span></button>`).join('')||'<p>No tools are enabled for your role in this section.</p>';for(const b of officeNav.querySelectorAll('button'))b.setAttribute('aria-current',b.dataset.officeSection===officeSection?'page':'false');}
 function officeHome(section='home'){if(!navigationAllowed())return;if(unfinished()){posMessage('Save or clear the current form before switching OFFICE sections.');return;}officeSection=section;$('officeWork').hidden=true;$('officeTiles').hidden=false;officeRender();}
 async function openRetailOffice(){if(!navigationAllowed()||unfinished()){posMessage('Save or clear unfinished entries before opening OFFICE.');return;}if(window.pywebview?.api?.open_operations){const r=await window.pywebview.api.open_operations('office');if(r.error)posMessage(r.error);}else window.open('/office','_blank','noopener');}
@@ -1584,7 +1584,7 @@ async function givingOpen(){
 // BEGIN OFFICE STATUS BAR
 // Compact OFFICE application information; no extra server requests.
 if (officeMode) (() => {
- const webVersion = '0.67.0'; // replaced by prepare_web_assets.py
+ const webVersion = '0.68.0'; // replaced by prepare_web_assets.py
  const style = document.createElement('style');
  style.textContent = `
  .retailOffice{--office-status-height:26px}
@@ -1628,6 +1628,38 @@ if (officeMode) (() => {
 })();
 
 // END OFFICE STATUS BAR
+// BEGIN OFFICE RECEIPTS
+// Reuse the Operations receipt workspace and its server-enforced permissions.
+if(officeMode){
+ officeCards.push({section:'accounting',title:'Receipts & Accounting',description:'Review submitted receipts, reimbursement requests and attachments. Save copies or print for your records.',icon:'▤',action:'receipt-accounting',permission:'view_all_receipts',keywords:'expense reimbursement accounting employee receipts download save print'});
+ let receiptFrame=null;
+ const fitReceipts=()=>{if(receiptFrame&&!receiptFrame.hidden)receiptFrame.style.height=Math.max(360,innerHeight-receiptFrame.getBoundingClientRect().top-42)+'px';};
+ window.addEventListener('resize',fitReceipts);
+ const previousUnfinished=unfinished;
+ unfinished=function(){return previousUnfinished()||!!receiptFrame?.contentWindow?.hasUnfinishedWork?.();};
+ const previousAction=officeAction;
+ officeAction=async function(action){
+  if(action!=='receipt-accounting'){
+   if(receiptFrame&&!receiptFrame.hidden&&unfinished()){posMessage('Save or discard your receipt changes first.');return;}
+   if(receiptFrame)receiptFrame.hidden=true;
+   return previousAction(action);
+  }
+  if(!can('view_all_receipts')){posMessage('Ask an administrator for permission to view all users’ receipts.');return;}
+  if(!navigationAllowed()||unfinished())return;
+  $('officeTiles').hidden=true;$('officeWork').hidden=false;
+  for(const id of ['officeForms','officeCatalog','officeUsers','retailEditor','flowOffice','officeExpansion'])if($(id))$(id).hidden=true;
+  if(typeof officeTimeFrame!=='undefined'&&officeTimeFrame)officeTimeFrame.hidden=true;
+  if(typeof officeSecurityFrame!=='undefined'&&officeSecurityFrame)officeSecurityFrame.hidden=true;
+  $('officeWorkTitle').textContent='Receipts & Accounting';
+  if(!receiptFrame){receiptFrame=document.createElement('iframe');receiptFrame.id='officeReceiptsFrame';receiptFrame.title='Receipts & Accounting';receiptFrame.src='/office-receipts';$('officeWork').append(receiptFrame);}
+  receiptFrame.hidden=false;requestAnimationFrame(fitReceipts);
+ };
+ const previousHome=officeHome;
+ officeHome=function(...args){if(receiptFrame&&!receiptFrame.hidden&&unfinished()){posMessage('Save or discard your receipt changes first.');return;}if(receiptFrame)receiptFrame.hidden=true;return previousHome(...args);};
+ new MutationObserver(()=>{if(!$('auth').hidden&&receiptFrame){receiptFrame.remove();receiptFrame=null;}}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});
+}
+
+// END OFFICE RECEIPTS
 // BEGIN OFFICE NAVIGATION
 // OFFICE navigation changes only; existing editors, permissions and saves are reused.
 const officeNavigationSections=[
@@ -1636,11 +1668,13 @@ const officeNavigationSections=[
  ['sales','Sales','＄','Payment rules, transactions, refunds and cash drawers.'],
  ['accounts','Customers','◎','Customer accounts, rewards and customer communications.'],
  ['giving','Giving','♥','Donors, received gifts, monthly giving and statements.'],
+ ['accounting','Accounting','▤','Employee receipts, reimbursement requests and saved documents.'],
  ['staff','Staff','♙','Users, permissions, onboarding and timekeeping.'],
  ['reports','Reports','▥','Sales, store activity and labor reports.'],
  ['system','System','⚙','Stores, checkout screens, printers and installed versions.']
 ];
 const officeNavigationGroups=[
+ {section:'accounting',id:'receipts',title:'Receipts & Accounting',description:'Use the shared Operations receipt records and accounting tools.',actions:['receipt-accounting']},
  {section:"giving",id:"giving",title:"Donor management",description:"Keep ministry giving separate from store sales.",actions:["giving-workspace"]},
  {section:'products',id:'items',title:'Items & pricing',description:'Create products, manage prices and receive donated stock.',actions:['catalog','bundles','availability','bulk-catalog','thrift-intake']},
  {section:'products',id:'organization',title:'Product organization',description:'Revenue Centers → Departments → Sub Departments.',actions:['revenue-centers','departments','sub-departments']},

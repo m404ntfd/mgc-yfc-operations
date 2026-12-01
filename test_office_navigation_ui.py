@@ -19,14 +19,14 @@ def run():
    def login(page,name):
     page.goto(f'http://127.0.0.1:{f.port}/office');page.locator('#login [name=name]').fill(name);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();expect(page.locator('#officeTiles')).to_be_visible()
    login(p,'Admin')
-   expect(p.locator('#officeTiles [data-office-category]')).to_have_count(7)
+   expect(p.locator('#officeTiles [data-office-category]')).to_have_count(8)
    expect(p.locator('#officeTiles [data-office-action]')).to_have_count(0)
-   expected=['Products','Sales','Customers','Giving','Staff','Reports','System']
+   expected=['Products','Sales','Customers','Giving','Accounting','Staff','Reports','System']
    assert p.locator('#officeTiles strong').all_text_contents()==expected
    # Every available tool has exactly one destination, including search aliases.
    coverage=p.evaluate('''()=>{const actions=officeMenuCards().map(c=>c.action);return actions.map(a=>[a,officeNavigationGroups.filter(g=>g.actions.includes(a)).length]);}''')
    assert all(n==1 for a,n in coverage),coverage
-   for section in ['products','sales','accounts','staff','reports','system']:
+   for section in ['products','sales','accounts','accounting','staff','reports','system']:
     p.locator('#officeNav [data-office-section='+section+']').click()
     groups=p.locator('#officeGroups [data-office-group]').evaluate_all('(xs)=>xs.map(x=>x.dataset.officeGroup)')
     for group in groups:
@@ -70,7 +70,7 @@ def run():
    for width in [1920,1440,1366,1280,1200,1024,760]:
     p.set_viewport_size({'width':width,'height':900});p.wait_for_timeout(80)
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
-    for section in ['products','sales','accounts','staff','reports','system']:
+    for section in ['products','sales','accounts','accounting','staff','reports','system']:
      p.locator('#officeNav [data-office-section='+section+']').click()
      expect(p.locator('#officeNav [data-office-section='+section+']')).to_have_attribute('aria-current','page')
    # Restricted roles see only permitted groups, with no administrative routes.
@@ -79,7 +79,7 @@ def run():
    limited.locator('#officeTiles [data-office-category=staff]').click();expect(limited.locator('#officeGroups button')).to_have_count(1)
    expect(limited.locator('#officeTiles [data-office-action=roles]')).to_have_count(0)
    limited.locator('#officeTiles [data-office-action=users]').click();expect(limited.locator('#officeUserRows')).to_be_visible()
-   limited.locator('#signOut').click();login(limited,'Employee');expect(limited.locator('#officeHeading')).to_have_text('OFFICE settings')
+   limited.locator('#signOut').click();expect(limited.locator('#auth')).to_be_visible();login(limited,'Employee');expect(limited.locator('#officeHeading')).to_have_text('OFFICE settings')
    desk=b.new_page();desk.goto(f'http://127.0.0.1:{f.port}/pos');expect(desk.locator('#officeNavigation')).to_have_count(0)
    assert not errors,errors;b.close()
   print('PASS focused groups, full tool coverage, search paths, navigation guards, permissions, catalog preservation, themes and widths.')

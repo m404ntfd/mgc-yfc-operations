@@ -8,6 +8,7 @@ def prepare(root=None):
  content=re.sub(r'// BEGIN COMPUTER INVENTORY.*?// END COMPUTER INVENTORY',lambda _: '// BEGIN COMPUTER INVENTORY\n'+(root/'static/computer-inventory.js').read_text(encoding='utf-8')+'\n// END COMPUTER INVENTORY',content,flags=re.S)
  inventory.write_text(content,encoding='utf-8')
  assets=json.loads((root/'assets/home-icons.json').read_text(encoding='ascii'))
+ assets.update({'receipt-pdf/'+name:value for name,value in json.loads((root/'assets/receipt-pdf.json').read_text(encoding='utf-8'))['files'].items()})
  assets['gif']=''.join(part.read_text(encoding='ascii') for part in sorted((root/'assets').glob('plug-*.b64')))
  if not base64.b64decode(assets['gif'],validate=True).startswith((b'GIF87a',b'GIF89a')):raise ValueError('Invalid supplied offline GIF')
  path=root/'server.py';source=path.read_text(encoding='utf-8')
@@ -32,6 +33,7 @@ def prepare(root=None):
   if filename=='pos.js':content=re.sub(r'\n*// BEGIN OFFICE UPDATES.*?// END OFFICE UPDATES\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN OFFICE UPDATES\n'+(root/'static/office-updates.js').read_text(encoding='utf-8')+'\n// END OFFICE UPDATES\n'
   if filename=='pos.js':content=re.sub(r'\n*// BEGIN GIVING UI.*?// END GIVING UI\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN GIVING UI\n'+(root/'static/giving-office.js').read_text(encoding='utf-8')+'\n// END GIVING UI\n'
   if filename=='pos.js':content=re.sub(r'\n*// BEGIN OFFICE STATUS BAR.*?// END OFFICE STATUS BAR\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN OFFICE STATUS BAR\n'+(root/'static/office-status.js').read_text(encoding='utf-8').replace('__OFFICE_WEB_VERSION__',(root/'VERSION').read_text(encoding='utf-8').strip())+'\n// END OFFICE STATUS BAR\n'
+  if filename=='pos.js':content=re.sub(r'\n*// BEGIN OFFICE RECEIPTS.*?// END OFFICE RECEIPTS\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN OFFICE RECEIPTS\n'+(root/'static/office-receipts.js').read_text(encoding='utf-8')+'\n// END OFFICE RECEIPTS\n'
   if filename=='pos.js':content=re.sub(r'\n*// BEGIN OFFICE NAVIGATION.*?// END OFFICE NAVIGATION\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN OFFICE NAVIGATION\n'+(root/'static/office-navigation.js').read_text(encoding='utf-8')+'\n// END OFFICE NAVIGATION\n'
   if filename=='pos.js':content=re.sub(r'\n*// BEGIN OFFICE SEARCH.*?// END OFFICE SEARCH\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN OFFICE SEARCH\n'+(root/'static/office-search.js').read_text(encoding='utf-8')+'\n// END OFFICE SEARCH\n'
   if filename=='pos.js':content=re.sub(r'\n*// BEGIN DESK TOUCH.*?// END DESK TOUCH\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN DESK TOUCH\n'+(root/'static/desk-touch.js').read_text(encoding='utf-8-sig')+'\n// END DESK TOUCH\n'
@@ -43,6 +45,7 @@ def prepare(root=None):
   if filename=='pos.js':content=re.sub(r'\n*// BEGIN DESK CONNECTION.*?// END DESK CONNECTION\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN DESK CONNECTION\n'+(root/'static/desk-connection.js').read_text(encoding='utf-8')+'\n// END DESK CONNECTION\n'
   if filename=='pos.js':content=re.sub(r'\n*// BEGIN REGISTER SHIFTS.*?// END REGISTER SHIFTS\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN REGISTER SHIFTS\n'+(root/'static/register-shifts.js').read_text(encoding='utf-8')+'\n// END REGISTER SHIFTS\n'
   if filename=='pos.js':content=re.sub(r'\n*// BEGIN CLOVER PILOT.*?// END CLOVER PILOT\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN CLOVER PILOT\n'+(root/'static/clover-pilot.js').read_text(encoding='utf-8')+'\n// END CLOVER PILOT\n'
+  if filename=='app.js':content=re.sub(r'\n*// BEGIN RECEIPT WORKSPACE.*?// END RECEIPT WORKSPACE\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN RECEIPT WORKSPACE\n'+(root/'static/receipt-workspace.js').read_text(encoding='utf-8')+'\n// END RECEIPT WORKSPACE\n'
   file.write_text(content,encoding='utf-8')
  for name in ('pos.css','style.css'):
   css=root/'static'/name;content=css.read_text(encoding='utf-8-sig');content=re.sub(r'\n*/\* BEGIN GLASS THEME \*/.*?/\* END GLASS THEME \*/\n*','\n',content,flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN GLASS THEME */\n'+(root/'static/glass-theme.css').read_text(encoding='utf-8')+'\n/* END GLASS THEME */\n',encoding='utf-8')
@@ -58,6 +61,7 @@ def prepare(root=None):
   css=root/'static'/name;content=css.read_text(encoding='utf-8');content=re.sub(r'\n*/\* BEGIN CHECKOUT ROUNDUP \*/.*?/\* END CHECKOUT ROUNDUP \*/\n*','\n',content,flags=re.S)
   css.write_text(content.rstrip()+'\n/* BEGIN CHECKOUT ROUNDUP */\n'+(root/'static/checkout-roundup.css').read_text(encoding='utf-8')+'\n/* END CHECKOUT ROUNDUP */\n',encoding='utf-8')
  css=root/'static/pos.css';content=css.read_text(encoding='utf-8');content=re.sub(r'\n*/\* BEGIN CLOVER PILOT \*/.*?/\* END CLOVER PILOT \*/\n*','\n',content,flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN CLOVER PILOT */\n'+(root/'static/clover-pilot.css').read_text(encoding='utf-8')+'\n/* END CLOVER PILOT */\n',encoding='utf-8')
+ css=root/'static/style.css';content=css.read_text(encoding='utf-8');content=re.sub(r'\n*/\* BEGIN RECEIPT WORKSPACE \*/.*?/\* END RECEIPT WORKSPACE \*/\n*','\n',content,flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN RECEIPT WORKSPACE */\n'+(root/'static/receipt-workspace.css').read_text(encoding='utf-8')+'\n/* END RECEIPT WORKSPACE */\n',encoding='utf-8')
  pos={name:(root/'static'/name).read_text(encoding='utf-8') for name in ('pos.html','pos.js','pos.css','customer-display.html','customer-display.js','customer-display.css','hr.html','hr.js','hr.css')}
  source,count=re.subn(r'^POS_ASSETS=.* # prepared POS application assets$',lambda _: 'POS_ASSETS='+repr(pos)+' # prepared POS application assets',source,flags=re.M)
  if count!=1:raise ValueError('POS asset marker missing')
