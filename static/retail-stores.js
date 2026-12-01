@@ -7,7 +7,26 @@ async function storesDecorate(){
  const r=await api('pos/stores');retailStores=r.stores;
  let badge=$('retailStoreBadge');if(!badge){badge=document.createElement('strong');badge.id='retailStoreBadge';badge.style.cssText='padding:8px 16px;border:1px solid currentColor;border-radius:8px;margin:8px;display:inline-block';document.querySelector('.brandMark').after(badge);}
  badge.textContent=posOverview.settings.store;
- if(officeMode){let picker=$('officeStoreChoice');if(!picker){picker=document.createElement('select');picker.id='officeStoreChoice';picker.setAttribute('aria-label','OFFICE store');badge.after(picker);picker.onchange=async()=>{if(unfinished()){picker.value=retailStoreChoice;posMessage('Save or discard the current form before changing stores.');return;}retailStoreChoice=picker.value;sessionStorage.setItem('retail-office-store',retailStoreChoice);await posLoad();};}picker.innerHTML=retailStores.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');picker.value=retailStoreChoice;}
+ if(officeMode){
+  let picker=$('officeStoreChoice');
+  if(!picker){
+   picker=document.createElement('select');picker.id='officeStoreChoice';picker.setAttribute('aria-label','OFFICE store');
+   ($('officeStorePicker')||badge.parentElement).append(picker);
+   picker.onchange=async()=>{
+    const previous=retailStoreChoice,next=picker.value;
+    if(!navigationAllowed()||unfinished()||posBusy){picker.value=previous;posMessage('Save or discard the current form before changing stores.');return;}
+    retailStoreChoice=next;officeSyncStoreContext(true);
+    await posLoad();
+    if(posOverview?.settings.store_id!==next){
+     retailStoreChoice=previous;picker.value=previous;officeSyncStoreContext();
+     posMessage('Could not switch stores. The active store is unchanged. Try again when connected.');return;
+    }
+    sessionStorage.setItem('retail-office-store',next);officeSyncStoreContext();
+    if(officeStoreSections.has(officeSection))officeHome(officeSection);
+   };
+  }
+  picker.innerHTML=retailStores.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');picker.value=retailStoreChoice;officeSyncStoreContext();
+ }
  else {let button=$('retailProgramsDesk');if(!button){button=document.createElement('button');button.id='retailProgramsDesk';button.textContent='Customer & gift tools';receiptTools.append(button);button.onclick=storesDesk;}button.hidden=!r.programs.gifts&&!r.programs.membership&&!r.programs.birthdays&&!posCurrent?.reward;}
 }
 async function storesOffice(action){

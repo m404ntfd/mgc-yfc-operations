@@ -32,7 +32,7 @@
  };
  const host=document.createElement('div');host.id='officeSettingsSearch';host.hidden=true;host.setAttribute('role','search');
  host.innerHTML='<div class="officeSearchField"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="officeSearchInput" type="search" placeholder="Search settings…" aria-label="Search OFFICE settings" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="officeSearchResults" aria-expanded="false" autocomplete="off" spellcheck="false" maxlength="120"><button type="button" id="officeSearchClear" aria-label="Clear settings search" hidden>×</button></div><div id="officeSearchPopup" hidden><p id="officeSearchSummary" role="status" aria-live="polite"></p><div id="officeSearchResults" role="listbox" aria-label="Matching OFFICE settings"></div><p class="officeSearchHint">↑ ↓ to choose · Enter to open · Esc to close</p></div>';
- officeNav.after(host);
+ ($('officeGlobalFooter')||officeNav.parentElement).append(host);
  const input=$('officeSearchInput'),clear=$('officeSearchClear'),popup=$('officeSearchPopup'),results=$('officeSearchResults'),summary=$('officeSearchSummary');
  let matches=[],active=-1,opening=false,sessionName=null,renderedMarkup='';
  const normalize=value=>String(value).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();

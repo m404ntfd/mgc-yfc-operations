@@ -64,7 +64,7 @@ def run():
     p.set_viewport_size({'width':width,'height':800});p.wait_for_timeout(80)
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'), ('Overflow',width)
     assert p.locator('#officeSearchPopup').evaluate('(e)=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight}'), ('Clipped results',width)
-    assert p.locator('#officeSearchInput').evaluate('(e)=>{const r=e.getBoundingClientRect();const nav=document.querySelector("#officeNav").getBoundingClientRect();return r.left>=nav.right||r.top>=nav.bottom}'), ('Overlapping tabs',width)
+    assert p.locator('#officeSearchInput').evaluate('(e)=>{const r=e.getBoundingClientRect();return [...document.querySelectorAll("#officeNav [data-office-section]:not([hidden])")].every(b=>{const n=b.getBoundingClientRect();return r.left>=n.right||r.right<=n.left||r.top>=n.bottom||r.bottom<=n.top;});}'), ('Overlapping tabs',width)
    p.screenshot(path=str(out/'OFFICE-Settings-Search-Compact.png'))
    # Role-limited users can find allowed screens but never see administrative settings.
    limited=b.new_page();login(limited,'Employee');limited.locator('#officeSearchInput').fill('users');expect(limited.locator('#officeSearchResults [data-office-action=users]')).to_be_visible()

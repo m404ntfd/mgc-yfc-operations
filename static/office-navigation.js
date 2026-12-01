@@ -1,26 +1,30 @@
 // OFFICE navigation changes only; existing editors, permissions and saves are reused.
 const officeNavigationSections=[
  ['home','Home','⌂','Choose an area or search for a setting.'],
- ['products','Products','▦','Items, pricing, donation intake and product organization.'],
- ['sales','Sales','＄','Payment rules, transactions, refunds and cash drawers.'],
+ ['products','Products','▦','Items, pricing, availability and donation intake.'],
+ ['sales','Sales','＄','Transactions, refunds, cash drawers and pickup or delivery.'],
+ ['store','Store setup','▣','Store identity, receipt branding and store tax rates.'],
  ['accounts','Customers','◎','Customer accounts, rewards and customer communications.'],
  ['giving','Giving','♥','Donors, received gifts, monthly giving and statements.'],
  ['accounting','Accounting','▤','Employee receipts, reimbursement requests and saved documents.'],
  ['staff','Staff','♙','Users, permissions, onboarding and timekeeping.'],
  ['reports','Reports','▥','Sales, store activity and labor reports.'],
- ['system','System','⚙','Stores, checkout screens, printers and installed versions.']
+ ['system','System','⚙','Shared catalog rules, checkout settings, printers and installed versions.']
 ];
+const officeStoreSections=new Set(['products','sales','store']);
 const officeNavigationGroups=[
  {section:'accounting',id:'receipts',title:'Receipts & Accounting',description:'Use the shared Operations receipt records and accounting tools.',actions:['receipt-accounting']},
  {section:"giving",id:"giving",title:"Donor management",description:"Keep ministry giving separate from store sales.",actions:["giving-workspace"]},
  {section:'products',id:'items',title:'Items & pricing',description:'Create products, manage prices and receive donated stock.',actions:['catalog','bundles','availability','bulk-catalog','thrift-intake']},
- {section:'products',id:'organization',title:'Product organization',description:'Revenue Centers → Departments → Sub Departments.',actions:['revenue-centers','departments','sub-departments']},
- {section:'sales',id:'policies',title:'Taxes & payment rules',description:'Keep taxes, discounts, surcharges and cash settings separate.',actions:['taxes','cash-rules','discount-rules','surcharge-settings','card-future-settings']},
+ {section:'system',id:'organization',title:'Shared product organization',description:'Revenue Centers → Departments → Sub Departments, shared across the catalog.',actions:['revenue-centers','departments','sub-departments']},
+ {section:'system',id:'policies',title:'Shared payment rules',description:'Cash rounding, discount limits, surcharges and payment settings across stores.',actions:['cash-rules','discount-rules','surcharge-settings','card-future-settings']},
+ {section:'store',id:'store-receipts',title:'Store & receipts',description:'Start with the active store. Store editors show the location being changed.',actions:['stores-profiles','receipt-design']},
+ {section:'store',id:'store-taxes',title:'Store taxes',description:'Create tax rates with an explicit store assignment.',actions:['taxes']},
  {section:'sales',id:'transactions',title:'Transactions & cash',description:'Review sales, approve adjustments and manage cash drawers.',actions:['history','held','refunds','approvals','stores-drawers']},
  {section:'sales',id:'fulfillment',title:'Pickup & delivery',description:'Manage sold items awaiting collection or delivery.',actions:['thrift-pickups']},
  {section:'accounts',id:'accounts',title:'Customers & balances',description:'Customer profiles, store credit, vouchers and gift certificates.',actions:['thrift-customers','accounts','thrift-vouchers','stores-gifts','stores-members']},
  {section:'accounts',id:'programs',title:'Rewards & programs',description:'Color tags, donation prompts, loyalty and optional programs.',actions:['thrift-settings','stores-programs']},
- {section:'accounts',id:'messages',title:'Receipts & messages',description:'Receipt design, reservation confirmations and reminders.',actions:['receipt-design','reservation-messages']},
+ {section:'accounts',id:'messages',title:'Customer messages',description:'Shared reservation confirmations and reminders.',actions:['reservation-messages']},
  {section:'staff',id:'access',title:'Users & permissions',description:'One shared user directory with role-based access.',actions:['users','user-setup','roles','login-security']},
  {section:'staff',id:'hr',title:'Human resources',description:'Invite employees and review onboarding progress.',actions:['hr-onboarding']},
  {section:'staff',id:'timekeeping',title:'Timekeeping',description:'Manage time entries, schedules, requests and payroll.',actions:['timekeeping-manage']},
@@ -28,7 +32,7 @@ const officeNavigationGroups=[
  {section:'reports',id:'sales',title:'Sales analysis',description:'Sales, tax, cash, products and transaction summaries.',actions:['report-center','reports','training-report']},
  {section:'reports',id:'store',title:'Store activity',description:'Donations, color tags, pickups, vouchers and employee cash advances.',actions:['thrift-reports','cash-advance-report']},
  {section:'reports',id:'labor',title:'Labor & schedules',description:'Time-entry reports and printable employee schedules.',actions:['labor-reports','schedule-report']},
- {section:'system',id:'stores',title:'Stores & appearance',description:'Store profiles, branding and your color theme.',actions:['stores-profiles','office-appearance']},
+ {section:'system',id:'stores',title:'Appearance',description:'Choose your application color theme.',actions:['office-appearance']},
  {section:'system',id:'checkout',title:'Checkout & printing',description:'Terminals, DESK layouts, customer displays and ticket printing.',actions:['terminals','layouts','customer-display','printing-categories','printing']},
  {section:'system',id:'computers',title:'Computers & versions',description:'Computer registration, installed versions and the shared server.',actions:['computer-register','computer-updates','connection-settings','server']}
 ];
@@ -37,7 +41,14 @@ function officeSettingsPath(entry){
  const action=officeNavigationAliases[entry.action]||entry.action;
  const group=officeNavigationGroups.find(g=>g.actions.includes(action));
  const section=officeNavigationSections.find(s=>s[0]===(group?.section||entry.section));
- return [section?.[1]||'Settings',group?.title].filter(Boolean).join(' › ');
+ return [officeStoreSections.has(group?.section||entry.section)?'Store tools':'Global',section?.[1]||'Settings',group?.title].filter(Boolean).join(' › ');
+}
+function officeSyncStoreContext(pending=false){
+ if(!officeMode||!$('officeActiveStore'))return;
+ const store=retailStores.find(s=>s.id===retailStoreChoice);
+ $('officeActiveStore').textContent=pending?'Connecting to selected store…':'Active store: '+(store?.name||posOverview?.settings.store||'Choose a store');
+ $('officeStoreScope').setAttribute('aria-busy',String(pending));
+ const picker=$('officeStoreChoice');if(picker){$('officeStorePicker').append(picker);picker.disabled=pending||!user;}
 }
 function officeMenuCards(){
  if(!user)return [];
@@ -61,7 +72,8 @@ if(officeMode){
   if(labels[card.action])[card.title,card.description]=labels[card.action];
  }
  let officeGroup='',officeOpenedAction='';
- officeNav.innerHTML=officeSections.map(([id,label,icon])=>`<button type="button" data-office-section="${id}"><span aria-hidden="true">${icon}</span>${label}</button>`).join('');
+ const navButtons=store=>officeSections.filter(s=>officeStoreSections.has(s[0])===store).map(([id,label,icon])=>`<button type="button" data-office-section="${id}"><span aria-hidden="true">${icon}</span>${label}</button>`).join('');
+ officeNav.innerHTML=`<section id="officeStoreScope" class="officeNavScope" aria-labelledby="officeStoreScopeTitle"><h2 id="officeStoreScopeTitle">Store tools</h2><div class="officeScopeButtons">${navButtons(true)}</div><div class="officeScopeFooter"><label id="officeStorePicker" for="officeStoreChoice"><span>Working store</span></label><p id="officeActiveStore" role="status" aria-live="polite">Choose a store</p></div></section><section id="officeGlobalScope" class="officeNavScope" aria-labelledby="officeGlobalScopeTitle"><h2 id="officeGlobalScopeTitle">Global</h2><div class="officeScopeButtons">${navButtons(false)}</div><div class="officeScopeFooter" id="officeGlobalFooter"><p>Shared tools & reports<span>Use each report’s filters to choose its stores.</span></p></div></section>`;
  const navigation=document.createElement('div');navigation.id='officeNavigation';
  navigation.innerHTML='<nav id="officeBreadcrumb" aria-label="Settings location"></nav><nav id="officeGroups" aria-label="Settings groups"></nav><div id="officeGroupHeading"><h2></h2><p></p></div>';
  $('officeTiles').before(navigation);
@@ -76,7 +88,10 @@ if(officeMode){
   const group=sectionGroups.find(g=>g.id===officeGroup);
   $('officeHeading').textContent=officeSection==='home'?'OFFICE settings':section[1];
   document.querySelector('.officeIntro p').textContent=section[3];
-  for(const b of officeNav.querySelectorAll('button')){b.hidden=b.dataset.officeSection!=='home'&&!sections.has(b.dataset.officeSection);b.setAttribute('aria-current',b.dataset.officeSection===officeSection?'page':'false');}
+  for(const b of officeNav.querySelectorAll('[data-office-section]')){b.hidden=b.dataset.officeSection!=='home'&&!sections.has(b.dataset.officeSection);b.setAttribute('aria-current',b.dataset.officeSection===officeSection?'page':'false');}
+  $('officeStoreScope').hidden=!user||![...sections].some(s=>officeStoreSections.has(s));
+  $('officeGlobalScope').hidden=!user;
+  officeSyncStoreContext();
   $('officeBreadcrumb').hidden=officeSection==='home';
   $('officeBreadcrumb').innerHTML='<button type="button" data-office-category="home">Home</button><span aria-hidden="true">›</span>'+`<button type="button" data-office-category="${section[0]}">${esc(section[1])}</button>`+(group?`<span aria-hidden="true">›</span><button type="button" data-office-group="${group.id}">${esc(group.title)}</button>`:'');
   const opened=cards.find(c=>c.action===officeOpenedAction);
@@ -87,7 +102,10 @@ if(officeMode){
   $('officeGroupHeading').querySelector('h2').textContent=group?.title||'';
   $('officeGroupHeading').querySelector('p').textContent=group?.description||'';
   if(officeSection==='home'){
-   $('officeTiles').innerHTML=officeSections.filter(s=>sections.has(s[0])).map(([id,title,icon,description])=>tile({title,icon,description},`data-office-category="${id}"`,`<span class="officeTileMeta">${groups.filter(g=>g.section===id).length} focused groups</span>`)).join('');
+   $('officeTiles').innerHTML=[true,false].map(store=>{
+    const list=officeSections.filter(s=>sections.has(s[0])&&officeStoreSections.has(s[0])===store);
+    return list.length?`<h2 class="officeHomeScope">${store?'Store tools':'Global'}</h2>`+list.map(([id,title,icon,description])=>tile({title,icon,description},`data-office-category="${id}"`,`<span class="officeTileMeta">${groups.filter(g=>g.section===id).length} focused groups</span>`)).join(''):'';
+   }).join('');
   }else{
    $('officeTiles').innerHTML=(group?.actions||[]).map(a=>cards.find(c=>c.action===a)).filter(Boolean).map(c=>tile(c,`data-office-action="${c.action}"`)).join('');
   }
