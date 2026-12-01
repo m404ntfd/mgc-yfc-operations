@@ -1,4 +1,4 @@
-# CoastYouth Retail Employee Scheduling — v0.68.0
+# CoastYouth Retail Scheduling, Receipts & Update Recovery — v0.68.0
 
 Employee Home brings existing scheduling, timekeeping, requests, and messages into one workspace. Employees, managers, and administrators share a consistent layout, with management tools available according to their existing permissions.
 
@@ -24,6 +24,11 @@ Employee Home brings existing scheduling, timekeeping, requests, and messages in
 
 ## Installation and automatic updates
 
+- OFFICE includes **Accounting → Receipts & Accounting** for administrators and staff with permission to view all users' receipts. It uses the same receipts, reimbursement requests, reports, and permissions as Operations.
+- Receipt images and PDFs open inside the signed-in application, with **Save copy** and **Print receipt**. Files no longer depend on a separate browser's sign-in. PDF previews stay on the Operations server and can print all pages.
+- Receipt category maintenance remains administrator-only. Existing employee receipt ownership and other access restrictions remain enforced by the server.
+- Desktop updates wait for the installed application file to be released before replacing it. If another window or process still holds it, the update stops with instructions to close the application or restart Windows; an **Open installer log** button helps diagnose installer failures. Existing settings backups are retained.
+
 - Server / Server Admin / Computer Setup: **0.68.0**
 - DESK: **1.26.0**
 - OFFICE: **1.22.0**
@@ -31,10 +36,12 @@ Employee Home brings existing scheduling, timekeeping, requests, and messages in
 
 Update the Operations server first. It supplies the scheduling screens to the web app and connected desktop clients. The all-in-one installer updates selected applications over their existing installations; retain the existing server address and terminal registration.
 
+Install the server component of the all-in-one package once to add the local PDF preview library. Core web updates remain compatible with the existing updater size limit. Without the PDF library, images still preview and print, and PDFs offer Save copy for opening and printing in a PDF application. Later web updates retain the installed library.
+
 **Release preparation status:** Publication is pending Microsoft Artifact Signing setup and the first verified signed Windows build. The release process does not publish unsigned applications or installers. No v0.68.0 installer is available until those checks pass.
 
 ## Data preservation
 
-This scheduling update does not replace or reset the database. Existing sales, reports, credit accounts, timecards, open punches and breaks, audit entries, requests, reservations, attachments, users, and terminal registrations are retained. Existing starting-page preferences are unchanged unless the user chooses a different page.
+This update does not replace or reset the database. Existing sales, reports, credit accounts, timecards, open punches and breaks, audit entries, requests, reservations, attachments, users, and terminal registrations are retained. Existing starting-page preferences are unchanged unless the user chooses a different page.
 
 Release validation includes an isolated populated **0.67.0 → 0.68.0** upgrade, backup, repeated startup, and code rollback. Production data and credentials are excluded from release assets. Clover card payments remain disabled.

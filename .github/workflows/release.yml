@@ -32,6 +32,7 @@ jobs:
       - run: python -m unittest test_terminal_removal.TerminalRemovalTests
       - run: python -m unittest test_desktop_reconnect.ReconnectTests
       - run: python -m unittest test_application_connection_settings test_connection_preferences
+      - run: python -m unittest test_office_receipts
       - run: python -m unittest test_installer_registration
       - run: python -m unittest test_desktop_update_security
       - run: python -m unittest test_release_signing
@@ -80,6 +81,7 @@ jobs:
       - run: python test_revision29_ui.py
       - run: python test_page_colors_ui.py
       - run: python test_receipt_assignment_ui.py
+      - run: python test_office_receipts_ui.py
       - run: python test_roles_ui.py
       - run: python test_comms_ui.py
       - run: python test_workforce_ui.py

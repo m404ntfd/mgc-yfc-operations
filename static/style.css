@@ -937,6 +937,20 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
 }
 
 /* END REPORT DOCUMENT */
+/* BEGIN RECEIPT WORKSPACE */
+#receiptViewer{width:min(1000px,96vw);max-width:1000px;max-height:94dvh;padding:22px;color:var(--rt-text,#19334a);background:var(--rt-surface,#fff);border:1px solid var(--rt-border,#b9c7d4);border-radius:16px}
+#receiptViewer[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:min(900px,94dvh);box-sizing:border-box}
+#receiptViewer header,#receiptViewer footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#receiptViewer>header{position:static;background:transparent;color:inherit;padding:0 0 12px;border:0;border-bottom:1px solid var(--rt-border,#b9c7d4);min-height:0;box-shadow:none}
+#receiptViewer header span{font-size:11px;letter-spacing:.12em}#receiptViewer h2{margin:8px 0;overflow-wrap:anywhere}#receiptViewer button{min-height:46px}#receiptViewerContent{max-height:65dvh;overflow:auto;margin:16px 0;text-align:center}#receiptViewerContent img{max-width:100%;height:auto;background:white}#receiptViewerContent iframe{width:100%;height:60dvh;border:0;background:white}#receiptViewerStatus{overflow-wrap:anywhere}
+.receiptRecord a{display:inline-flex;align-items:center;min-height:44px}.receiptHomeActions{flex-wrap:wrap;gap:12px}#receiptAttachmentPrint{display:none}
+.receiptPdfPage{display:block;margin:0 auto 16px}
+#receiptViewer #receiptViewerContent{min-height:0;max-height:none;overscroll-behavior:contain}
+body.officeReceiptsEmbed>header,body.officeReceiptsEmbed .bottomActions,body.officeReceiptsEmbed #profileWelcome{display:none!important}body.officeReceiptsEmbed main{max-width:none;margin:0;padding:16px}body.officeReceiptsEmbed #receiptCategoryWorkspace{padding:8px}
+@media(max-width:600px){#receiptViewer{padding:14px}#receiptViewerContent{max-height:60dvh}.receiptHomeActions{align-items:stretch}.receiptHomeActions>button{min-height:48px}#receiptHistoryFilters{grid-template-columns:1fr}}
+@media print{body.printingReceiptAttachment>*{display:none!important}body.printingReceiptAttachment>#receiptAttachmentPrint{display:block!important;color:#000;background:#fff}#receiptAttachmentPrint img{display:block;max-width:100%;max-height:95vh;width:auto;height:auto;margin:0 auto;break-after:page;break-inside:avoid}#receiptAttachmentPrint img:last-child{break-after:auto}#receiptViewer{display:none!important}.receiptRecord a{display:none!important}}
+
+/* END RECEIPT WORKSPACE */
 /* BEGIN ONLINE REQUESTS */
 .onlineRequestsControl{border:1px solid #bca96a;border-radius:10px;background:#fff3cf;margin-top:14px;padding:14px;display:flex;align-items:center;flex-wrap:wrap;gap:12px;color:#322500!important}
 .onlineRequestsControl>div{flex:0 0 100%;display:grid;gap:5px}

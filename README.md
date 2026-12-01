@@ -24,6 +24,8 @@ Manage staff accounts and reusable permission sets in **Settings → Application
 
 ## Scheduling & Time Clock
 
+**Employee Home** brings upcoming shifts, messages and requests together. Its Time clock card offers Clock in/out and Start/End break, with Open time clock at the bottom. Managers use the same layout with their permitted schedule and approval tools. Top menus and staff navigation adapt to desktop and mobile screens.
+
 Open **Scheduling & Time Clock** from the section menu. Staff can view their own shifts and weekly hours in **My schedule**. The **Time clock** tab shows the current punch state, total time clocked in today and hours worked excluding recorded breaks. Use **Clock in**, **Start break**, **End break**, and **Clock out** to record time. Shifts, punches and weekly totals use the server's local calendar and time.
 
 Administrators can assign **Create and edit staff shifts** or **Manage time clock work sites and geofencing** in Roles. Use **Manager schedule** to add, edit or remove shifts. In **Work sites**, save at least one approved site and its radius before staff punch in or out. Search for a U.S. work address, then check or adjust the center pin on the map. You can enter the radius in feet or meters. Address lookup uses the U.S. Census Geocoder, and the map uses OpenStreetMap. Set **Require location checks** per employee in **Settings → Users → Work assignments**. Employees without this setting enabled can punch without a location check. A previous global setting does not carry over. Staff must use the secure address and allow location access at the time of a geofenced shift punch. Breaks do not require location. The server stores the matched work-site name rather than the device coordinates.
@@ -39,6 +41,14 @@ Grant **Add time cards** to allow manual time cards for missed punches. Enter th
 Grant **Edit time cards** in Roles to let managers correct clock-in, clock-out, and existing break times in **Time cards**. Each correction requires a reason. Administrators can review the actor, timestamp, and before-and-after values in **Time card audit**. Audit entries are read-only.
 
 Grant **View and export payroll** through Roles to let a bookkeeper use **Scheduling & Time Clock → Payroll export** to preview a completed seven-day workweek and download a QuickBooks Online Payroll CSV. Choose the first day of your payroll workweek, your overtime threshold and how to count recorded breaks. Include staff on one pay schedule and choose overtime treatment for each. The preview flags scheduled shifts with no matching clock-in, missing clock-outs, open breaks, and worked shifts with no recorded break after the review threshold. Resolve incomplete punches before including those hours, and acknowledge scheduling or no-break flags after reviewing them. The payroll permission does not grant access to edit time cards. In QuickBooks, open **Payroll → Run payroll → Add from file**, upload the CSV, and review employee and pay-type matches before submitting payroll. This export covers weekly thresholds and recorded punches.
+
+## Receipts & Accounting in OFFICE
+
+Administrators and users granted **View all users' receipts** can open **Accounting → Receipts & Accounting** in OFFICE. This is the same workspace and data used by Operations, including reimbursement requests and receipt reports. Receipt images and PDFs open inside the signed-in application with **Save copy** and **Print receipt**. The PDF viewer is bundled locally; attachments are not sent to an external viewer. Receipt category changes remain administrator-only. Staff without the all-receipts permission continue to see only their own receipts in Operations.
+
+If a desktop update cannot replace a program still held open by Windows, close other copies of that application or restart Windows before retrying. **Open installer log** is available after a recorded installer failure. The updater waits for the installed executable to be released, preserves its settings backup, and does not force-close other applications.
+
+PDF previews require the PDF library included in the current full server installer. Update the server component through Computer Setup once to add it. A core web update without that library still supports image previews and PDF downloads; the PDF message explains how to enable preview and printing inside OFFICE.
 
 ## Other computer: Remote Manager
 

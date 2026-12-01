@@ -37,27 +37,58 @@ class PosUpdater:
  def install(self):
   raise ValueError('Restart this application to install an available update. Remote and automatic desktop updates are disabled.')
 
+def executable_replaceable(exe):
+ """Probe replacement access without renaming, deleting or writing the program."""
+ import ctypes
+ kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+ kernel.CreateFileW.argtypes=[ctypes.c_wchar_p,ctypes.c_uint32,ctypes.c_uint32,ctypes.c_void_p,ctypes.c_uint32,ctypes.c_uint32,ctypes.c_void_p]
+ kernel.CreateFileW.restype=ctypes.c_void_p;kernel.CloseHandle.argtypes=[ctypes.c_void_p]
+ # DELETE access, shared read/write/delete, OPEN_EXISTING. A mapped EXE image
+ # rejects this until its last process (including a one-file launcher) exits.
+ handle=kernel.CreateFileW(str(exe),0x10000,7,None,3,0x80,None)
+ if handle==ctypes.c_void_p(-1).value:
+  error=ctypes.get_last_error()
+  if error in (2,3):return True
+  if error in (5,32,33):return False
+  raise OSError(error,'Windows could not check whether the application is ready to update.')
+ kernel.CloseHandle(handle);return True
+
+def wait_for_executable(exe,timeout=60):
+ deadline=time.monotonic()+timeout
+ while not executable_replaceable(exe):
+  if time.monotonic()>=deadline:
+   raise ValueError('Windows is still using the application file or has denied replacement. Close all windows of this application and try again. If it remains locked, save your work and restart Windows. No installation was started; settings were retained.')
+  time.sleep(.5)
+
+def installer_failure(code,log):
+ try:detail=Path(log).read_text(encoding='utf-8-sig',errors='replace').lower()[-24000:]
+ except OSError:detail=''
+ if 'existing file appears to be in use' in detail or 'deletefile failed' in detail:
+  return 'Windows could not replace the application file because it was in use or access was denied. Close all windows of this application and try again; restart Windows if the file remains locked. Settings backup was retained.'
+ return 'Installer did not finish (code '+str(code)+'). Open the installer log for the cause. Settings backup was retained.'
+
 def apply_update(manifest_path):
  """Runs from a copied helper, after the original POS process releases its files."""
  import ctypes
  manifest=Path(manifest_path);meta=json.loads(manifest.read_text(encoding='utf-8'));exe=Path(meta['exe']);installer=Path(meta['installer']);settings=Path(meta['settings']);result=settings.parent/'pos-update-result.json'
  kernel=ctypes.WinDLL('kernel32',use_last_error=True);kernel.OpenProcess.argtypes=[ctypes.c_uint32,ctypes.c_bool,ctypes.c_uint32];kernel.OpenProcess.restype=ctypes.c_void_p;kernel.WaitForSingleObject.argtypes=[ctypes.c_void_p,ctypes.c_uint32];kernel.CloseHandle.argtypes=[ctypes.c_void_p]
- handle=kernel.OpenProcess(0x100000,False,int(meta['pid']))
- if handle:
-  try:
-   if kernel.WaitForSingleObject(handle,90000)!=0:raise ValueError('POS did not close safely; installation canceled.')
-  finally:kernel.CloseHandle(handle)
- outcome={'version':meta['version'],'ok':False}
+ outcome={'version':meta['version'],'ok':False,'installer_log':str(manifest.parent/'installer.log')}
  try:
+  handle=kernel.OpenProcess(0x100000,False,int(meta['pid']))
+  if handle:
+   try:
+    if kernel.WaitForSingleObject(handle,90000)!=0:raise ValueError('The application did not close safely; installation canceled.')
+   finally:kernel.CloseHandle(handle)
   if hashlib.sha256(installer.read_bytes()).hexdigest()!=meta['sha256']:raise ValueError('Installer checksum mismatch.')
   if settings.exists():shutil.copy2(settings,manifest.parent/'settings-backup.json')
+  wait_for_executable(exe)
   command=[str(installer),'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/RESTARTEXITCODE=3010','/NOCLOSEAPPLICATIONS','/NORESTARTAPPLICATIONS','/DIR='+str(exe.parent),'/LOG='+str(manifest.parent/'installer.log')]
   if meta.get('install_type') is not None:
    if meta['install_type']!='remote' or (exe.parent/'server.py').exists():raise ValueError('Use the server Updates tab for a combined server installation.')
    command.append('/TYPE=remote')
   done=subprocess.run(command,timeout=300,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
   if done.returncode==3010:raise ValueError('Windows needs a restart to finish the update. Save work in all applications before restarting Windows. Settings were retained.')
-  if done.returncode!=0:raise ValueError('Installer failed with code '+str(done.returncode)+'. Check the installer log; settings backup was retained.')
+  if done.returncode!=0:raise ValueError(installer_failure(done.returncode,manifest.parent/'installer.log'))
   outcome['ok']=True
  except Exception as e:outcome['error']=str(e)
  result.write_text(json.dumps(outcome),encoding='utf-8')

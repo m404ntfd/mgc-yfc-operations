@@ -102,7 +102,7 @@ class StartupTests(unittest.TestCase):
                 if kind:meta['install_type']=kind
                 manifest=root/'install.json';manifest.write_text(json.dumps(meta))
                 kernel=Mock();kernel.OpenProcess.return_value=None
-                with patch('ctypes.WinDLL',return_value=kernel,create=True),patch.object(pos_updater.subprocess,'run',return_value=Mock(returncode=exit_code)) as run,patch.object(pos_updater.subprocess,'Popen') as launch:
+                with patch('ctypes.WinDLL',return_value=kernel,create=True),patch.object(pos_updater,'wait_for_executable'),patch.object(pos_updater.subprocess,'run',return_value=Mock(returncode=exit_code)) as run,patch.object(pos_updater.subprocess,'Popen') as launch:
                     pos_updater.apply_update(manifest)
                     command=run.call_args.args[0]
                     self.assertIn('/NOCLOSEAPPLICATIONS',command);self.assertIn('/NORESTARTAPPLICATIONS',command)
@@ -112,6 +112,28 @@ class StartupTests(unittest.TestCase):
                 self.assertEqual(result['ok'],exit_code==0)
                 self.assertEqual(settings.read_text(),'retained');self.assertEqual(db.read_text(),'unchanged')
                 self.assertEqual((root/'settings-backup.json').read_text(),'retained')
+
+    def test_waits_for_launcher_to_release_file(self):
+        with patch.object(pos_updater,'executable_replaceable',side_effect=[False,False,True]) as probe,patch.object(pos_updater.time,'sleep') as sleep:
+            pos_updater.wait_for_executable(Path('app.exe'))
+            self.assertEqual(probe.call_count,3);self.assertEqual(sleep.call_count,2)
+        with patch.object(pos_updater,'executable_replaceable',return_value=False),self.assertRaisesRegex(ValueError,'No installation was started'):
+            pos_updater.wait_for_executable(Path('app.exe'),timeout=0)
+
+    def test_locked_program_never_starts_installer_or_changes_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);exe=root/'app.exe';exe.write_bytes(b'original');installer=root/'installer.exe';installer.write_bytes(b'installer');settings=root/'settings.json';settings.write_bytes(b'settings');db=root/'schedule.db';db.write_bytes(b'original data')
+            manifest=root/'install.json';manifest.write_text(json.dumps(dict(exe=str(exe),installer=str(installer),settings=str(settings),version='1.0.0',pid=0,sha256=hashlib.sha256(installer.read_bytes()).hexdigest())))
+            kernel=Mock();kernel.OpenProcess.return_value=None
+            with patch('ctypes.WinDLL',return_value=kernel,create=True),patch.object(pos_updater,'wait_for_executable',side_effect=ValueError('File is locked')),patch.object(pos_updater.subprocess,'run') as install,patch.object(pos_updater.subprocess,'Popen'):
+                pos_updater.apply_update(manifest);install.assert_not_called()
+            self.assertEqual(exe.read_bytes(),b'original');self.assertEqual(settings.read_bytes(),b'settings');self.assertEqual(db.read_bytes(),b'original data');self.assertFalse(json.loads((root/'pos-update-result.json').read_text())['ok'])
+
+    def test_failed_installer_explains_lock_from_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log=Path(tmp)/'installer.log';log.write_text('DeleteFile: The existing file appears to be in use (32). Retrying.\nDeleteFile failed; code 5. Access is denied.')
+            self.assertIn('in use or access was denied',pos_updater.installer_failure(5,log))
+            self.assertIn('code 7',pos_updater.installer_failure(7,Path(tmp)/'missing.log'))
 
     def test_server_accept_waits_for_admin_and_uses_coordinated_flow(self):
         from remote.remote_manager import App

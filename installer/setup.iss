@@ -43,6 +43,7 @@ Source: "..\LOGIN-SECURITY.md"; DestDir: "{app}"; Components: server; Flags: ign
 Source: "..\dist\MGC YFC Operations Server Console.exe"; DestDir: "{app}"; Components: server; Flags: ignoreversion
 Source: "..\dist\MGC YFC Operations Server.exe"; DestDir: "{app}"; Components: server; Flags: ignoreversion
 Source: "..\assets\dispatch.ico"; DestDir: "{app}\assets"; Components: server; Flags: ignoreversion
+Source: "..\assets\receipt-pdf.json"; DestDir: "{app}\assets"; Components: server; Flags: ignoreversion
 Source: "..\server.py"; DestDir: "{app}"; Components: server; Flags: ignoreversion
 Source: "..\updater.py"; DestDir: "{app}"; Components: server; Flags: ignoreversion
 Source: "..\launcher.py"; DestDir: "{app}"; Components: server; Flags: ignoreversion

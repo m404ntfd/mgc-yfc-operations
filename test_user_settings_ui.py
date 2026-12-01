@@ -16,7 +16,7 @@ def run():
   ident=F.call('roles',dict(name='Office team',grants={'view_schedule':True,'submit_receipts':True,'export_payroll':True}))[1]['id']
   db=Path(F.tmp.name)/'schedule.db'
   with sqlite3.connect(db) as c:
-   c.execute("INSERT INTO jobs VALUES('keep-reservation',3,?)",(json.dumps(dict(type='Pickup',customer='Sample reservation',start='2026-12-01T09:00',end='2026-12-01T10:00',notes='Keep unchanged')),))
+   c.execute("INSERT INTO jobs VALUES('keep-reservation',3,?)",(json.dumps(dict(type='Pickup',status='Scheduled',customer='Sample reservation',start='2026-12-01T09:00',end='2026-12-01T10:00',notes='Keep unchanged')),))
    c.execute("INSERT INTO photos VALUES('keep-reservation',0,?)",(b'preserved-attachment',))
    account=c.execute("SELECT profile_id FROM receipt_profiles WHERE name='Employee'").fetchone()[0]
    c.execute("INSERT INTO work_periods VALUES(901,?,100,NULL,'Office',NULL)",(account,))
