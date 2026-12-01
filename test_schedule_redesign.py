@@ -7,6 +7,36 @@ from test_server import Tests as Fixture
 
 
 class ScheduleRedesignTests(unittest.TestCase):
+    def test_employee_availability_preserves_approved_schedule_until_review(self):
+        Fixture.setUpClass();self.addCleanup(Fixture.tearDownClass)
+        call=Fixture.call
+        call('setup',dict(name='Admin',password='testpassword'))
+        call('user',dict(name='Staff',password='testpassword'))
+        employee=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        call('login',dict(name='Staff',password='testpassword'),employee)
+        overview=call('workforce/overview',client=employee)[1]
+        # The upcoming-shift indicator uses the server's local calendar, even on remote phones.
+        self.assertEqual(overview['local_now'],dt.datetime.fromtimestamp(overview['now']).isoformat(timespec='minutes'))
+        account=next(p['id'] for p in call('workforce/team')[1]['people'] if p['name']=='Staff')
+        date=overview['today']
+        self.assertEqual(call('workforce/shift',dict(account=account,start=date+'T09:00',end=date+'T17:00'))[0],200)
+        original_shifts=call('workforce/overview',client=employee)[1]['shifts']
+        original=[dict(day=6,start='',end=''),dict(day=2,start='16:00',end='21:00')]
+        self.assertEqual(call('workforce/request',dict(kind='availability',blocks=original),employee)[0],200)
+        original_id=call('workforce/requests',client=employee)[1]['requests'][0]['id']
+        self.assertEqual(call('workforce/review-request',dict(id=original_id,decision='approved'))[0],200)
+        changed=[original[0],dict(day=2,start='16:00',end='20:00')]
+        self.assertEqual(call('workforce/request',dict(kind='availability',blocks=changed),employee)[0],200)
+        requests=call('workforce/requests',client=employee)[1]['requests']
+        self.assertEqual(next(r['details']['blocks'] for r in requests if r['status']=='approved'),original)
+        pending=next(r for r in requests if r['status']=='pending')
+        self.assertEqual(pending['details']['blocks'],changed)
+        self.assertEqual(call('workforce/withdraw-request',dict(id=pending['id']),employee)[0],200)
+        requests=call('workforce/requests',client=employee)[1]['requests']
+        self.assertEqual(next(r['details']['blocks'] for r in requests if r['status']=='approved'),original)
+        self.assertEqual(call('workforce/overview',client=employee)[1]['shifts'],original_shifts)
+        self.assertEqual(call('workforce/review-request',dict(id=original_id,decision='approved'),employee)[0],403)
+
     def test_copy_is_atomic_permission_checked_and_single_shift_per_employee(self):
         Fixture.setUpClass();self.addCleanup(Fixture.tearDownClass)
         call=Fixture.call

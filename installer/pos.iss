@@ -3,7 +3,7 @@
 UninstallDisplayIcon={app}\MGC YFC Point of Sale.exe
 AppId={{8CDE3797-D37D-4200-BC84-03B9F5F136AA}
 AppName=CoastYouth Retail DESK
-AppVersion=1.25.0
+AppVersion=1.26.0
 AppPublisher=CoastYouth Retail
 DefaultDirName={localappdata}\Programs\MGCYFCPOS
 DefaultGroupName=MGC YFC Point of Sale
@@ -11,7 +11,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=MGC-YFC-POS-Setup-v1.25.0
+OutputBaseFilename=MGC-YFC-POS-Setup-v1.26.0
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

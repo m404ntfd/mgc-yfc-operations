@@ -25,6 +25,12 @@ with sqlite3.connect(database) as c:
     c.execute("INSERT INTO work_shifts(id,account,start,end,location,notes,revision,job) VALUES(31,'stable-employee-id',100,1000,'Office','Original shift notes',7,'Driver')")
     c.execute("INSERT INTO work_time_card_audit VALUES(41,11,'Existing employee','Manager','2026-11-01T10:30:00-06:00','Keep audit history','{}','{}')")
     c.execute('INSERT INTO work_assignments VALUES(?,?)',('stable-employee-id',json.dumps(dict(jobs=['Driver','Host'],sites=[],primary_job='Driver',primary_site=None,require_location=False))))
+    c.execute('INSERT INTO landing_preferences(name,section,chosen_on) VALUES(?,?,?)',('Existing employee','receipts','2026-11-30'))
+    for request_id,status in ((51,'pending'),(52,'approved'),(53,'withdrawn')):
+        c.execute('INSERT INTO work_requests VALUES(?,?,?,?,?,?,?,?,?,?)',(
+            request_id,'stable-employee-id','time-off',json.dumps(dict(start='2026-12-03',end='2026-12-03',from_time='12:00',until_time='14:00')),
+            'Original request note',status,'2026-12-03','2026-12-03',
+            'Manager' if status=='approved' else None,'2026-11-30T10:00:00-06:00' if status=='approved' else None))
     for kind in ('Pickup','Delivery'):
         c.execute('INSERT INTO jobs VALUES(?,?,?)',(kind,8,json.dumps(dict(type=kind,start='2026-11-15T09:00',end='2026-11-15T10:00',customer='Fixture reservation',status='Scheduled',notes='Original reservation'))))
         c.execute('INSERT INTO photos VALUES(?,?,?)',(kind,0,b'original-fixture-attachment'))

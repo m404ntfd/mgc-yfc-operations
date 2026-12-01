@@ -1,32 +1,40 @@
-# CoastYouth Retail Server Connection — v0.67.0
+# CoastYouth Retail Employee Scheduling — v0.68.0
 
-DESK, OFFICE and STORE OPS now show a themed connection dialog with the three-rings logo and a bouncing seven-bar indicator while connecting to the Operations server. Administrators can manage the connection timeout in OFFICE, and each client keeps the latest setting for its next startup, including when the server is unavailable.
+Employee Home brings existing scheduling, timekeeping, requests, and messages into one workspace. Employees, managers, and administrators share a consistent layout, with management tools available according to their existing permissions.
 
-## Connection and recovery
+## Employee workspace
 
-- The dialog says **Connecting to Server** and uses the application's saved theme colors. Reduced-motion preferences are respected.
-- The default timeout is **10 seconds**. If the connection fails or times out, the logo remains with **Can Not Connect to Operations Server** and **Retry Connection**, **Configure Server Connection**, and **Log Out** options.
-- Retry checks server connectivity without replaying a login, sale or payment. Late responses from an earlier attempt cannot override the current connection state. Existing unsaved-work and DESK exit-passcode protections remain in place.
+- Home shows upcoming shifts, scheduled hours, pending requests, and today's time clock status.
+- The Time clock card includes Clock in/out and Start/End break controls. Open time clock remains at the bottom of the card. Existing location checks and punch protections apply to both screens.
+- Home, Schedule, Messages, Requests, and More navigation stays accessible on phones. Larger screens use the same navigation above the page.
+- The top View Panel and Menu controls remain accessible on phones, with larger touch targets and dropdowns that fit the screen. Menus close when selecting a page, tapping outside, or pressing Escape.
+- The personal schedule identifies today, displays shift notes and locations, and distinguishes overnight shifts. Weekly time clock totals remain available.
+- Time-off requests support whole days or part of one day. Availability changes show the approved restrictions and pending changes. Request tabs separate awaiting approval, approved, declined, and historical requests.
+- Existing timecards, receipts, profile, appearance settings, and operations pages remain accessible under More.
+- Employee Home is an additional starting-page choice. Existing choices are preserved.
+- Light, dark, and liquid-glass themes remain supported.
 
-## Timeout setting in OFFICE
+## Scheduling and approvals
 
-- Open **OFFICE → System → Computers & versions → Server connection**. Administrators can select a whole-number timeout from **1 to 120 seconds**.
-- Each application saves the server's setting on the client after a successful login, checks for changes when it loads and reconnects, and retains its last confirmed value while offline.
-- Client connection setup shows the current timeout. The shared setting is managed in OFFICE. Local preference files contain appearance and timeout settings, not passwords or business records.
+- Managers can filter the team schedule by employee, job, and location, and see scheduled hours plus conflicts with approved and pending requests.
+- Desktop screens retain the weekly grid. Phones show a day-by-day list with access to the existing shift editor.
+- Request review shows the affected scheduled shifts and the employee's current approved availability before a decision.
+- Approving a request preserves scheduled shifts; managers can adjust affected shifts separately. Review decisions and request history remain available.
+- Timecard correction, audit, payroll, work-site setup, and schedule printing retain their existing permission checks.
 
 ## Installation and automatic updates
 
-- Server / Server Admin / Computer Setup: **0.67.0**
-- DESK: **1.25.0**
-- OFFICE: **1.21.0**
-- STORE OPS desktop: **1.7.0**
+- Server / Server Admin / Computer Setup: **0.68.0**
+- DESK: **1.26.0**
+- OFFICE: **1.22.0**
+- STORE OPS desktop: **1.8.0**
 
-Update the existing Operations server first, then update the installed desktop applications. The all-in-one installer can update the selected applications over their existing installations; keep the current server address and terminal registration. Desktop updates are required for the new native startup dialogs. Server updates supply the web screens and shared timeout setting.
+Update the Operations server first. It supplies the scheduling screens to the web app and connected desktop clients. The all-in-one installer updates selected applications over their existing installations; retain the existing server address and terminal registration.
 
-The release is offered through the existing automatic update checks and OFFICE update controls. Publishing does not force an immediate installation. Clients that cannot download updates can use the browser-downloaded installer; certificate and checksum verification remain enabled.
+**Release preparation status:** Publication is pending Microsoft Artifact Signing setup and the first verified signed Windows build. The release process does not publish unsigned applications or installers. No v0.68.0 installer is available until those checks pass.
 
-## Data preservation and validation
+## Data preservation
 
-The timeout setting uses a new, additive configuration table. Existing sales, reports, timecards, open punches and breaks, reservations and attachments, credit accounts, users, terminal registrations and audit history are retained. No production data or credentials are included in the release. Clover card payments remain disabled.
+This scheduling update does not replace or reset the database. Existing sales, reports, credit accounts, timecards, open punches and breaks, audit entries, requests, reservations, attachments, users, and terminal registrations are retained. Existing starting-page preferences are unchanged unless the user chooses a different page.
 
-Release checks cover a populated **0.66.0 → 0.67.0** upgrade, backup, repeated startup and code rollback; administrator permissions and stale edits; timeout synchronization and offline caching; delayed connection responses; theme contrast; browser recovery; and installed Windows application startup.
+Release validation includes an isolated populated **0.67.0 → 0.68.0** upgrade, backup, repeated startup, and code rollback. Production data and credentials are excluded from release assets. Clover card payments remain disabled.
