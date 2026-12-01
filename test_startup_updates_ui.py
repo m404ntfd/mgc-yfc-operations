@@ -1,5 +1,5 @@
 """Exercise real Windows startup dialogs with isolated fake release/download results."""
-import tempfile
+import tempfile,json
 import ssl
 from urllib.error import URLError
 import tkinter as tk
@@ -75,7 +75,30 @@ def run_case(app,action,offline=False,download_error=False,certificate_error=Fal
         if certificate_error:assert 'certificate error' in steps
 
 
+def run_previous_failure():
+    factory=tk.Tk;errors=[]
+    def make_root():
+        root=factory();root.withdraw()
+        def inspect():
+            try:
+                buttons={str(w.cget('text')):w for w in controls(root) if isinstance(w,ttk.Button)}
+                labels=' '.join(str(w.cget('text')) for w in controls(root) if isinstance(w,ttk.Label))
+                assert 'application file' in labels
+                buttons['Open installer log'].invoke()
+                buttons['Continue opening'].invoke()
+            except Exception as error:errors.append(str(error));root.destroy()
+        root.after(150,inspect);return root
+    with tempfile.TemporaryDirectory() as folder:
+        settings=Path(folder)/'settings.json';log=Path(folder)/'updates'/'sample'/'installer.log';log.parent.mkdir(parents=True);log.write_text('Synthetic installer failure')
+        result=Path(folder)/'pos-update-result.json';result.write_text(json.dumps(dict(ok=False,error='Windows could not replace the application file because it was in use.',installer_log=str(log))))
+        with patch.object(startup.sys,'frozen',True,create=True),patch.object(tk,'Tk',side_effect=make_root),patch.object(startup,'check_release',return_value=None),patch.object(startup.os,'startfile',create=True) as open_log:
+            assert startup.startup_update('office','1.0.0',settings) is False
+            assert not errors,errors
+            open_log.assert_called_once_with(str(log))
+        assert json.loads(result.read_text())['acknowledged'] is True
+
 if __name__=='__main__':
+    run_previous_failure()
     for app in ('pos','office','ops','remote'):
         run_case(app,'Update');run_case(app,'Not now')
     run_case('office','Update',offline=True)

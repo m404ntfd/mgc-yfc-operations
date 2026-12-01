@@ -33,6 +33,9 @@ jobs:
       - run: python -m unittest test_desktop_reconnect.ReconnectTests
       - run: python -m unittest test_application_connection_settings test_connection_preferences
       - run: python -m unittest test_office_receipts
+      - name: Verify Windows startup and failed-update dialogs
+        if: runner.os == 'Windows'
+        run: python test_startup_updates_ui.py
       - run: python -m unittest test_installer_registration
       - run: python -m unittest test_desktop_update_security
       - run: python -m unittest test_release_signing
