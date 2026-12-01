@@ -226,10 +226,10 @@ jobs:
       - run: python test_video_status.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
   windows-installer:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     needs: [test, mobile-browser, giving, upgrade-preservation]
     runs-on: windows-latest
-    environment: release-signing
+    environment: ${{ github.event_name == 'pull_request' && 'release-validation' || 'release-signing' }}
     permissions:
       contents: read
       id-token: write
@@ -386,6 +386,7 @@ jobs:
             dist/CoastYouth-Retail-Computer-Setup-*.exe
           if-no-files-found: error
   release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: windows-installer
     runs-on: ubuntu-latest
     permissions:
