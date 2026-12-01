@@ -38,7 +38,7 @@ def run():
    frame.locator('[data-receipt-print]').click();expect(frame.locator('#receiptAttachmentPrint img')).to_have_count(1);frame.locator('body').evaluate("()=>window.dispatchEvent(new Event('afterprint'))")
    frame.locator('[data-receipt-close]').click();page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');assert frame.locator('body').evaluate('()=>document.documentElement.scrollWidth<=innerWidth')
    page.locator('#signOut').click();expect(page.locator('#officeReceiptsFrame')).to_have_count(0)
-   page.locator('#login [name=name]').fill('Other');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();expect(page.locator('#authError')).not_to_be_empty();expect(page.locator('#posRoot')).to_be_hidden()
+   page.locator('#login [name=name]').fill('Other');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();expect(page.locator('#auth')).to_be_hidden();expect(page.get_by_role('button',name='Accounting',exact=True)).to_have_count(0);expect(page.locator('[data-office-action=receipt-accounting]')).to_have_count(0)
    page.goto(origin+'/');expect(page.locator('#sectionChooser')).to_be_visible();page.locator('[name=section][value=receipts]').check();page.locator('#sectionChooserForm button').click();page.locator('#viewMyReceipts').click();expect(page.locator('#receiptHistorySummary')).to_contain_text('0 receipt');expect(page.locator('#receiptScopeLabel')).to_be_hidden()
    assert not errors,errors;browser.close()
  finally:F.tearDownClass()
