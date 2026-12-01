@@ -69,7 +69,8 @@ Repository: `m404ntfd/mgc-yfc-operations`.
 ## Build and release behavior
 
 - The release job requires signing configuration by default. The owner authorized
-  v0.68.0 without signing on December 1, 2026. `release_policy.json` records that
+  v0.69.0 without signing on December 1, 2026 while Azure support is pending, following
+  the prior unsigned v0.68.0 release. `release_policy.json` records the current
   exact-version exception; changing VERSION automatically restores required signing.
 - `azure/login` obtains a short-lived identity token through GitHub OIDC.
 - Microsoft Artifact Signing Client 1.0.151 and x64 Windows SDK SignTool are used

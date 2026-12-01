@@ -1,5 +1,5 @@
 {
-  "unsigned_version": "0.68.0",
+  "unsigned_version": "0.69.0",
   "authorized_on": "2026-12-01",
-  "reason": "Owner explicitly requested publication of this update without Microsoft signing while Azure support is pending."
+  "reason": "Owner approved publishing the server dashboard update on December 1, 2026, continuing the instruction to publish without Microsoft signing while Azure support is pending."
 }

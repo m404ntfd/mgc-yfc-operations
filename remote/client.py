@@ -18,6 +18,11 @@ def normalize_address(value):
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):return None
 
+class ClientError(ValueError):
+    def __init__(self,message,status=None):
+        super().__init__(message)
+        self.status=status
+
 class Client:
     def __init__(self,address,local_control=None,session_path=None):
         self.address=normalize_address(address)
@@ -28,7 +33,7 @@ class Client:
         self.opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect(),urllib.request.HTTPCookieProcessor(self.cookies))
     def request(self,path,data=None,activity=True):
         headers={'User-Agent':USER_AGENT,'X-Dispatch':'1','X-Dispatch-Connection':self.connection_id,'Content-Type':'application/json'}
-        if activity and not self.local_control:headers['X-Dispatch-Activity']='1'
+        if activity:headers['X-Dispatch-Activity']='1'
         if self.local_control:headers['X-Local-Control']=self.local_control
         if self.session_token:headers['Cookie']='session='+self.session_token
         req=urllib.request.Request(self.address+'/api/'+path,data=None if data is None else json.dumps(data).encode(),headers=headers)
@@ -40,10 +45,10 @@ class Client:
                 if isinstance(error.get('attempts_remaining'),int):message+='\nAttempts Remaining Until Account Lock: '+str(error['attempts_remaining'])
             except Exception:message='Server refused the request.'
             e.close()
-            raise ValueError(message) from e
+            raise ClientError(message,e.code) from e
         except (urllib.error.URLError,TimeoutError,OSError) as e:raise ValueError('Cannot reach the server. Check its address, power, internet or VPN connection, and firewall.') from e
-    def probe(self):
-        r=self.request('session')
+    def probe(self,activity=True):
+        r=self.request('session',activity=activity)
         if r.get('application')!='thrift-mart-dispatch':raise ValueError('This is not a compatible MGC YFC Operations Server. Install server version 0.3.0 or newer.')
         return r
     def login(self,name,password):
@@ -67,8 +72,8 @@ class Client:
         from native_auth import load_token
         self.session_token=load_token(self.session_path)
         if not self.session_token:return None
-        session=self.probe()
-        if session.get('user') and session['user'].get('admin'):return self.request('admin/status')
+        session=self.probe(activity=False)
+        if session.get('user') and session['user'].get('admin'):return self.request('admin/status',activity=False)
         self.session_token=None
         from pathlib import Path
         Path(self.session_path).unlink(missing_ok=True)

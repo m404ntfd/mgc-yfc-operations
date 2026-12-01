@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib,json,os,sqlite3,subprocess,sys,urllib.request,tempfile
 
 workspace=Path(__file__).resolve().parent
-release_root=workspace
+release_root=Path(os.environ.get('RETAIL_RELEASE_SOURCE',workspace))
 target=Path(tempfile.mkdtemp(prefix='upgrade-integrity-'))
 repository=Path(os.environ['RETAIL_BASE_SOURCE'])
 baseline_version=(repository/'VERSION').read_text().strip()
