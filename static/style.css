@@ -946,6 +946,61 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
 .receiptRecord a{display:inline-flex;align-items:center;min-height:44px}.receiptHomeActions{flex-wrap:wrap;gap:12px}#receiptAttachmentPrint{display:none}
 .receiptPdfPage{display:block;margin:0 auto 16px}
 #receiptViewerStatus{color:var(--rt-muted,var(--muted,#546967))}
+#allReceipts{color:var(--rt-text,var(--text,#19334a));max-width:100%;min-width:0}
+#allReceipts[hidden]{display:none!important}
+.receiptTableHeading{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 20px}.receiptTableHeading h1{margin:4px 0 8px;font-size:26px}.receiptTableHeading p{margin:0;font-size:13px}.receiptTableHeading .eyebrow{font-size:10px;letter-spacing:.14em;font-weight:700}
+#allReceiptFilters{display:grid;grid-template-columns:minmax(180px,1.6fr) repeat(4,minmax(120px,1fr)) auto;gap:12px;padding:16px;margin-bottom:18px;background:var(--rt-surface,var(--panel,#fff));border:1px solid var(--rt-border,var(--line,#b9c7d4));border-radius:12px}
+#allReceiptFilters label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:650;min-width:0;margin:0;color:var(--rt-text,var(--text,#19334a))}
+#allReceipts :is(input,select,button){font:inherit;color:var(--rt-text,var(--text,#19334a));background:var(--rt-surface,var(--panel,#fff));border:1px solid var(--rt-border,var(--line,#b9c7d4));border-radius:7px;min-height:40px;box-sizing:border-box}
+#allReceipts :is(input:not([type=checkbox]),select){width:100%;padding:8px 10px;min-width:0;margin:0;font-size:13px}
+#allReceipts input::placeholder{color:var(--rt-muted,var(--muted,#546967));opacity:1}
+#allReceipts input[type=date]{color-scheme:light}body[data-retail-theme=midnight] #allReceipts input[type=date]{color-scheme:dark}
+#allReceipts button{padding:8px 13px;font-size:13px;font-weight:650;cursor:pointer}
+#allReceipts button:disabled{cursor:default;opacity:.5}
+#allReceipts button:focus-visible,#allReceipts a:focus-visible,#allReceipts input:focus-visible,#allReceipts select:focus-visible,.receiptTableScroll:focus-visible{outline:3px solid var(--rt-accent,var(--accent,#21578e));outline-offset:2px}
+.receiptFilterActions{display:flex;gap:8px;justify-content:flex-end;align-items:flex-end}
+#allReceipts .receiptFilterActions button[type=submit]{background:var(--rt-text,var(--text,#19334a));color:var(--rt-surface,var(--panel,#fff));border-color:var(--rt-text,var(--text,#19334a))}
+.receiptTablePanel{border:1px solid var(--rt-border,var(--line,#b9c7d4));border-radius:12px;overflow:hidden;background:var(--rt-surface,var(--panel,#fff))}
+.receiptTableToolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;flex-wrap:wrap}.receiptTableToolbar>div{display:flex;gap:8px;flex-wrap:wrap}.receiptTableToolbar p{font-size:12px;margin:0}
+#allReceiptStatus{margin:0;padding:12px 16px;background:var(--rt-bg,var(--bg,#e7eef5));font-size:13px}#allReceiptStatus:empty{display:none}
+.receiptTableScroll{overflow:auto;max-height:60vh;overscroll-behavior:contain}
+#allReceiptTable{width:100%;min-width:860px;border-collapse:separate;border-spacing:0;table-layout:auto;font-size:13px;margin:0}
+#allReceiptTable :is(th,td){padding:12px 14px;text-align:left;border:0;border-bottom:1px solid var(--rt-border,var(--line,#b9c7d4));vertical-align:middle;line-height:1.35}
+#allReceiptTable th{position:sticky;top:0;z-index:1;background:var(--rt-text,var(--text,#19334a));color:var(--rt-surface,var(--panel,#fff));font-size:12px;white-space:nowrap}
+#allReceiptTable th button{color:inherit;background:transparent;border:0;padding:4px 0;min-height:30px;font-size:12px;display:inline-flex;align-items:center;gap:12px;border-radius:2px}
+#allReceiptTable th button:focus-visible{outline-color:currentColor}
+#allReceiptTable tbody tr{background:var(--rt-surface,var(--panel,#fff));color:var(--rt-text,var(--text,#19334a));cursor:pointer}
+#allReceiptTable tbody tr:nth-child(even){background:var(--rt-bg,var(--bg,#e7eef5))}
+#allReceiptTable tbody tr.receiptSelected{background:color-mix(in srgb,var(--rt-accent,var(--accent,#21578e)) 14%,var(--rt-surface,var(--panel,#fff)))}
+#allReceiptTable tr.receiptSelected td:first-child{box-shadow:inset 4px 0 var(--rt-accent,var(--accent,#21578e))}
+#allReceiptTable tbody tr:hover,#allReceiptTable tbody tr:focus-within{box-shadow:inset 0 0 0 2px var(--rt-border,var(--line,#b9c7d4))}
+#allReceiptTable .receiptCheckCell{width:44px;padding-left:16px;padding-right:8px;text-align:center}
+#allReceipts input[type=checkbox]{width:19px;height:19px;min-height:19px;margin:0;accent-color:var(--rt-accent,var(--accent,#21578e));vertical-align:middle;cursor:pointer}
+#allReceiptTable .receiptFileCell{min-width:180px;max-width:340px;overflow-wrap:anywhere}#allReceiptTable strong{font-weight:650}
+#allReceiptTable small{display:block;margin-top:4px;font-size:11px;color:var(--rt-muted,var(--muted,#546967))}
+.receiptReimbursement{display:inline-block;padding:4px 8px;font-size:11px;border:1px solid var(--rt-border,var(--line,#b9c7d4));border-radius:20px;white-space:nowrap}.receiptReimbursement.required{font-weight:750;border-color:currentColor}
+#allReceiptTable .receiptViewLink{display:inline-flex;align-items:center;min-height:36px;padding:4px 8px;color:inherit;font-weight:650;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+#allReceiptTable .receiptTableEmpty{text-align:center;padding:42px 16px;cursor:default}
+.receiptTablePaging{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;font-size:12px}.receiptTablePaging label,.receiptTablePaging>div{display:flex;align-items:center;gap:10px;margin:0}.receiptTablePaging label{white-space:nowrap}
+#allReceipts #allReceiptLimit{width:72px}.receiptTablePaging>div{flex-wrap:wrap}
+.receiptVisuallyHidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#receiptListPrint{display:none}
+body.officeReceiptsEmbed #allReceipts{display:flex;flex-direction:column;height:calc(100dvh - 32px);min-height:540px}
+body.officeReceiptsEmbed #allReceipts :is(.receiptTableHeading,#allReceiptFilters,.receiptTableToolbar,.receiptTablePaging,#allReceiptStatus){flex-shrink:0}
+body.officeReceiptsEmbed #allReceipts .receiptTablePanel{display:flex;flex-direction:column;flex:1;min-height:260px}
+body.officeReceiptsEmbed #allReceipts .receiptTableScroll{flex:1;min-height:0;max-height:none}
+/* The OFFICE palette owns both colors, even when the OPS account prefers dark mode. */
+@media screen{
+ :root body.officeReceiptsEmbed{background:var(--rt-bg)!important;color:var(--rt-text)!important}
+ :root #allReceipts #allReceiptFilters{background:var(--rt-surface,var(--panel,#fff))!important;color:var(--rt-text,var(--text,#19334a))!important}
+ :root #allReceipts :is(.receiptTableHeading h1,.receiptTableHeading p,#allReceiptFilters label,.receiptTableToolbar p,#allReceiptStatus){color:var(--rt-text,var(--text,#19334a))!important}
+ :root #allReceipts :is(input,select,button){background:var(--rt-surface,var(--panel,#fff))!important;color:var(--rt-text,var(--text,#19334a))!important}
+ :root #allReceipts .receiptFilterActions button[type=submit]{background:var(--rt-text,var(--text,#19334a))!important;color:var(--rt-surface,var(--panel,#fff))!important}
+ :root #allReceipts th button{background:transparent!important;color:inherit!important}
+}
+@media(max-width:1050px){#allReceiptFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.receiptSearchLabel,.receiptFilterActions{grid-column:1/-1}}
+@media(max-width:600px){.receiptTableHeading{align-items:flex-start;flex-direction:column}.receiptTableHeading h1{font-size:23px}#allReceiptFilters{padding:12px;gap:12px 8px}.receiptTableToolbar,.receiptTablePaging{padding:12px}.receiptTableToolbar>div{width:100%}.receiptTableToolbar button{flex:1}.receiptTablePaging>div{width:100%;justify-content:space-between}#allReceipts button{min-height:44px}.receiptTableScroll{max-height:65vh}}
+@media print{body.printingReceiptList>*{display:none!important}body.printingReceiptList>#receiptListPrint{display:block!important;background:white;color:black;font:11px/1.4 Arial,sans-serif}#receiptListPrint h1{font-size:20px}#receiptListPrint table{width:100%;border-collapse:collapse;table-layout:fixed}#receiptListPrint th,#receiptListPrint td{padding:7px;border:1px solid #888;text-align:left;overflow-wrap:anywhere}#receiptListPrint thead{display:table-header-group}#receiptListPrint tr{break-inside:avoid}}
 @media screen{body.officeReceiptsEmbed{background:var(--rt-bg);color:var(--rt-text)}body.officeReceiptsEmbed :is(.panel,dialog,input,select,textarea,button){background:var(--rt-surface);color:var(--rt-text);border-color:var(--rt-border)}body.officeReceiptsEmbed :is(p,.muted,.eyebrow){color:var(--rt-muted)}body.officeReceiptsEmbed a{color:var(--rt-text);text-decoration:underline}body.officeReceiptsEmbed button.primary{background:var(--rt-accent);color:white;border-color:var(--rt-accent)}}
 #receiptViewer #receiptViewerContent{min-height:0;max-height:none;overscroll-behavior:contain}
 body.officeReceiptsEmbed>header,body.officeReceiptsEmbed .bottomActions,body.officeReceiptsEmbed #profileWelcome{display:none!important}body.officeReceiptsEmbed main{max-width:none;margin:0;padding:16px}body.officeReceiptsEmbed #receiptCategoryWorkspace{padding:8px}

@@ -33,6 +33,7 @@ jobs:
       - run: python -m unittest test_desktop_reconnect.ReconnectTests
       - run: python -m unittest test_application_connection_settings test_connection_preferences
       - run: python -m unittest test_office_receipts
+      - run: python -m unittest test_receipt_table
       - run: python -m unittest test_server_controller
       - name: Verify Windows startup and failed-update dialogs
         if: runner.os == 'Windows'
@@ -93,6 +94,7 @@ jobs:
       - run: python test_receipt_assignment_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_receipts_ui.py
+      - run: python test_receipt_table_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_roles_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}

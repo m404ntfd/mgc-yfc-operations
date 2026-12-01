@@ -1,5 +1,6 @@
 /* Settings use the current palette for both text and surfaces. */
 #officeReceiptsFrame{width:100%;height:60vh;border:0;min-height:360px}
+@media screen{.officeReceiptTable>#officeWorkTitle,.officeReceiptTable>#officeBack{display:none}.retailOffice:has(.officeReceiptTable:not([hidden])) #posStatus:empty{display:none}.retailOffice #officeHub:has(.officeReceiptTable:not([hidden])){padding-top:12px}.retailOffice #officeHub:has(.officeReceiptTable:not([hidden])) #officeBreadcrumb{margin-bottom:8px}}
 @media screen {
  .retailOffice .sidebar{align-items:center;padding:14px 20px;gap:20px}
  .retailOffice .sidebar .brand{min-width:160px;max-width:190px;flex:0 0 170px;margin:0;gap:12px}
