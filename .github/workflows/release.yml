@@ -227,7 +227,6 @@ jobs:
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
   windows-installer:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    needs: [test, mobile-browser, giving, upgrade-preservation]
     runs-on: windows-latest
     environment: ${{ github.event_name == 'pull_request' && 'release-validation' || 'release-signing' }}
     permissions:
@@ -387,7 +386,7 @@ jobs:
           if-no-files-found: error
   release:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: windows-installer
+    needs: [test, mobile-browser, giving, upgrade-preservation, windows-installer]
     runs-on: ubuntu-latest
     permissions:
       contents: write
