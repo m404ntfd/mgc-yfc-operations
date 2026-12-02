@@ -1120,3 +1120,17 @@ body:not(.officeReceiptsEmbed):not(.officeOpsSettingsEmbed) #receiptCategoriesOp
 @media(max-width:600px){#receiptCategoryForm .receiptCategoryActions{gap:8px}#receiptCategoryForm .receiptCategoryActions button{flex:1;padding:10px 12px}#receiptCodes{height:220px}}
 
 /* END OPS MANAGEMENT */
+/* BEGIN DISPATCH NOTIFICATIONS */
+#dispatchTextDialog{width:min(600px,calc(100vw - 32px));box-sizing:border-box;max-height:90dvh;overflow:auto;padding:24px;color:var(--text,#19334a);background:var(--panel,#fff);border:1px solid var(--line,#bdcddd);border-radius:16px}
+#dispatchTextDialog h2{margin-top:0;font-size:24px}
+#dispatchTextDialog p{line-height:1.6;overflow-wrap:anywhere}
+#dispatchTextDialog blockquote{margin:20px 0;padding:18px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg,#e6edf4);border-left:4px solid var(--accent,#26577e);border-radius:8px}
+#dispatchTextDialog .dispatchTextActions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+#dispatchTextDialog .dispatchTextActions>*{min-height:48px;display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;font:inherit}
+#dispatchTextDialog [data-result]{font-weight:650}
+#dispatchTextDialog::backdrop{background:#0008}
+.job .dispatchTextSummary{grid-column:1/-1;padding:10px 14px;margin:4px 0;border:1px solid var(--line,#bdcddd);border-radius:8px;line-height:1.5;overflow-wrap:anywhere}
+.job.collapsed .dispatchTextSummary{display:none}
+@media(max-width:480px){#dispatchTextDialog{padding:18px}#dispatchTextDialog .dispatchTextActions>*{flex:1 1 100%}}
+
+/* END DISPATCH NOTIFICATIONS */

@@ -14,7 +14,8 @@ const officeNavigationSections=[
 ];
 const officeStoreSections=new Set(['products','sales','store']);
 const officeNavigationGroups=[
- {section:'ops-settings',id:'ops-administration',title:'Administration',description:'These settings apply to the shared Operations server and all stores.',actions:['ops-page-colors','ops-backups','ops-updates','ops-recent-changes','ops-jobs','ops-vehicles','ops-receipts']},
+ {section:'ops-settings',id:'ops-administration',title:'Administration',description:'These settings apply to the shared Operations server and all stores.',actions:['ops-page-colors','ops-backups','ops-updates','ops-recent-changes','ops-jobs','ops-receipts']},
+ {section:'ops-settings',id:'ops-dispatch',title:'Dispatch',description:'Pickup and delivery vehicles and customer notifications.',actions:['ops-vehicles','ops-notifications']},
  {section:'accounting',id:'receipts',title:'Receipts & Accounting',description:'Use the shared Operations receipt records and accounting tools.',actions:['receipt-all','receipt-accounting']},
  {section:"giving",id:"giving",title:"Donor management",description:"Keep ministry giving separate from store sales.",actions:["giving-workspace"]},
  {section:'products',id:'items',title:'Items & pricing',description:'Create products, manage prices and receive donated stock.',actions:['catalog','bundles','availability','bulk-catalog','thrift-intake']},
@@ -64,6 +65,7 @@ if(officeMode){
   ['recent-changes','Recent changes','Review the retained Operations audit log.',['view_audit']],
   ['jobs','Jobs','Jobs used in employee scheduling.',['manage_staff_schedule']],
   ['vehicles','Vehicles','Vehicles available for dispatch scheduling.',['manage_vehicles']],
+  ['notifications','Dispatch notifications','Automatic on-our-way and thank-you text messages for pickups and deliveries.',['manage_dispatch_notifications']],
   ['receipts','Receipt categories','Categories used for submitted employee receipts.',['admin']]
  ].map(([key,title,description,grants])=>({action:'ops-'+key,title,description,grants,section:'ops-settings',icon:'⚙',keywords:'store ops operations global '+key}));
  const priorAvailable=officeAvailableCards;

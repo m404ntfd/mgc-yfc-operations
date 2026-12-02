@@ -100,5 +100,11 @@ def prepare(root=None):
   target=root/'static'/filename;content=target.read_text(encoding='utf-8')
   content=re.sub(r'\n*'+re.escape(begin)+'.*?'+re.escape(end)+r'\n*','\n',content,flags=re.S)
   target.write_text(content.rstrip()+'\n'+begin+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n'+end+'\n',encoding='utf-8')
+ source=re.sub(r'\n*# BEGIN DISPATCH NOTIFICATIONS.*?# END DISPATCH NOTIFICATIONS\n*','\n',source,flags=re.S)
+ source=source.replace('# END ONLINE REQUESTS','# END ONLINE REQUESTS\n\n# BEGIN DISPATCH NOTIFICATIONS\n'+(root/'dispatch_notifications.py').read_text(encoding='utf-8')+'\n# END DISPATCH NOTIFICATIONS',1)
+ for filename,module,begin,end in [('app.js','dispatch-notifications.js','// BEGIN DISPATCH NOTIFICATIONS','// END DISPATCH NOTIFICATIONS'),('style.css','dispatch-notifications.css','/* BEGIN DISPATCH NOTIFICATIONS */','/* END DISPATCH NOTIFICATIONS */')]:
+  target=root/'static'/filename;content=target.read_text(encoding='utf-8')
+  content=re.sub(r'\n*'+re.escape(begin)+'.*?'+re.escape(end)+r'\n*','\n',content,flags=re.S)
+  target.write_text(content.rstrip()+'\n'+begin+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n'+end+'\n',encoding='utf-8')
  path.write_text(source,encoding='utf-8')
 if __name__=='__main__':prepare()

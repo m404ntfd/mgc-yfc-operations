@@ -1712,7 +1712,8 @@ const officeNavigationSections=[
 ];
 const officeStoreSections=new Set(['products','sales','store']);
 const officeNavigationGroups=[
- {section:'ops-settings',id:'ops-administration',title:'Administration',description:'These settings apply to the shared Operations server and all stores.',actions:['ops-page-colors','ops-backups','ops-updates','ops-recent-changes','ops-jobs','ops-vehicles','ops-receipts']},
+ {section:'ops-settings',id:'ops-administration',title:'Administration',description:'These settings apply to the shared Operations server and all stores.',actions:['ops-page-colors','ops-backups','ops-updates','ops-recent-changes','ops-jobs','ops-receipts']},
+ {section:'ops-settings',id:'ops-dispatch',title:'Dispatch',description:'Pickup and delivery vehicles and customer notifications.',actions:['ops-vehicles','ops-notifications']},
  {section:'accounting',id:'receipts',title:'Receipts & Accounting',description:'Use the shared Operations receipt records and accounting tools.',actions:['receipt-all','receipt-accounting']},
  {section:"giving",id:"giving",title:"Donor management",description:"Keep ministry giving separate from store sales.",actions:["giving-workspace"]},
  {section:'products',id:'items',title:'Items & pricing',description:'Create products, manage prices and receive donated stock.',actions:['catalog','bundles','availability','bulk-catalog','thrift-intake']},
@@ -1762,6 +1763,7 @@ if(officeMode){
   ['recent-changes','Recent changes','Review the retained Operations audit log.',['view_audit']],
   ['jobs','Jobs','Jobs used in employee scheduling.',['manage_staff_schedule']],
   ['vehicles','Vehicles','Vehicles available for dispatch scheduling.',['manage_vehicles']],
+  ['notifications','Dispatch notifications','Automatic on-our-way and thank-you text messages for pickups and deliveries.',['manage_dispatch_notifications']],
   ['receipts','Receipt categories','Categories used for submitted employee receipts.',['admin']]
  ].map(([key,title,description,grants])=>({action:'ops-'+key,title,description,grants,section:'ops-settings',icon:'⚙',keywords:'store ops operations global '+key}));
  const priorAvailable=officeAvailableCards;
@@ -1914,6 +1916,16 @@ async function officeOpsSettingsOpen(card){
  }
  try{
   switch(card.action){
+   case 'ops-notifications':{
+    const data=await api('dispatch-notifications/settings');if(!alive())return;
+    let settings=data.settings;
+    show(`<form id="officeDispatchMessages">${actions}<div class="opsFormBody"><h3>Pickup & delivery texts</h3><div class="opsIncluded"><strong>Mobiz · sms.coastyfc.com</strong><span>${esc(data.service_message)}</span></div>${[['on_way','On our way','When a staff member changes an appointment to In Route / In Progress.'],['completed','Thank you','When a staff member changes an appointment to Completed.']].map(([key,title,help])=>`<fieldset class="dispatchMessageEditor"><legend>${title}</legend><label class="dispatchMessageToggle"><input type="checkbox" name="${key}_enabled" ${settings[key+'_enabled']?'checked':''} ${data.service_ready||settings[key+'_enabled']?'':'disabled'}> Send automatically</label><p class="opsHint">${help}</p><label for="dispatch_${key}">Message</label><textarea id="dispatch_${key}" name="${key}_message" rows="4" maxlength="1000" required>${esc(settings[key+'_message'])}</textarea><p class="opsHint">Use {customer} for the customer’s name and {type} for pickup or delivery.</p><strong>Sample preview</strong><p class="dispatchMessagePreview" data-preview="${key}"></p></fieldset>`).join('')}</div></form>`,note('Messages follow the appointment','These settings apply to dispatch across all stores. Saving settings does not text past appointments. Each automatic message is sent once for that appointment’s milestone.')+note('Before sending again','Text: On Our Way warns staff when a message has already been sent or sending is uncertain. Staff choose whether to resend. A message still waiting to send cannot be duplicated.')+note('Phone calls','Recorded calls are planned for a later step. The Call button continues to open a normal call so staff can speak or leave voicemail.')+note('Connect Mobiz','The next setup step is to confirm API access in your Mobiz account. Automatic texts stay off until that connection is ready.'));
+    const form=root.querySelector('#officeDispatchMessages');
+    const preview=()=>{for(const key of ['on_way','completed'])root.querySelector(`[data-preview=${key}]`).textContent=form.elements[key+'_message'].value.replaceAll('{customer}','Jordan').replaceAll('{type}','pickup');};
+    form.addEventListener('input',preview);preview();
+    editor(form,async()=>{const payload={revision:settings.revision};for(const key of ['on_way','completed']){payload[key+'_enabled']=form.elements[key+'_enabled'].checked;payload[key+'_message']=form.elements[key+'_message'].value;}const result=await api('dispatch-notifications/settings',payload);settings=result.settings;},'Dispatch text settings saved.');
+    break;
+   }
    case 'ops-receipts':case 'ops-jobs':{
     const receipts=card.action==='ops-receipts',path=receipts?'receipt-categories':'workforce/jobs';
     const data=await api(path);if(!alive())return;

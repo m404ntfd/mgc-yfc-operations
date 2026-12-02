@@ -391,6 +391,11 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
 /* END OFFICE NAVIGATION */
 /* BEGIN OFFICE OPS SETTINGS */
 #officeOpsSettings{color:var(--rt-text,#19334a);max-width:1500px}
+#officeOpsSettings .dispatchMessageEditor{border:1px solid var(--rt-border,#bdcddd);border-radius:12px;margin:22px 0;padding:20px;min-width:0}
+#officeOpsSettings .dispatchMessageEditor legend{font-size:18px;font-weight:750;padding:0 8px}
+#officeOpsSettings .dispatchMessageToggle{display:flex;flex-direction:row;align-items:center;gap:12px}
+#officeOpsSettings .dispatchMessageToggle input{width:24px;height:24px;flex:none}
+#officeOpsSettings .dispatchMessagePreview{white-space:pre-wrap;overflow-wrap:anywhere;border-left:4px solid var(--rt-accent,#26577e);background:var(--rt-bg,#e6edf4);padding:16px;line-height:1.6}
 #officeOpsSettings [hidden]{display:none!important}
 #officeOpsSettings .opsScope{display:flex;flex-wrap:wrap;gap:10px 16px;font-size:11px;letter-spacing:.12em;font-weight:750;color:var(--rt-muted,#405b70)}
 #officeOpsSettings .opsScope span{letter-spacing:0;font-size:13px;font-weight:500}
