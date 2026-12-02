@@ -87,12 +87,18 @@ def run():
    # also contains POS form elements and may still report kiosk readiness.
    wait("location.pathname==='/pos' && document.body.dataset.kiosk==='ready' && !document.querySelector('#posRoot').hidden")
    wait('window.posKioskCanLeave && window.posKioskCanLeave()')
-   # Real dirty form blocks native exit even with the correct passcode.
-   w.evaluate_js("let el=document.querySelector('#posManual [name=name]');el.value='unfinished';el.dispatchEvent(new Event('input',{bubbles:true}))")
-   wait('unfinished()')
-   assert 'error' in bridge.request_exit('987654')
-   w.evaluate_js("document.querySelector('#posManual').reset()")
-   wait('!unfinished()')
+   # Use a current, visible editor instead of the retired hidden manual-item
+   # form. Verify the dirty entry itself, not transient startup busy state.
+   w.evaluate_js("document.querySelector('#deskMinimizeLock').click()")
+   wait("document.querySelector('#deskMinimizeLockForm')?.closest('dialog').open")
+   w.evaluate_js("document.querySelector('#deskMinimizeLockForm [name=enabled]').click()")
+   wait("changedForms.has(document.querySelector('#deskMinimizeLockForm')) && unfinished() && !window.posKioskCanLeave()")
+   denied=bridge.request_exit('987654')
+   assert denied.get('error')=='Finish or save your current work before exiting.',denied
+   assert not bridge._exiting
+   w.evaluate_js("document.querySelector('#deskMinimizeLockCancel').click()")
+   wait("!document.querySelector('#deskMinimizeLockForm') && !unfinished()")
+   assert KioskStore(store.path).data['minimize_locked']
    assert bridge.request_exit('987654').get('ok')
   except Exception:
    errors.append(traceback.format_exc());print(errors[-1],flush=True);bridge._exiting=True;w.destroy()
