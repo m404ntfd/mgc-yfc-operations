@@ -64,7 +64,7 @@ def run():
     wait('window.posKioskCanLeave && window.posKioskCanLeave()');print('Opening',tool,flush=True);result=bridge.open_operations(tool);assert result.get('ok'),result
     wait("document.querySelector('#returnNativePos') && document.querySelector('"+target+"') && !document.querySelector('"+target+"').hidden")
     wait('window.posKioskCanLeave && window.posKioskCanLeave()');print('Returning to POS',flush=True);result=bridge.open_operations('pos');assert result.get('ok'),result
-    wait("document.body.dataset.kiosk==='ready'")
+    wait("location.pathname==='/pos' && document.body.dataset.kiosk==='ready' && !document.querySelector('#posRoot').hidden")
    wait('window.posKioskCanLeave && window.posKioskCanLeave()');assert bridge.open_operations('office').get('ok')
    wait("document.querySelector('#officeHub') && !document.querySelector('#officeHub').hidden && document.body.dataset.kiosk==='ready'")
    assert bridge._trusted();assert bridge._closing() is False
@@ -73,9 +73,13 @@ def run():
    wait("!document.querySelector('#kioskSetupDialog').open && !kioskBusy")
    assert not KioskStore(store.path).verify('123456');assert KioskStore(store.path).verify('987654')
    wait('window.posKioskCanLeave && window.posKioskCanLeave()');assert bridge.open_operations('pos').get('ok')
-   wait("document.body.dataset.kiosk==='ready'")
+   # load_url returns before navigation finishes; the previous OFFICE document
+   # also contains POS form elements and may still report kiosk readiness.
+   wait("location.pathname==='/pos' && document.body.dataset.kiosk==='ready' && !document.querySelector('#posRoot').hidden")
+   wait('window.posKioskCanLeave && window.posKioskCanLeave()')
    # Real dirty form blocks native exit even with the correct passcode.
    w.evaluate_js("let el=document.querySelector('#posManual [name=name]');el.value='unfinished';el.dispatchEvent(new Event('input',{bubbles:true}))")
+   wait('unfinished()')
    assert 'error' in bridge.request_exit('987654')
    w.evaluate_js("document.querySelector('#posManual').reset()")
    wait('!unfinished()')
