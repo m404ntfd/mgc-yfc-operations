@@ -94,7 +94,7 @@ def stage_installer(offer, settings):
 
 
 def launch_installer(offer, settings, path, digest):
-    """Called before any work screen opens, only after the user's Update selection."""
+    """Handoff after explicit consent and a clean startup or frozen work screen."""
     if not getattr(sys, 'frozen', False):
         raise ValueError('Automatic installation requires the installed Windows application.')
     if offer['app'] not in ('pos', 'office', 'ops', 'remote'):
@@ -112,7 +112,7 @@ def launch_installer(offer, settings, path, digest):
         meta['install_type'] = 'remote'
     manifest = path.parent / 'install.json'
     manifest.write_text(json.dumps(meta), encoding='utf-8')
-    subprocess.Popen([str(helper), '--apply-pos-update', str(manifest)],
+    return subprocess.Popen([str(helper), '--apply-pos-update', str(manifest)],
                      creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
 

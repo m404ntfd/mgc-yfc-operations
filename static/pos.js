@@ -2333,6 +2333,54 @@ if(!officeMode){
  function recovery(message){
   window.ConnectionStatus.fail(message);
  }
+ function officeUpdates(){
+  if(info.app!=='office')return;
+  const section=document.createElement('section');section.className='nativeOfficeUpdates';
+  section.innerHTML=`<h3>OFFICE updates</h3><p>Installed version: <strong>${safe(info.version)}</strong></p><p id="nativeOfficeUpdateStatus" role="status" aria-live="polite">Check for an update for OFFICE on this computer.</p><div class="actions"><button id="nativeOfficeCheckUpdate" type="button">Check for Update</button><button id="nativeOfficeRestartUpdate" type="button" class="primary" hidden>Update and Restart</button></div>`;
+  get('nativeTerminalError').before(section);
+  const check=get('nativeOfficeCheckUpdate'),restart=get('nativeOfficeRestartUpdate'),status=get('nativeOfficeUpdateStatus'),native=window.pywebview?.api;
+  let offer=null,checking=false,installing=false,frozen=false,controls=[];
+  const active=()=>section.isConnected&&dialog.open;
+  const clean=()=>active()&&user&&!dirty()&&!dialog.dataset.saving;
+  window.officeUpdateFreeze=()=>{
+   if(!installing||frozen||window.posUpdateInstalling||!clean())return false;
+   controls=[...dialog.querySelectorAll('button,input,select')].map(control=>[control,control.disabled]);
+   for(const [control]of controls)control.disabled=true;
+   frozen=true;dialog.dataset.saving='update';window.posUpdateInstalling=true;document.body.inert=true;dialog.inert=true;
+   status.textContent='Downloading and verifying OFFICE '+offer.version+'… OFFICE will restart when the update is ready.';
+   section.setAttribute('aria-busy','true');return true;
+  };
+  window.officeUpdateCanRestart=()=>frozen&&active()&&!!user&&window.posUpdateInstalling&&!dirty();
+  window.officeUpdateUnfreeze=()=>{
+   if(!frozen)return;
+   for(const [control,disabled]of controls)control.disabled=disabled;
+   delete dialog.dataset.saving;window.posUpdateInstalling=false;document.body.inert=false;dialog.inert=false;frozen=false;section.removeAttribute('aria-busy');
+  };
+  check.onclick=async()=>{
+   if(checking||installing)return;
+   offer=null;restart.hidden=true;
+   if(!native?.office_check_update||!native?.office_restart_update){status.textContent='Restart OFFICE to check for an update. Install the latest OFFICE version to enable updates from this window.';return;}
+   checking=true;check.disabled=true;section.setAttribute('aria-busy','true');status.textContent='Checking for updates…';
+   try{
+    const result=await native.office_check_update();if(!active())return;if(result?.error)throw Error(result.error);
+    if(result?.available){offer=result;status.textContent='OFFICE '+result.version+' is available. Save your work, then choose Update and Restart.';restart.hidden=false;}
+    else status.textContent='OFFICE is up to date (version '+(result?.current||info.version)+').';
+   }catch(error){if(active())status.textContent='Unable to check for updates. '+error.message;}
+   finally{checking=false;check.disabled=false;section.removeAttribute('aria-busy');}
+  };
+  restart.onclick=async()=>{
+   if(checking||installing||!offer)return;
+   if(!clean()){status.textContent='Save or finish your current work, including terminal registration changes, before updating OFFICE.';return;}
+   installing=true;check.disabled=true;restart.disabled=true;status.textContent='Preparing the OFFICE update…';
+   try{
+    const result=await native.office_restart_update(offer.version);
+    if(result?.error)throw Error(result.error);
+    if(!result?.ok)throw Error('The update could not be started. Try again.');
+    status.textContent='Restarting OFFICE to install the update…';
+   }catch(error){window.officeUpdateUnfreeze();status.textContent='OFFICE was kept open. '+error.message;}
+   finally{if(!frozen){installing=false;check.disabled=false;restart.disabled=false;}}
+  };
+ }
  async function show(){
   if(dialog?.open||window.ConnectionStatus.visible)return;
   if(!state||!user)return;
@@ -2387,7 +2435,7 @@ if(!officeMode){
    try{await api('computers/register',{id:state.computer.id,revision:editRevision,name:form.elements.name.value,role:form.elements.role.value,app:info.app,device:info.device,terminal:form.elements.terminal?.value||'',store_id:form.elements.store_id?.value,...(removed?{restore_terminal:removed.id,terminal_revision:removed.revision,confirm_restore:form.elements.confirm_restore.checked}:{})});clearForm(form);dialog.close();delete dialog.dataset.saving;await refresh(true);if(info.app==='pos'&&typeof retailLoadTerminal==='function'){await posLoad();}}
    catch(error){reportError(error.message+(error.status===409?' Use Refresh registration to review the latest details.':''));}finally{delete dialog.dataset.saving;submit.disabled=false;}
   };
-  dialog.showModal();
+  officeUpdates();dialog.showModal();
  }
  window.openTerminalRegistration=async()=>{if(dirty()){(typeof posMessage==='function'?posMessage:toast)('Save or finish your current work before opening terminal setup.');return;}if(await refresh(true))await show();};
  window.retryTerminalConnection=async()=>{delete dialog?.dataset.serverEditor;if(!user){await boot();return;}await refresh(true);};

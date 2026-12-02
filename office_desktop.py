@@ -11,7 +11,9 @@ def save_connection(settings,address):
  return url
 
 class OfficeBridge:
- def __init__(self,address=None):self._window=None;self._exiting=False;self._checking=False;self._address=address;self._kiosk=None;self._connection_lock=threading.Lock()
+ def __init__(self,address=None):
+  self._window=None;self._exiting=False;self._checking=False;self._address=address;self._kiosk=None;self._connection_lock=threading.Lock()
+  self._manual_update_lock=threading.Lock();self._manual_offer=None;self._manual_installing=False
  def _trusted(self):
   from urllib.parse import urlsplit
   if not self._window:return False
@@ -51,6 +53,57 @@ class OfficeBridge:
  def office_install_update(self):
   try:return self._updates.install()
   except Exception as e:return {'error':str(e)}
+ def office_check_update(self):
+  from desktop_startup import check_release
+  from desktop_update_security import update_error_message
+  if not self._manual_update_lock.acquire(False):return {'error':'An OFFICE update check or download is already in progress.'}
+  try:
+   self._manual_offer=None
+   if not self._trusted() or self._exiting:raise ValueError('Open the configured OFFICE server.')
+   offer=check_release('office',VERSION)
+   if not self._trusted() or self._exiting:raise ValueError('Open the configured OFFICE server and check again.')
+   self._manual_offer=offer
+   return {'available':bool(offer),'current':VERSION,'version':offer['version'] if offer else None}
+  except Exception as e:return {'error':update_error_message(e)}
+  finally:self._manual_update_lock.release()
+ def office_restart_update(self,version):
+  from desktop_startup import stage_installer,launch_installer
+  from desktop_update_security import update_error_message
+  if not self._manual_update_lock.acquire(False):return {'error':'An OFFICE update check or download is already in progress.'}
+  connected=False;frozen=False;launched=False;closing=False;helper=None
+  try:
+   connected=self._connection_lock.acquire(False)
+   if not connected:raise ValueError('Wait for the current connection or close operation to finish.')
+   if not self._trusted() or self._exiting:raise ValueError('Open the configured OFFICE server.')
+   offer=self._manual_offer
+   if not offer or version!=offer['version']:raise ValueError('Check for an update again before selecting Update and Restart.')
+   if not getattr(sys,'frozen',False):raise ValueError('Update and Restart requires the installed Windows OFFICE application.')
+   self._manual_installing=True
+   frozen=self._window.evaluate_js('window.officeUpdateFreeze?.() === true') is True
+   if not frozen:raise ValueError('Save or finish your current work before updating OFFICE.')
+   settings=Path(os.environ.get('APPDATA',str(Path.home())))/'CoastYouthRetailOffice'/'settings.json'
+   path,digest=stage_installer(offer,settings)
+   # Recheck after the download. A changed session or new pending work must
+   # never be discarded, and the helper only accepts the version consented to.
+   if not self._trusted() or self._window.evaluate_js('window.officeUpdateCanRestart?.() === true') is not True:
+    raise ValueError('OFFICE cannot restart safely. Save your work and check for an update again.')
+   helper=launch_installer(offer,settings,path,digest)
+   self._exiting=True;closing=True;self._window.destroy();launched=True
+   return {'ok':True}
+  except Exception as e:
+   if helper is not None:
+    try:helper.terminate()
+    except OSError:pass
+   if closing:self._exiting=False
+   return {'error':update_error_message(e)}
+  finally:
+   if not launched:
+    self._manual_installing=False
+    if frozen:
+     try:self._window.evaluate_js('window.officeUpdateUnfreeze?.()')
+     except Exception:pass
+   if connected:self._connection_lock.release()
+   self._manual_update_lock.release()
  def office_kiosk_info(self):
   # Only expose settings for DESK installed on this Windows login and server.
   from pos_kiosk import KioskStore,KioskBridge
@@ -68,12 +121,16 @@ class OfficeBridge:
   if info.get('error') or info.get('unavailable'):return {'error':'Open OFFICE on the checkout computer connected to the same server.'}
   return self._kiosk.configure_passcode(token,code,confirmation)
  def office_close(self):
+  locked=self._connection_lock.acquire(False)
   try:
+   if not locked or self._manual_installing:return {'error':'Wait for the update or connection operation to finish.'}
    if self._window.evaluate_js('typeof unfinished === "function" && unfinished()'):
     self._window.run_js("posMessage('Save or clear unfinished entries before closing OFFICE.')");return {'error':'Unsaved work'}
    self._exiting=True;self._window.destroy();return {'ok':True}
   except Exception as e:return {'error':str(e)}
-  finally:self._checking=False
+  finally:
+   if locked:self._connection_lock.release()
+   self._checking=False
  def _closing(self):
   if self._exiting:return True
   if not self._checking:

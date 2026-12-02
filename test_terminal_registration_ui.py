@@ -31,6 +31,7 @@ try:
    page.reload();expect(page.locator('#nativeTerminalStatus')).to_have_text('Terminal: '+name+' · Registered');expect(page.locator('#nativeTerminalSetup')).not_to_be_visible()
    # Readable saved status is available inside Terminal setup on every application.
    page.locator('#nativeTerminalStatus').click();expect(page.locator('#nativeTerminalSetup')).to_contain_text('Registered: '+name)
+   expect(page.locator('#nativeOfficeCheckUpdate')).to_have_count(1 if app=='office' else 0)
    if app=='pos':expect(page.locator('#nativeTerminalSetup')).to_contain_text('Checkout terminal: '+name)
    page.locator('#nativeTerminalClose').click()
    if app=='ops':
