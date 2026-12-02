@@ -318,6 +318,14 @@ body{background:var(--page-background,#faf6f5);min-height:100vh;color:var(--page
 .workScheduleGrid tbody th {position:sticky;left:0;background:var(--work-surface);z-index:1;text-align:left;min-width:135px}
 .workScheduleGrid td {min-width:104px}
 .workScheduleGrid td:first-of-type,.workScheduleGrid td:last-child {min-width:54px}
+.workScheduleGrid .workNetHours {font-weight:750;background:var(--work-highlight)}
+.workScheduleGrid .workDropReady>td {outline:1px dashed var(--work-accent);outline-offset:-2px}
+.workScheduleGrid .workDropOver>td {background:var(--work-highlight);outline:2px solid var(--work-accent);outline-offset:-2px}
+.workShiftCard[draggable=true] {cursor:grab}
+.workShiftCard[draggable=true]:active {cursor:grabbing}
+#workConflictDialog {width:min(620px,calc(100vw - 24px));max-height:85vh;overflow:auto}
+#workConflictDialog .actions {display:flex;flex-wrap:wrap;gap:10px}
+#workConflictDialog button {min-height:44px}
 #workforce .workShiftCard {display:grid;text-align:left;gap:3px;padding:6px;width:100%;min-height:40px;margin:2px 0;background:var(--work-highlight);color:var(--work-text);border:1px solid var(--work-accent);font-size:.78rem}
 .workShiftCard span {overflow-wrap:anywhere}
 #workforce .workGridAdd {padding:3px 7px;min-height:30px;margin-top:4px;font-size:.8rem}
@@ -342,7 +350,7 @@ body{background:var(--page-background,#faf6f5);min-height:100vh;color:var(--page
 .workManagerFilters label {flex:1 1 170px;min-width:0}
 .workManagerFilters select {width:100%;min-height:44px}
 .workManagerFilters button {min-height:44px;margin-bottom:4px}
-.workManagerSummary {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.workManagerSummary {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0}
 .workManagerSummary>div {background:var(--work-highlight);border-radius:10px;padding:14px}
 .workManagerSummary strong {display:block;font-size:1.5rem;margin-top:6px}
 .workManagerSummary span {font-size:.85rem}

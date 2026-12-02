@@ -15,6 +15,8 @@ class DataIntegrityTests(unittest.TestCase):
         # v0.38.5 has the same workforce tables, without the new job catalogue.
         connection.execute('DROP TABLE work_job_definitions')
         connection.execute('DROP TABLE work_shift_save_receipts')
+        connection.execute('DROP TABLE work_schedule_settings')
+        connection.execute('DROP TABLE work_shift_plans')
         connection.executescript('''
             CREATE TABLE jobs(id TEXT PRIMARY KEY, revision INTEGER, body TEXT);
             CREATE TABLE photos(job TEXT, position INTEGER, body BLOB, PRIMARY KEY(job,position));
@@ -57,6 +59,8 @@ class DataIntegrityTests(unittest.TestCase):
             self.assertEqual(server.work_hours(connection,'employee-unchanged',(0,2000),1500),hours)
             self.assertEqual(connection.execute('PRAGMA integrity_check').fetchone()[0],'ok')
         self.assertEqual({row[0] for row in connection.execute('SELECT name FROM work_job_definitions')},{'Driver','Host'})
+        self.assertEqual(server.work_schedule_settings(connection),dict(default_break_minutes=30,revision=1))
+        self.assertEqual(server.work_planned_break(connection,31),30)
         for sql in ('UPDATE work_time_card_audit SET reason="changed" WHERE id=41',
                     'DELETE FROM work_time_card_audit WHERE id=41'):
             with self.assertRaises(sqlite3.IntegrityError): connection.execute(sql)

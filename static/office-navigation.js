@@ -27,7 +27,7 @@ const officeNavigationGroups=[
  {section:'accounts',id:'messages',title:'Customer messages',description:'Shared reservation confirmations and reminders.',actions:['reservation-messages']},
  {section:'staff',id:'access',title:'Users & permissions',description:'One shared user directory with role-based access.',actions:['users','user-setup','roles','login-security']},
  {section:'staff',id:'hr',title:'Human resources',description:'Invite employees and review onboarding progress.',actions:['hr-onboarding']},
- {section:'staff',id:'timekeeping',title:'Timekeeping',description:'Manage time entries, schedules, requests and payroll.',actions:['timekeeping-manage']},
+ {section:'staff',id:'timekeeping',title:'Timekeeping',description:'Manage time entries, schedules, requests and payroll.',actions:['timekeeping-manage','schedule-settings']},
  {section:'staff',id:'communications',title:'Communications oversight',description:'Review retained staff messages and attachments with permission.',actions:['review-communications']},
  {section:'reports',id:'sales',title:'Sales analysis',description:'Sales, tax, cash, products and transaction summaries.',actions:['report-center','reports','training-report']},
  {section:'reports',id:'store',title:'Store activity',description:'Donations, color tags, pickups, vouchers and employee cash advances.',actions:['thrift-reports','cash-advance-report']},

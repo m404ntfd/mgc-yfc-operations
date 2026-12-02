@@ -872,13 +872,21 @@ if(!officeMode){
 officeCards.push({section:'accounts',title:'Employee cash advances',description:'Cash paid to employees by store, date and issuing staff member.',icon:'▤',action:'cash-advance-report',permission:'view_cash_advances'},{section:'sales',title:'Sales analysis',description:'Sales, cash, products, taxes and transaction reports.',icon:'▥',action:'report-center',permission:'view_pos_sales'},
  {section:'security',title:'Login security / unlock',description:'Review locked users and configure login attempt limits.',icon:'♙',action:'login-security',permission:'unlock_users'},
  {section:'timekeeping',title:'Labor & time reports',description:'Worked hours, breaks and time entries.',icon:'◷',action:'labor-reports',permission:'edit_time_cards'},
- {section:'timekeeping',title:'Print employee schedule',description:'Print staff shifts for a selected date range.',icon:'▦',action:'schedule-report',permission:'manage_staff_schedule'});
+ {section:'timekeeping',title:'Print employee schedule',description:'Print staff shifts for a selected date range.',icon:'▦',action:'schedule-report',permission:'manage_staff_schedule'},
+ {section:'timekeeping',title:'Scheduling settings',description:'Set the default planned break for new employee shifts.',icon:'◷',action:'schedule-settings',permission:'manage_staff_schedule'});
 const originalOfficeAction=officeAction;
 officeAction=async function(action){
- if(!['cash-advance-report','report-center','labor-reports','schedule-report','login-security'].includes(action))return originalOfficeAction(action);
+ if(!['cash-advance-report','report-center','labor-reports','schedule-report','login-security','schedule-settings'].includes(action))return originalOfficeAction(action);
  if(!navigationAllowed()||unfinished())return;
  $('officeTiles').hidden=true;$('officeWork').hidden=false;for(const id of ['officeForms','officeCatalog','officeUsers','retailEditor','flowOffice'])if($(id))$(id).hidden=true;
  let root=$('officeExpansion');if(!root){root=document.createElement('section');root.id='officeExpansion';$('officeWork').append(root);}root.hidden=false;$('officeWorkTitle').textContent='';
+ if(action==='schedule-settings'){
+  root.onclick=null;root.innerHTML='<h2>Scheduling settings</h2><p>Loading…</p>';
+  try{let settings=await api('workforce/schedule-settings');
+   root.innerHTML=`<h2>Scheduling settings</h2><form id="officeScheduleSettings"><label>Default planned break (minutes)<input name="default_break_minutes" type="number" min="0" max="240" step="1" required value="${settings.default_break_minutes}"></label><p>New shifts use this default. Managers can adjust each shift’s planned break. Existing shifts keep their saved break; older shifts use a 30-minute estimate.</p><p>This calculates scheduling estimates only. Actual clock punches, breaks, timecards and payroll are unchanged.</p><button type="submit">Save scheduling settings</button><p id="officeScheduleStatus" role="status"></p></form>`;
+   const form=$('officeScheduleSettings');form.onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{settings=await api('workforce/schedule-settings',{revision:settings.revision,default_break_minutes:Number(form.elements.default_break_minutes.value)});changedForms.delete(form);$('officeScheduleStatus').textContent='Default break saved for new shifts.';}catch(error){$('officeScheduleStatus').textContent=error.message;}finally{button.disabled=false;}};
+  }catch(error){root.textContent=error.message;}return;
+ }
  if(action!=='login-security'){retailReportCenter(root,action==='cash-advance-report'?'cash-advances':action==='labor-reports'?'labor':action==='schedule-report'?'schedule':'sales');return;}
  try{const data=await api('admin/lockouts');root.innerHTML=`<h2>Login security / unlock</h2>${user.admin?'<form id="officeLoginLimit"><label>Failed attempts before account lock<input name="max_attempts" type="number" min="1" max="100" required></label><button>Save limit</button></form>':''}<div id="officeLockedUsers">${data.users.map(p=>`<p>${esc(p.name)} · ${p.failures} failed attempts <button data-office-unlock="${esc(p.name)}">Unlock</button></p>`).join('')||'<p>No locked accounts.</p>'}</div><p id="officeSecurityStatus" role="status"></p>`;
  if(user.admin){const settings=await api('admin/login-security');$('officeLoginLimit').elements.max_attempts.value=settings.max_attempts;$('officeLoginLimit').onsubmit=async e=>{e.preventDefault();try{await api('admin/login-security',{max_attempts:Number(e.target.elements.max_attempts.value)});changedForms.delete(e.target);$('officeSecurityStatus').textContent='Login limit saved.';}catch(e){$('officeSecurityStatus').textContent=e.message;}};}
@@ -1717,7 +1725,7 @@ const officeNavigationGroups=[
  {section:'accounts',id:'messages',title:'Customer messages',description:'Shared reservation confirmations and reminders.',actions:['reservation-messages']},
  {section:'staff',id:'access',title:'Users & permissions',description:'One shared user directory with role-based access.',actions:['users','user-setup','roles','login-security']},
  {section:'staff',id:'hr',title:'Human resources',description:'Invite employees and review onboarding progress.',actions:['hr-onboarding']},
- {section:'staff',id:'timekeeping',title:'Timekeeping',description:'Manage time entries, schedules, requests and payroll.',actions:['timekeeping-manage']},
+ {section:'staff',id:'timekeeping',title:'Timekeeping',description:'Manage time entries, schedules, requests and payroll.',actions:['timekeeping-manage','schedule-settings']},
  {section:'staff',id:'communications',title:'Communications oversight',description:'Review retained staff messages and attachments with permission.',actions:['review-communications']},
  {section:'reports',id:'sales',title:'Sales analysis',description:'Sales, tax, cash, products and transaction summaries.',actions:['report-center','reports','training-report']},
  {section:'reports',id:'store',title:'Store activity',description:'Donations, color tags, pickups, vouchers and employee cash advances.',actions:['thrift-reports','cash-advance-report']},
@@ -1871,6 +1879,7 @@ async function officeConnectionSettings(){
   'reservation-messages':'gmail email confirmations reminders smtp',
   'hr-onboarding':'human resources hire onboarding paperwork email help',
   'timekeeping-manage':'time clock timecards punches payroll schedules availability requests work sites',
+  'schedule-settings':'scheduling default break minutes hours planned shifts employees',
   'login-security':'unlock lockouts login attempts',
   'customer-display':'customer facing second screen monitor welcome',
   'layouts':'pos buttons colors layout editor'

@@ -26,6 +26,7 @@
   'reservation-messages':'gmail email confirmations reminders smtp',
   'hr-onboarding':'human resources hire onboarding paperwork email help',
   'timekeeping-manage':'time clock timecards punches payroll schedules availability requests work sites',
+  'schedule-settings':'scheduling default break minutes hours planned shifts employees',
   'login-security':'unlock lockouts login attempts',
   'customer-display':'customer facing second screen monitor welcome',
   'layouts':'pos buttons colors layout editor'

@@ -165,7 +165,7 @@ setServerConnection(true);setInterval(pollServerConnection,15000);pollServerConn
 const localDate=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 $('date').value=localDate(new Date());
 $('mobileLink').href=location.origin+'/mobile';$('mobileLink').textContent=location.origin+'/mobile';
-async function api(path,data,options={}){let r;try{r=await window.ConnectionStatus.request(path,{method:data?'POST':'GET',headers:{'X-Dispatch-Connection':connectionId,...(data?{'Content-Type':'application/json','X-Dispatch':'1'}:{})},body:data?JSON.stringify(data):undefined,signal:options.signal||AbortSignal.timeout(20000)});if(r.status>=500)throw Error('Server unavailable');setServerConnection(true);}catch(e){setServerConnection(false);throw e;}const v=await r.json();if(!r.ok){if(r.status===401&&user){user=null;updateSignedInUser();clearInterval(timer);$('app').hidden=true;$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('auth').hidden=false;$('editor').close();$('passwordDialog').close();$('statusDialog').close();}throw Object.assign(Error(v.error||'Request failed'),{status:r.status,attemptsRemaining:v.attempts_remaining});}return v;}
+async function api(path,data,options={}){let r;try{r=await window.ConnectionStatus.request(path,{method:data?'POST':'GET',headers:{'X-Dispatch-Connection':connectionId,...(data?{'Content-Type':'application/json','X-Dispatch':'1'}:{})},body:data?JSON.stringify(data):undefined,signal:options.signal||AbortSignal.timeout(20000)});if(r.status>=500)throw Error('Server unavailable');setServerConnection(true);}catch(e){setServerConnection(false);throw e;}const v=await r.json();if(!r.ok){if(r.status===401&&user){user=null;updateSignedInUser();clearInterval(timer);$('app').hidden=true;$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('auth').hidden=false;$('editor').close();$('passwordDialog').close();$('statusDialog').close();}throw Object.assign(Error(v.error||'Request failed'),{status:r.status,attemptsRemaining:v.attempts_remaining,details:v});}return v;}
 let toastTimer;
 function toast(message,action){
  const notice=$('toast');
@@ -1523,8 +1523,8 @@ workPanel.innerHTML = `
   <div class="workScheduleHeading"><h3>Scheduling</h3><div class="workEmployeeActions"><button type="button" data-work-view="review">Review requests</button><button type="button" id="workCopyWeek">Copy week…</button></div></div>
   <div class="workManagerFilters"><label>Employee<select id="workTeamEmployee"><option value="">All employees</option></select></label><label>Job<select id="workTeamJob"><option value="">All jobs</option></select></label><label>Location<select id="workTeamLocation"><option value="">All locations</option></select></label><button type="button" id="workTeamClear">Clear filters</button></div>
   <div id="workTeamSummary" class="workManagerSummary" role="status"></div>
-  <p class="workLegend">Dashed shifts belong to another job. Pending requests are marked for review.</p>
-  <p>Shift dates and times use the server’s local time.</p>
+  <p class="workLegend">Drag a shift onto another employee in the same job section to reassign it. Dates and times stay the same. You can also use the Employee field in Edit shift.</p>
+  <p>Hours after break are scheduling estimates only; actual timecards use recorded breaks. Shift dates and times use the server’s local time. Breaks are prorated for shifts spanning weeks.</p>
   <div id="workTeamShifts" class="workList"></div>
   <button type="button" id="workAddShift" class="primary">Add shift</button>
   <dialog id="workShiftDialog"><form id="workShiftForm" class="workForm" hidden>
@@ -1534,6 +1534,7 @@ workPanel.innerHTML = `
    <label>End<input type="datetime-local" name="end" required></label>
    <label>Job<input name="job" list="workShiftJobs" maxlength="80"></label><datalist id="workShiftJobs"></datalist>
    <label>Location<input name="location" list="workShiftSites" maxlength="100"></label><datalist id="workShiftSites"></datalist>
+   <label>Planned break (minutes)<input name="break_minutes" type="number" min="0" max="240" step="1" required value="30"></label>
    <label>Notes<textarea name="notes" maxlength="500" rows="2"></textarea></label>
    <div class="actions"><button type="button" id="workDeleteShift" hidden>Delete shift</button><button type="button" id="workCancelShift">Cancel</button><button type="submit" class="primary">Save shift</button></div>
    <p id="workShiftError" role="alert"></p>
@@ -1893,6 +1894,7 @@ function workEditShift(shift,cell) {
  const fields=form.elements;
  fields.account.replaceChildren(new Option('Choose an employee',''),...workTeam.people.map(p=>new Option(p.name,p.id)));
  if (shift) for (const key of ['account','start','end','location','notes','job']) fields[key].value=shift[key];
+ fields.break_minutes.value=shift?.break_minutes??workTeam.schedule_settings?.default_break_minutes??30;
  if(cell){
   fields.account.value=cell.account;
   fields.start.value=cell.day+'T09:00';
@@ -1940,7 +1942,7 @@ function workShiftOptions(defaults){
  const person=workTeam.people.find(p=>p.id===fields.account.value);
  $('workShiftJobs').replaceChildren(...(person?.jobs||[]).map(job=>new Option(job)));
  $('workShiftSites').replaceChildren(...(person?.locations||[]).map(site=>new Option(site)));
- if(defaults){fields.job.value=person?.primary_job||'';fields.location.value=person?.primary_location||'';}
+ if(defaults){fields.job.value=workEditingShift&&person?.jobs.includes(workEditingShift.job)?workEditingShift.job:person?.primary_job||'';fields.location.value=person?.primary_location||'';}
 }
 $('workShiftForm').elements.account.onchange=()=>workShiftOptions(true);
 $('workAddShift').onclick=()=>workEditShift(null);
@@ -2535,13 +2537,13 @@ function workRenderGrid(team,week){
  const absences=[...(team.absences||[]),...(team.pending_absences||[]).map(b=>({...b,pending:true}))];
  const conflictCount=shownShifts.filter(s=>(team.absences||[]).some(b=>workShiftOverlapsAbsence(s,b))).length;
  const pendingCount=shownShifts.filter(s=>(team.pending_absences||[]).some(b=>workShiftOverlapsAbsence(s,b))).length;
- $('workTeamSummary').innerHTML=`<div><span>Shown shifts</span><strong>${shownShifts.length}</strong></div><div><span>Scheduled hours shown</span><strong>${(shownShifts.reduce((n,s)=>n+s.week_seconds,0)/3600).toLocaleString(undefined,{maximumFractionDigits:2})}</strong></div><div><span>Shifts conflicting with approved requests</span><strong>${conflictCount}</strong></div><div><span>Shifts affected by pending requests</span><strong>${pendingCount}</strong></div>`;
+ $('workTeamSummary').innerHTML=`<div><span>Shown shifts</span><strong>${shownShifts.length}</strong></div><div><span>Scheduled hours shown</span><strong>${workScheduleHours(shownShifts,'week_seconds')}</strong></div><div><span>Hours after break</span><strong>${workScheduleHours(shownShifts,'week_net_seconds')}</strong></div><div><span>Shifts conflicting with approved requests</span><strong>${conflictCount}</strong></div><div><span>Shifts affected by pending requests</span><strong>${pendingCount}</strong></div>`;
  if(!workIsDesktop()){
   $('workTeamShifts').innerHTML=days.map(({day,next})=>{
    const shifts=shownShifts.filter(s=>s.start<next+'T00:00'&&s.end>day+'T00:00').sort((a,b)=>a.start.localeCompare(b.start));
    return `<section class="workTeamDay"><div class="workSectionHeading"><h4>${esc(workFriendlyDate(day))}</h4><button type="button" data-grid-account="${esc(employee)}" data-grid-day="${day}" data-grid-job="${esc(jobFilter?jobFilter.slice(4):'')}" aria-label="Add shift on ${day}">＋ Add shift</button></div>${shifts.map(s=>{
     const person=team.people.find(p=>p.id===s.account),conflict=(team.absences||[]).some(b=>workShiftOverlapsAbsence(s,b)),pending=(team.pending_absences||[]).some(b=>workShiftOverlapsAbsence(s,b));
-    return `<button type="button" class="workTeamAgendaShift" data-edit-shift="${s.id}"><strong>${esc(person?.name||'Employee')}</strong><span>${workShiftTime(s.start)} – ${workShiftTime(s.end)}${s.start.slice(0,10)!==s.end.slice(0,10)?' · Overnight':''}</span><span>${esc(s.job||'Unassigned job')} · ${esc(s.location||'No location specified')}</span>${conflict?'<span class="workConflictFlag">Approved request conflict</span>':pending?'<span class="workPill">Pending request overlaps</span>':''}</button>`;
+    return `<button type="button" class="workTeamAgendaShift" data-edit-shift="${s.id}"><strong>${esc(person?.name||'Employee')}</strong><span>${workShiftTime(s.start)} – ${workShiftTime(s.end)}${s.start.slice(0,10)!==s.end.slice(0,10)?' · Overnight':''}</span><span>${esc(s.job||'Unassigned job')} · ${esc(s.location||'No location specified')}</span><span>${workScheduleHours([s],'week_seconds')} hours · ${workScheduleHours([s],'week_net_seconds')} after break</span>${conflict?'<span class="workConflictFlag">Approved request conflict</span>':pending?'<span class="workPill">Pending request overlaps</span>':''}</button>`;
    }).join('')||'<p class="workDayEmpty">No shifts match these filters.</p>'}</section>`;
   }).join('');
   return;
@@ -2551,20 +2553,60 @@ function workRenderGrid(team,week){
   const people=visiblePeople.filter(p=>p.jobs.includes(job)||(!job&&!p.jobs.length)||siteShifts.some(s=>s.account===p.id&&s.job===job));
   if(!people.length)return '';
   rowCount+=people.length;
-  return `<tbody data-job-section="${esc(job)}"><tr class="workJobHeading"><th colspan="10" scope="rowgroup">${esc(job||'Unassigned job')} <small>${people.length} ${people.length===1?'employee':'employees'}</small></th></tr>${people.map(person=>{
+ return `<tbody data-job-section="${esc(job)}"><tr class="workJobHeading"><th colspan="11" scope="rowgroup">${esc(job||'Unassigned job')} <small>${people.length} ${people.length===1?'employee':'employees'}</small></th></tr>${people.map(person=>{
    const all=siteShifts.filter(s=>s.account===person.id),own=all.filter(s=>s.job===job);
-   return `<tr><th scope="row">${esc(person.name)}</th><td>${own.length}</td>${days.map(({day,next})=>{
+   return `<tr data-shift-target="${esc(person.id)}" data-target-job="${esc(job)}"><th scope="row">${esc(person.name)}</th><td>${own.length}</td>${days.map(({day,next})=>{
     const blocked=absences.filter(b=>b.account===person.id&&b.day===day);
     return `<td>${blocked.map(b=>`<div class="workAbsence ${b.kind==='time-off'?'timeOff':''} ${b.pending?'workPending':''}">${b.pending?'Pending · ':''}${b.kind==='time-off'?'Time off':'Unavailable'}${b.start?' '+workShiftTime(b.start)+' – '+workShiftTime(b.end):' · all day'}</div>`).join('')}${all.filter(s=>s.start<next+'T00:00'&&s.end>day+'T00:00').map(s=>{
      const ghost=s.job!==job;
      const conflict=(team.absences||[]).some(b=>workShiftOverlapsAbsence(s,b));
      const contents=`<strong>${workShiftTime(s.start)} – ${workShiftTime(s.end)}</strong><span>${esc(s.job||'Unassigned job')}${ghost?' · other job':''}</span>${s.location?`<span>${esc(s.location)}</span>`:''}${s.start.slice(0,10)!==s.end.slice(0,10)?'<span>Overnight shift</span>':''}${conflict?'<span class="workConflictFlag">Approved request conflict</span>':''}`;
-     return ghost?`<div class="workShiftCard workGhost" aria-label="Other job: ${esc(s.job)}">${contents}</div>`:`<button class="workShiftCard" type="button" data-edit-shift="${s.id}">${contents}</button>`;
+     return ghost?`<div class="workShiftCard workGhost" aria-label="Other job: ${esc(s.job)}">${contents}</div>`:`<button class="workShiftCard" type="button" draggable="${!!s.job&&person.jobs.includes(s.job)}" data-edit-shift="${s.id}" title="Edit this shift, or drag it to another employee in this job">${contents}</button>`;
     }).join('')}<button type="button" class="workGridAdd" data-grid-account="${esc(person.id)}" data-grid-day="${day}" data-grid-job="${esc(job)}" aria-label="Add ${esc(job)} shift for ${esc(person.name)} on ${day}">＋</button></td>`;
-   }).join('')}<td>${(own.reduce((n,s)=>n+s.week_seconds,0)/3600).toLocaleString(undefined,{maximumFractionDigits:2})}</td></tr>`;
+   }).join('')}<td class="workGrossHours">${workScheduleHours(own,'week_seconds')}</td><td class="workNetHours">${workScheduleHours(own,'week_net_seconds')}</td></tr>`;
   }).join('')}</tbody>`;
  }).join('');
- $('workTeamShifts').innerHTML=rowCount?`<div class="workGridScroll" tabindex="0" aria-label="Weekly staff schedule"><table class="workScheduleGrid"><thead><tr><th scope="col">Employee</th><th scope="col">Shifts</th>${days.map(d=>`<th scope="col">${d.label} ${d.day.slice(5)}<small class="workCoverage">${new Set(shownShifts.filter(s=>s.start<d.next+'T00:00'&&s.end>d.day+'T00:00').map(s=>s.account)).size} staff</small></th>`).join('')}<th scope="col">Hours</th></tr><tr class="workDispatchRow"><th scope="row" colspan="2">Dispatch · all vehicles</th>${days.map(d=>`<td>${(team.dispatch||[]).filter(e=>e.start.slice(0,10)===d.day).map(e=>`<div class="workDispatch type${e.type}">${workShiftTime(e.start)} ${e.type}</div>`).join('')}</td>`).join('')}<td></td></tr></thead>${body}</table></div>`:'<p>No employees match these filters.</p>';
+ $('workTeamShifts').innerHTML=rowCount?`<div class="workGridScroll" tabindex="0" aria-label="Weekly staff schedule"><table class="workScheduleGrid"><thead><tr><th scope="col">Employee</th><th scope="col">Shifts</th>${days.map(d=>`<th scope="col">${d.label} ${d.day.slice(5)}<small class="workCoverage">${new Set(shownShifts.filter(s=>s.start<d.next+'T00:00'&&s.end>d.day+'T00:00').map(s=>s.account)).size} staff</small></th>`).join('')}<th scope="col">Hours</th><th scope="col">Hours after break</th></tr><tr class="workDispatchRow"><th scope="row" colspan="2">Dispatch · all vehicles</th>${days.map(d=>`<td>${(team.dispatch||[]).filter(e=>e.start.slice(0,10)===d.day).map(e=>`<div class="workDispatch type${e.type}">${workShiftTime(e.start)} ${e.type}</div>`).join('')}</td>`).join('')}<td></td><td></td></tr></thead>${body}</table></div>`:'<p>No employees match these filters.</p>';
+}
+function workScheduleHours(shifts,field){return (shifts.reduce((n,s)=>n+(s[field]??s.week_seconds),0)/3600).toLocaleString(undefined,{maximumFractionDigits:2});}
+const workConflictDialog=document.createElement('dialog');workConflictDialog.id='workConflictDialog';workConflictDialog.setAttribute('aria-labelledby','workConflictTitle');document.body.append(workConflictDialog);
+function workAskConflict(error,{copy=false}={}){
+ return new Promise(resolve=>{
+  const details=error.details||{},conflicts=details.conflicts||[];
+  workConflictDialog.innerHTML=`<h2 id="workConflictTitle">Approved request conflict</h2><p>${copy?'These shifts overlap':'This shift overlaps'} approved time off or unavailable hours. No conflicting changes have been saved.</p><ul>${conflicts.map(c=>`<li>${c.account?esc(workTeam.people.find(p=>p.id===c.account)?.name||'Employee')+' · ':''}${c.kind==='time-off'?'Approved time off':'Approved unavailable time'}: ${esc(workFriendlyDate(c.start.slice(0,10)))} ${workShiftTime(c.start)} – ${esc(workFriendlyDate(c.end.slice(0,10)))} ${workShiftTime(c.end)}</li>`).join('')}</ul><p>You can continue with this conflict, go back and make changes, or ${copy?'cancel copying':'delete the shift'}.</p><div class="actions"><button type="button" data-conflict="back">Go back & make changes</button><button type="button" data-conflict="delete">${copy?'Cancel copying':'Delete shift'}</button><button type="button" data-conflict="continue" class="primary">Continue anyway</button></div>`;
+  const finish=choice=>{workConflictDialog.close();workConflictDialog.onclick=null;workConflictDialog.oncancel=null;resolve(choice);};
+  workConflictDialog.onclick=e=>{const choice=e.target.closest('[data-conflict]')?.dataset.conflict;if(choice)finish(choice);};
+  workConflictDialog.oncancel=e=>{e.preventDefault();finish('back');};workConflictDialog.showModal();workConflictDialog.querySelector('[data-conflict=back]').focus();
+ });
+}
+let workDraggingShift=null,workMoveBusy=false;
+function workDropAllowed(row,shift){
+ const target=workTeam.people.find(p=>p.id===row?.dataset.shiftTarget),source=workTeam.people.find(p=>p.id===shift?.account);
+ return !!(shift?.job&&target&&source&&target.id!==shift.account&&row.dataset.targetJob===shift.job&&target.jobs.includes(shift.job)&&source.jobs.includes(shift.job)&&(!target.locations?.length||target.locations.includes(shift.location)));
+}
+function workClearDrag(){workDraggingShift=null;$('workTeamShifts').querySelectorAll('.workDropReady,.workDropOver').forEach(row=>row.classList.remove('workDropReady','workDropOver'));}
+$('workTeamShifts').addEventListener('dragstart',e=>{
+ const button=e.target.closest('[data-edit-shift][draggable=true]');if(!button||workMoveBusy||shiftAutoBusy||shiftAutoDirty){e.preventDefault();return;}
+ workDraggingShift=workTeam.shifts.find(s=>s.id===Number(button.dataset.editShift));if(!workDraggingShift){e.preventDefault();return;}
+ e.dataTransfer.setData('text/plain',String(workDraggingShift.id));e.dataTransfer.effectAllowed='move';
+ $('workTeamShifts').querySelectorAll('[data-shift-target]').forEach(row=>row.classList.toggle('workDropReady',workDropAllowed(row,workDraggingShift)));
+});
+$('workTeamShifts').addEventListener('dragover',e=>{const row=e.target.closest('[data-shift-target]');if(workDropAllowed(row,workDraggingShift)){e.preventDefault();e.dataTransfer.dropEffect='move';$('workTeamShifts').querySelectorAll('.workDropOver').forEach(r=>r.classList.remove('workDropOver'));row.classList.add('workDropOver');}});
+$('workTeamShifts').addEventListener('dragend',workClearDrag);
+$('workTeamShifts').addEventListener('drop',e=>{const row=e.target.closest('[data-shift-target]'),shift=workDraggingShift;if(workDropAllowed(row,shift)){e.preventDefault();const account=row.dataset.shiftTarget;workClearDrag();workMoveShift(shift,account);}else workClearDrag();});
+async function workMoveShift(shift,account){
+ if(workMoveBusy)return;workMoveBusy=true;const signedIn=user,version=workVersion;
+ const data={id:shift.id,revision:shift.revision,account,start:shift.start,end:shift.end,job:shift.job,location:shift.location,notes:shift.notes,break_minutes:shift.break_minutes??30,move:true,save_request:crypto.randomUUID().replaceAll('-','')};
+ try{
+  while(true){try{await workApi('shift',data);break;}catch(error){
+   if(error.details?.code!=='approved_request_conflict')throw error;
+   const choice=await workAskConflict(error);if(user!==signedIn||version!==workVersion)return;
+   if(choice==='continue'){data.conflict_confirmation=error.details.confirmation;continue;}
+   if(choice==='delete'){await workApi('shift',{id:shift.id,revision:shift.revision,remove:true,save_request:crypto.randomUUID().replaceAll('-','')});await workLoad();workStatus('Shift deleted.');return;}
+   workEditShift({...shift,account});shiftAutoDirty=true;changedForms.set(shiftForm,formSnapshot(shiftForm));shiftSaveStatus.textContent='Review the proposed employee change. It has not been saved.';return;
+  }}
+  if(user===signedIn&&version===workVersion){await workLoad();workStatus('Shift reassigned. Dates, times and planned break were kept.');}
+ }catch(error){workStatus(error.message);}finally{workMoveBusy=false;}
 }
 for(const id of ['workTeamEmployee','workTeamJob','workTeamLocation'])$(id).onchange=()=>workRenderGrid(workTeam,workWeek);
 $('workTeamClear').onclick=()=>{for(const id of ['workTeamEmployee','workTeamJob','workTeamLocation'])$(id).value='';workRenderGrid(workTeam,workWeek);};
@@ -3226,7 +3268,13 @@ $('workCopyWeek').onclick=()=>{
 $('workCopyCancel').onclick=()=>$('workCopyDialog').close();
 $('workCopyForm').onsubmit=async e=>{
  e.preventDefault();const button=e.submitter,signedIn=user,version=workVersion;button.disabled=true;$('workCopyError').textContent='';
- try{const values=Object.fromEntries(new FormData(e.currentTarget));const result=await workApi('copy-week',values);
+ try{const values=Object.fromEntries(new FormData(e.currentTarget));let result;
+  while(true){try{result=await workApi('copy-week',values);break;}catch(error){
+   if(error.details?.code!=='approved_request_conflict')throw error;
+   const choice=await workAskConflict(error,{copy:true});if(user!==signedIn||version!==workVersion)return;
+   if(choice==='continue'){values.conflict_confirmation=error.details.confirmation;continue;}
+   if(choice==='delete')$('workCopyDialog').close();return;
+  }}
   if(user!==signedIn||version!==workVersion||workPanel.hidden)return;
   $('workCopyDialog').close();workWeek=values.target;workSelect('team');workStatus(`Copied ${result.copied} ${result.copied===1?'shift':'shifts'}.`);
  }catch(error){$('workCopyError').textContent=error.message;}finally{button.disabled=false;}
@@ -3406,7 +3454,7 @@ api=async function(path,data){
 };
 function hasUnfinishedWork(){
  for(const form of [...changedForms.keys()]){if(!form.isConnected){changedForms.delete(form);continue;}const dialog=form.closest('dialog');if((!dialog||dialog.open)&&!form.closest('[hidden]'))return true;}
- return writesInFlight>0||shiftAutoBusy||shiftAutoDirty||!!shiftAutoAttempt||!!receiptBusy||!!workBusy;
+ return writesInFlight>0||shiftAutoBusy||shiftAutoDirty||!!shiftAutoAttempt||!!receiptBusy||!!workBusy||workMoveBusy;
 }
 const updatePendingBadge=document.createElement('button');updatePendingBadge.id='updatePendingBadge';updatePendingBadge.type='button';updatePendingBadge.hidden=true;updatePendingBadge.textContent='Update pending';document.querySelector('body>header').append(updatePendingBadge);
 const updateFlowDialog=document.createElement('dialog');updateFlowDialog.id='updateFlowDialog';updateFlowDialog.setAttribute('aria-labelledby','updateFlowTitle');
@@ -3496,7 +3544,18 @@ async function saveShiftAutomatically(){
     shiftAutoAttempt={data,snapshot};
    }
    shiftSaveStatus.textContent='Saving…';
-   const attempt=shiftAutoAttempt,result=await workApi('shift',attempt.data);
+   const attempt=shiftAutoAttempt,signedIn=user;let result;
+   while(true){try{result=await workApi('shift',attempt.data);break;}catch(error){
+    if(error.details?.code!=='approved_request_conflict')throw error;
+    const choice=await workAskConflict(error);if(user!==signedIn)return false;
+    if(choice==='continue'){attempt.data.conflict_confirmation=error.details.confirmation;continue;}
+    shiftAutoAttempt=null;
+    if(choice==='delete'){
+     if(workEditingShift)await workApi('shift',{id:workEditingShift.id,revision:workEditingShift.revision,remove:true,save_request:crypto.randomUUID().replaceAll('-','')});
+     shiftAutoDirty=false;changedForms.delete(shiftForm);$('workShiftDialog').close();await workLoad();workStatus(workEditingShift?'Shift deleted.':'Unsaved shift discarded.');return false;
+    }
+    shiftSaveStatus.textContent='Not saved — review the approved request and adjust this shift.';$('workShiftError').textContent='Change the employee or hours, or choose Save & close to review the conflict again.';return false;
+   }}
    workEditingShift={...attempt.data,...result.shift};$('workDeleteShift').hidden=false;
    shiftAutoLast=attempt.snapshot;shiftAutoAttempt=null;shiftAutoDirty=formSnapshot(shiftForm)!==shiftAutoLast;
    if(!shiftAutoDirty)changedForms.delete(shiftForm);
