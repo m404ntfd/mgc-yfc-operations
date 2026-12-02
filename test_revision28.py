@@ -2,7 +2,7 @@
 from test_server import Tests as F
 from playwright.sync_api import sync_playwright,expect
 from pathlib import Path
-import tempfile
+import os,tempfile
 
 def run():
  F.setUpClass()
@@ -10,7 +10,7 @@ def run():
   F.call('setup',{'name':'Admin','password':'testpassword'})
   F.call('admin/login-security',{'max_attempts':3})
   with sync_playwright() as p:
-   browser=p.chromium.launch()
+   browser=p.chromium.launch(**({'executable_path':os.environ['TEST_CHROMIUM']} if os.environ.get('TEST_CHROMIUM') else {}))
    for width in (390,1280):
     page=browser.new_page(viewport={'width':width,'height':1000},reduced_motion='reduce');errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
@@ -25,6 +25,7 @@ def run():
     if width==390:
      expect(page.locator('#sectionChooser')).to_be_visible();page.locator('#sectionChooserForm button').click()
     expect(page.locator('#sectionChooser')).to_be_hidden()
+    expect(page.locator('body')).to_have_attribute('data-section','dispatch')
     page.locator('#settingsTab').click()
     expect(page.locator('#settingsSubcategories')).to_be_visible()
     expect(page.locator('#settingsSubcategories').get_by_role('button',name='Appearance',exact=True)).to_be_visible()
@@ -39,6 +40,9 @@ def run():
     assert page.evaluate('isMobileView()')
     assert page.locator('#loginBrand').evaluate('(e)=>getComputedStyle(e).display')=='none' or width==390
     page.reload();expect(page.locator('html')).to_have_attribute('data-mobile-view','mobile')
+    # The saved display mode is applied before the signed-in landing page loads.
+    # Wait for that page before clicking settings so startup cannot replace it.
+    expect(page.locator('body')).to_have_attribute('data-section','dispatch')
     page.locator('#settingsTab').click();page.locator('#settingsCategories').get_by_role('button',name='Application Settings',exact=True).click();page.get_by_role('button',name='Mobile View',exact=True).click()
     page.locator('#mobileViewMode').select_option('desktop');assert not page.evaluate('isMobileView()')
     assert page.locator('body').evaluate('(e)=>parseFloat(getComputedStyle(e).minWidth)')>=1000
