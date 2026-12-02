@@ -227,7 +227,7 @@ function smsUrl(j,ua=navigator.userAgent,platform=navigator.platform,touch=navig
  return `sms:${number}${apple?'&':'?'}body=${encodeURIComponent(message)}`;
 }
 const expandedAppointments=new Set();
-function jobCard(j){return `<article data-appointment="${esc(j.id)}" class="job ${expandedAppointments.has(j.id)?'expanded':'collapsed'} status-${j.status==='In Route / In Progress'?'in-progress':esc(j.status.toLowerCase())}"><span class="statusBarText">${esc(j.status==='Canceled'?'Cancelled':j.status)}</span><div role="button" tabindex="0" data-toggle-appointment="${esc(j.id)}" aria-expanded="${expandedAppointments.has(j.id)}" aria-label="${expandedAppointments.has(j.id)?'Collapse':'Expand'} appointment for ${esc(j.customer)}" class="appointmentType ${j.type==='Delivery'?'typeDelivery':'typePickup'}"><span aria-hidden="true">${j.type==='Delivery'?'📦 ←':'→ 🏬'}</span> ${j.type==='Delivery'?'DELIVERY':'PICKUP'}</div><button class="expandAppointment" data-expand="${esc(j.id)}" aria-expanded="${expandedAppointments.has(j.id)}" aria-label="${expandedAppointments.has(j.id)?'Collapse':'Expand'} appointment for ${esc(j.customer)}">${expandedAppointments.has(j.id)?'▴ ▴ ▴':'▾ ▾ ▾'}</button><button class="editIcon" data-edit="${esc(j.id)}" aria-label="Edit appointment for ${esc(j.customer)}" title="Edit appointment">✎</button><div class="time">${esc(timeLabel(j.start))}<div class="muted">to ${esc(timeLabel(j.end))}${j.end.slice(0,10)!==j.start.slice(0,10)?' · '+esc(j.end.slice(0,10)):''}</div></div><div><span class="tag">${esc(j.request?'Request':j.status)}</span><h2>${esc(j.customer)}</h2><p>${esc(j.items)}</p><p>${esc(j.address)}</p><div class="contactActions"><a target="_blank" rel="noopener noreferrer" href="${esc(navigationUrl(j.address))}" aria-label="Navigate to ${esc(j.address)}">Navigate ↗</a>${j.phone?`<a href="tel:${esc(j.phone.replace(/[^+0-9*#,;]/g,''))}">Call ${esc(j.phone)}</a><a class="textCustomer" href="${esc(smsUrl(j))}" aria-label="Text ${esc(j.customer)} that staff are on the way">Text: On Our Way</a>`:''}</div><p class="meta">${esc(j.vehicle)}${j.staff?' · '+esc(j.staff):''}</p>${j.notes?`<p class="muted">${esc(j.notes)}</p>`:''}${photoLinks(j)}</div><button class="statusUpdate" data-status="${esc(j.id)}">Status Update</button><div class="statusHistory">${j.statusUpdatedBy&&j.statusUpdatedAt?`Last updated by ‘<strong><em>${esc(j.statusUpdatedBy)}</em></strong>’ at ‘<strong><em>${esc(new Date(j.statusUpdatedAt).toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}))}</em></strong>’`:'Status update details unavailable for this older appointment.'}</div></article>`;}
+function jobCard(j){return `<article data-appointment="${esc(j.id)}" class="job ${expandedAppointments.has(j.id)?'expanded':'collapsed'} status-${j.status==='In Route / In Progress'?'in-progress':esc(j.status.toLowerCase())}"><span class="statusBarText">${esc(j.status==='Canceled'?'Cancelled':j.status)}</span><div role="button" tabindex="0" data-toggle-appointment="${esc(j.id)}" aria-expanded="${expandedAppointments.has(j.id)}" aria-label="${expandedAppointments.has(j.id)?'Collapse':'Expand'} appointment for ${esc(j.customer)}" class="appointmentType ${j.type==='Delivery'?'typeDelivery':'typePickup'}"><span aria-hidden="true">${j.type==='Delivery'?'📦 ←':'→ 🏬'}</span> ${j.type==='Delivery'?'DELIVERY':'PICKUP'}</div><button class="expandAppointment" data-expand="${esc(j.id)}" aria-expanded="${expandedAppointments.has(j.id)}" aria-label="${expandedAppointments.has(j.id)?'Collapse':'Expand'} appointment for ${esc(j.customer)}">${expandedAppointments.has(j.id)?'▴ ▴ ▴':'▾ ▾ ▾'}</button><button class="editIcon" data-edit="${esc(j.id)}" aria-label="Edit appointment for ${esc(j.customer)}" title="Edit appointment">✎</button><div class="time">${esc(timeLabel(j.start))}<div class="muted">to ${esc(timeLabel(j.end))}${j.end.slice(0,10)!==j.start.slice(0,10)?' · '+esc(j.end.slice(0,10)):''}</div></div><div><span class="tag">${esc(j.request?'Request':j.status)}</span><h2>${esc(j.customer)}</h2><p>${esc(j.items)}</p><p>${esc(j.address)}</p><div class="contactActions"><a target="_blank" rel="noopener noreferrer" href="${esc(navigationUrl(j.address))}" aria-label="Navigate to ${esc(j.address)}">Navigate ↗</a>${j.phone?`<a href="tel:${esc(j.phone.replace(/[^+0-9*#,;]/g,''))}">Call ${esc(j.phone)}</a><a class="textCustomer" href="${esc(smsUrl(j))}" aria-label="${j.status==='Completed'?'Text thank you to':'Text on our way to'} ${esc(j.customer)}">${j.status==='Completed'?'Text Thank You':'Text On Our Way'}</a>${can('text_contacts')?'<button class="dispatchChooseText" type="button">Text customer…</button>':''}`:''}</div><p class="meta">${esc(j.vehicle)}${j.staff?' · '+esc(j.staff):''}</p>${j.notes?`<p class="muted">${esc(j.notes)}</p>`:''}${photoLinks(j)}</div><button class="statusUpdate" data-status="${esc(j.id)}">Status Update</button><div class="statusHistory">${j.statusUpdatedBy&&j.statusUpdatedAt?`Last updated by ‘<strong><em>${esc(j.statusUpdatedBy)}</em></strong>’ at ‘<strong><em>${esc(new Date(j.statusUpdatedAt).toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}))}</em></strong>’`:'Status update details unavailable for this older appointment.'}</div></article>`;}
 function render(){
  setTimeout(()=>{if(user)applyPermissions();},0);
  renderTotals();
@@ -4418,46 +4418,66 @@ onlineRequestsDialog.addEventListener('click',event=>{
 
 // END OPS MANAGEMENT
 // BEGIN DISPATCH NOTIFICATIONS
-// Server text delivery and explicit resend confirmation. The phone compose
-// fallback is never recorded as a sent message.
-async function dispatchTextMessage(jobId){
- if(!user)return;
+// Server text delivery with per-message history and explicit resend confirmation.
+// Opening a phone compose window is never recorded as a successful send.
+async function dispatchTextMessage(jobId,pickMessage=false){
+ if(!user||!can('text_contacts'))return;
  document.querySelector('#dispatchTextDialog')?.remove();
  const account=user.name,dialog=document.createElement('dialog');dialog.id='dispatchTextDialog';
- dialog.innerHTML='<h2>Text: On Our Way</h2><p role="status">Checking message history…</p><div class="dispatchTextActions"><button type="button" data-close>Close</button></div>';
+ dialog.setAttribute('aria-labelledby','dispatchTextTitle');
+ dialog.innerHTML='<h2 id="dispatchTextTitle">Text customer</h2><p role="status">Checking message history…</p><div class="dispatchTextActions"><button type="button" data-close>Close</button></div>';
  document.body.append(dialog);dialog.showModal();
  const close=()=>{dialog.close();dialog.remove();};dialog.querySelector('[data-close]').onclick=close;dialog.addEventListener('close',()=>dialog.remove());
  const alive=()=>dialog.isConnected&&user?.name===account;
- try{
-  const info=await api('dispatch-notifications/message?job_id='+encodeURIComponent(jobId));if(!alive()){close();return;}
-  const last=info.latest;
-  let explanation=info.pending?'An on-our-way text is already waiting to be sent. A second message will not be sent.':info.confirmation_required?(last.status==='unknown'?'A previous text may have been sent, but sending could not be confirmed. Do you want to send another message?':'An on-our-way message has already been sent to the texting service. Do you want to resend a message?'):'Send this on-our-way message to the customer?';
-  if(!info.service_ready&&!info.pending)explanation+=' Mobiz is not connected yet. You can open your phone’s texting app and send it there. Operations cannot confirm whether a phone message was sent.';
-  dialog.innerHTML=`<h2>${info.confirmation_required?'Send another text?':'Text: On Our Way'}</h2><p>${esc(explanation)}</p><p><strong>${esc(info.customer)}</strong> · ${esc(info.phone)}</p>${last?`<p class="dispatchTextHistory">Last message: ${esc(new Date(last.created_at*1000).toLocaleString())} · ${esc(last.status==='accepted'?'Accepted by texting service':last.status)}${last.mode==='automatic'?' · Automatic':''}</p>`:''}<blockquote>${esc(info.message)}</blockquote><p role="status" data-result></p><div class="dispatchTextActions">${info.pending?'':info.service_ready?`<button class="primary" type="button" data-send>${info.confirmation_required?'Yes, resend message':'Send message'}</button>`:`<a class="button" data-compose href="${esc(smsUrl({phone:info.phone,customer:info.customer,type:'Pickup'}).split(/([?&])body=/)[0]+(/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'&':'?')+'body='+encodeURIComponent(info.message))}">${info.confirmation_required?'Yes, open texting app':'Open phone texting app'}</a>`}<button type="button" data-close>${info.pending?'Close':'No, don’t send'}</button></div>`;
+ let choices=[],draft='',selected='';
+ function picker(){
+  dialog.innerHTML=`<h2 id="dispatchTextTitle">Text customer</h2><p>Choose an OFFICE preset or write a custom message. You’ll review the recipient and message before sending.</p><label for="dispatchTextChoice">Message</label><select id="dispatchTextChoice"><option value="">Choose a message…</option>${choices.map(p=>`<option value="preset:${esc(p.id)}">${esc(p.name)}</option>`).join('')}<option value="custom">Custom message — write your own</option></select><div data-custom hidden><label for="dispatchCustomText">Your message</label><textarea id="dispatchCustomText" rows="5" maxlength="1000" placeholder="Type your message to the customer"></textarea><p class="dispatchTextHint"><span data-count>0</span> / 1,000 characters. Sent exactly as typed.</p></div>${choices.length?'':'<p class="dispatchTextHint">No presets have been added in OFFICE yet. You can still write a custom message.</p>'}<p role="status" data-result></p><div class="dispatchTextActions"><button class="primary" type="button" data-review>Review message</button><button type="button" data-close>Cancel</button></div>`;
+  const select=dialog.querySelector('select'),custom=dialog.querySelector('textarea'),review=dialog.querySelector('[data-review]');select.value=selected;custom.value=draft;
+  const changed=()=>{selected=select.value;draft=custom.value;dialog.querySelector('[data-custom]').hidden=selected!=='custom';dialog.querySelector('[data-count]').textContent=String(custom.value.length);review.disabled=!selected||(selected==='custom'&&!draft.trim());};
+  select.onchange=()=>{changed();if(selected==='custom')custom.focus();};custom.oninput=changed;changed();
   dialog.querySelector('[data-close]').onclick=close;
+  review.onclick=async()=>{
+   review.disabled=select.disabled=custom.disabled=true;dialog.querySelector('[data-result]').textContent='Checking message history…';
+   try{const info=await api('dispatch-notifications/preview',{job_id:jobId,event:selected,...(selected==='custom'?{custom_message:draft}:{})});if(alive())confirmation(info);}
+   catch(error){if(alive()){select.disabled=custom.disabled=false;changed();dialog.querySelector('[data-result]').textContent=error.message;}}
+  };
+  select.focus();
+ }
+ function confirmation(info){
+  const last=info.latest;
+  let explanation=info.pending?'This text is already waiting to be sent. A second message will not be sent.':info.confirmation_required?(last.status==='unknown'?'This message may have been sent, but sending could not be confirmed. Do you want to send it again?':'This message has already been sent to the texting service. Do you want to resend it?'):'Send this message to the customer?';
+  if(!info.service_ready&&!info.pending)explanation+=' Mobiz is not connected. You can open your phone’s texting app and send it there. Operations cannot confirm whether a phone message was sent.';
+  dialog.innerHTML=`<h2 id="dispatchTextTitle">${esc(info.title)}</h2><p>${esc(explanation)}</p><p><strong>${esc(info.customer)}</strong> · ${esc(info.phone)}</p>${last?`<p class="dispatchTextHistory">Last matching message: ${esc(new Date(last.created_at*1000).toLocaleString())} · ${esc(last.status==='accepted'?'Accepted by texting service':last.status)}${last.mode==='automatic'?' · Automatic':''}</p>`:''}<blockquote>${esc(info.message)}</blockquote><p role="status" data-result></p><div class="dispatchTextActions">${info.pending?'':info.service_ready?`<button class="primary" type="button" data-send>${info.confirmation_required?'Yes, resend message':'Send message'}</button>`:`<a class="button" data-compose href="${esc(smsUrl({phone:info.phone,customer:info.customer,type:'Pickup'}).split(/([?&])body=/)[0]+(/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'&':'?')+'body='+encodeURIComponent(info.message))}">${info.confirmation_required?'Yes, open texting app':'Open phone texting app'}</a>`}${pickMessage?'<button type="button" data-back>Back to messages</button>':''}<button type="button" data-close>${info.pending?'Close':'No, don’t send'}</button></div>`;
+  dialog.querySelector('[data-close]').onclick=close;
+  const back=dialog.querySelector('[data-back]');if(back)back.onclick=picker;
   dialog.querySelector('[data-compose]')?.addEventListener('click',()=>{dialog.querySelector('[data-result]').textContent='Finish sending in your texting app. Operations has not marked this message as sent.';});
   const send=dialog.querySelector('[data-send]');
-  // Keep this key through a lost response/retry so it cannot send twice.
+  // Keep this key AND the reviewed content through a lost response/retry.
   const requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+  const payload={job_id:jobId,revision:info.revision,event:info.event,message_version:info.message_version,request_id:requestId,resend:info.confirmation_required,confirm_id:info.confirm_id,...(info.event==='custom'?{custom_message:info.message}:{})};
   if(send)send.onclick=async()=>{
-   send.disabled=true;const result=dialog.querySelector('[data-result]');result.textContent='Submitting message…';
-   try{const sent=await api('dispatch-notifications/send',{job_id:jobId,revision:info.revision,request_id:requestId,resend:info.confirmation_required,confirm_id:info.confirm_id});if(!alive())return;
+   send.disabled=true;if(back)back.disabled=true;const result=dialog.querySelector('[data-result]');result.textContent='Submitting message…';
+   try{const sent=await api('dispatch-notifications/send',payload);if(!alive())return;
     result.textContent=sent.message.status==='queued'?'Message queued. It will be sent by the Operations server.':sent.message.status==='accepted'?'Message accepted by the texting service.':sent.message.detail||'Message status: '+sent.message.status;dialog.querySelector('[data-close]').textContent='Close';
    }catch(error){if(alive()){result.textContent=error.message;send.disabled=false;}}
   };
   dialog.querySelector('[data-close]').focus();
+ }
+ try{
+  const info=await api('dispatch-notifications/message?job_id='+encodeURIComponent(jobId));if(!alive()){close();return;}
+  choices=info.presets||[];if(pickMessage)picker();else confirmation(info);
  }catch(error){if(alive())dialog.querySelector('[role=status]').textContent='Unable to check message history. '+error.message;}
 }
 const dispatchOriginalJobCard=jobCard;
 jobCard=function(job){
  const messages=state.dispatchTexts?.[job.id]||{};
- const details=Object.entries(messages).map(([event,entry])=>`<p class="dispatchTextSummary">${event==='on_way'?'On-our-way text':'Thank-you text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${entry.detail?`<br>${esc(entry.detail)}`:''}</p>`).join('');
+ const details=Object.entries(messages).map(([event,entry])=>`<p class="dispatchTextSummary">${event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${entry.detail?`<br>${esc(entry.detail)}`:''}</p>`).join('');
  return dispatchOriginalJobCard(job).replace('</article>',details+'</article>');
 };
 document.addEventListener('click',event=>{
- const link=event.target.closest('.textCustomer');if(!link)return;
+ const link=event.target.closest('.textCustomer,.dispatchChooseText');if(!link)return;
  const jobId=link.closest('[data-appointment]')?.dataset.appointment;if(!jobId)return;
- event.preventDefault();event.stopPropagation();dispatchTextMessage(jobId);
+ event.preventDefault();event.stopPropagation();dispatchTextMessage(jobId,link.classList.contains('dispatchChooseText'));
 },true);
 new MutationObserver(()=>{if(!user||!$('auth').hidden)document.querySelector('#dispatchTextDialog')?.remove();}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});
 

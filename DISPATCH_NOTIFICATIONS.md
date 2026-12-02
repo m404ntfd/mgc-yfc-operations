@@ -1,6 +1,17 @@
 # Dispatch text notifications — development checkpoint
 
-This work is based on published v0.73.0. The owner approved the screen and authorized publication as v0.74.0 on December 2, 2026, continuing the unsigned release process while Microsoft signing is pending. Publication checks are in progress. Onboarding remains separate.
+The initial dispatch texting integration was published in v0.74.0 on December 2, 2026. The release build and populated upgrade/rollback checks passed; the all-in-one installer was downloaded and its published SHA-256 verified. The owner installed it, enabled Mobiz and confirmed both automatic messages work. Onboarding remains separate.
+
+## Current unpublished refinement
+
+The owner requested one automatic on-way and one automatic thank-you text per reservation, manual sends thereafter, a completed-status **Text Thank You** button, OFFICE-managed presets and a driver-written custom message option.
+
+- Automatic milestone IDs and existing send history remain permanent. Status toggles, settings edits, restart and failed/uncertain attempts do not create another automatic attempt. Manual preset/custom messages do not consume either automatic milestone.
+- Completed reservations show Text Thank You; its preview and resend warning use completion history. Other reservations show Text On Our Way.
+- Text customer… offers OFFICE presets and Custom message. Staff need the existing schedule/text permissions. A custom message supports up to 1,000 characters and is reviewed with the customer/number before explicit sending. It is not interpreted as a template or saved as a shared preset.
+- OFFICE dispatch notifications includes Add/Edit/Copy/Delete presets under the existing settings permission. Presets use a new additive table and stable IDs; deletion hides a choice without deleting sent-message records. Automatic switches, credentials and existing templates are independent.
+- The server rejects stale recipient revisions and changed/deleted message presets before queuing. Identical pending texts cannot be duplicated, and accepted/uncertain repeats require confirmation. Lost-response retries retain the same reviewed content and request ID.
+- Validation: 26 dispatch/Mobiz/asset unit checks, dispatch desktop/mobile checks including 48 theme/mode combinations, Mobiz setup UI checks and native OFFICE settings regression checks passed with isolated data and fake transport. No live messages or production data were touched. Full release upgrade/rollback checks remain required when this refinement is authorized for publication.
 
 ## Implemented and tested with a fake transport
 
@@ -15,7 +26,7 @@ This work is based on published v0.73.0. The owner approved the screen and autho
 
 The owner confirmed **Mobiz**, with **sms.coastyfc.com** as the existing subdomain. Do not replace the provider or use the branded subdomain as a guessed API endpoint.
 
-The Mobiz adapter is implemented, with real credentials still pending. Automatic switches cannot be enabled without verified credentials. Tests use simulated provider responses; screenshots showing a connection are previews, not evidence of a live connection.
+The Mobiz adapter is implemented and the owner has configured the live connection themselves. Automatic switches cannot be enabled without verified credentials. Development tests still use simulated provider responses; screenshots showing a connection are previews.
 
 Official Mobiz documentation and the referenced OpenAPI specification were retrieved directly after the documentation page failed to load in the owner's browser:
 https://mobz.ly/external-api/client-docs
@@ -30,9 +41,9 @@ Only an administrator may save/check/disconnect credentials, over HTTPS or direc
 
 Changing/disconnecting credentials turns both automatic switches off and cancels queued texts while retaining message wording and history. Revision checks reject stale saves, and message editing is protected during connection checks. A refresh failure after a successful save is reported accurately and blocks stale edits. Complete backups include and verify the encryption key; offline restore rejects missing/mismatched keys before replacing data. Update backups also retain the key. Missing keys are never silently replaced, and older backups without a texting account remain supported.
 
-The owner is signed into Mobiz on another computer through Chrome Remote Desktop, and prefers instructions for what to click. The API automation screen showed blank Client ID/Secret fields with a Generate control. Have the owner generate credentials privately and leave the automation disabled during setup. Do not ask for secrets in chat or screenshots. After release approval and installation on the actual Operations server, enter them into the new secure OFFICE form and run the no-send check. These fields are not yet in the owner's published version.
+Credentials are entered privately into the secure OFFICE form; never ask for secrets in chat or screenshots. The setup check does not send a text. No account configuration changes are needed for this refinement.
 
-The live account's sender identity, direct-message permission and opt-out handling still need confirmation. Credential verification alone does not prove sending or delivery. Arrange an explicitly authorized test to an owner's designated number before enabling automatic sends. No customer SMS or test charge has been authorized, and no live data or account configuration has been changed. This development PC is not the production server; do not deploy credentials or enable customer sends here.
+The owner reports that on-way and completed texts both work. Credential verification alone does not prove delivery. No real customer messages are sent during development tests. This development PC is not the production server; do not deploy credentials or enable customer sends here.
 
 Recorded automatic phone calls are deferred by the user's request to finish texts first. Later work should add uploaded audio/configuration, retained call history and a repeat-call warning while preserving normal interactive calls/voicemail.
 
@@ -43,7 +54,7 @@ Recorded automatic phone calls are deferred by the user's request to finish text
 - `python test_mobiz_setup_ui.py`: passed; authorization-only checks, private inputs, dirty-form protection, failed refresh after successful save, disconnect resets and mobile layout.
 - `python test_dispatch_notifications_ui.py`: passed; fake sender only, desktop/mobile, Save/Discard, both automatic milestones, Yes/No resend, waiting guard, normal call link, and 32 theme/mode combinations.
 - The migration/backup test preserves existing synthetic jobs, photos and audit entries and verifies SMS history survives initialization and backup. Complete the full populated release-upgrade/rollback suite before publishing.
-- The populated v0.73.0 to v0.74.0 release-upgrade test passed locally, preserving every existing row and attachment through upgrade, backup, repeated startup and rollback, including sales, timecards, open breaks and terminal registrations. The CI installer check is still required before publication.
+- The populated v0.73.0 to v0.74.0 release-upgrade test passed locally, preserving every existing row and attachment through upgrade, backup, repeated startup and rollback, including sales, timecards, open breaks and terminal registrations. The v0.74.0 CI installer check passed before publication.
 - Previews and logs are ignored under `output/preview/dispatch-messages` and `output/dispatch-*.log`.
 
-Before release: review previews and run the full populated upgrade/rollback release checks. After installing on the actual server, verify credentials and sender/opt-out behavior and arrange an explicitly approved test to an owner's number. Recorded calls and onboarding remain separate. No live operational database has been modified.
+Before publishing this refinement: review previews and run the full populated upgrade/rollback release checks. The existing Mobiz connection remains in place after installation. Recorded calls and onboarding remain separate. No live operational database has been modified.

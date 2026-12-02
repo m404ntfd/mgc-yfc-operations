@@ -38,6 +38,22 @@ def run():
             expect(form.locator('[data-preview=on_way]')).to_contain_text('Hi Jordan,')
             form.locator('[data-ops-save]').click();expect(form.locator('[data-ops-status]')).to_have_text('Dispatch text settings saved.')
             saved=f.call('dispatch-notifications/settings')[1]['settings'];assert saved['on_way_enabled'] and saved['completed_enabled']
+            presets=page.locator('#officeDispatchPresets');preset_form=presets.locator('form');expect(preset_form).to_be_visible()
+            preset_form.locator('[name=preset_name]').fill('Arrival delayed')
+            preset_form.locator('[name=preset_message]').fill('Hi {customer}, our team is running a little behind for your {type}. We will keep you updated.')
+            expect(presets.locator('[data-preset-preview]')).to_contain_text('Hi Jordan,')
+            preset_form.locator('[data-ops-save]').click();expect(preset_form.locator('[data-ops-status]')).to_have_text('Message preset saved.')
+            expect(presets.locator('[data-preset]')).to_have_count(1)
+            presets.locator('[data-preset-edit]').click();preset_form.locator('[name=preset_message]').fill('Unsaved edit')
+            presets.locator('[data-preset-copy]').click();expect(presets.locator('[data-preset-status]')).to_contain_text('Save or discard')
+            preset_form.locator('[data-ops-discard]').click();expect(preset_form.locator('[name=preset_message]')).to_contain_text('Hi {customer}')
+            presets.locator('[data-preset-copy]').click();expect(preset_form.locator('[name=preset_name]')).to_have_value('Arrival delayed (copy)')
+            preset_form.locator('[data-ops-save]').click();expect(presets.locator('[data-preset]')).to_have_count(2)
+            page.once('dialog',lambda dialog:dialog.accept());presets.locator('[data-preset-delete]').click();expect(presets.locator('[data-preset]')).to_have_count(1)
+            expect(presets.locator('[data-preset-status]')).to_contain_text('history was kept')
+            contrast('#officeDispatchPresets',['harbor-blue','midnight','coastyouth-red','glass-blue'])
+            page.evaluate("document.body.dataset.retailTheme='midnight';document.documentElement.dataset.theme='dark'")
+            presets.screenshot(path=str(out/'office-message-presets.png'))
             contrast('#officeDispatchMessages',['harbor-blue','classic-gray','coastal-teal','midnight','coastyouth-red']+['glass-'+c for c in ['blue','teal','violet','rose','graphite']])
             form.locator('[name=on_way_message]').fill('Discard this change');form.locator('[data-ops-discard]').click();expect(form.locator('[data-preview=on_way]')).to_contain_text('Hi Jordan,')
             page.evaluate("document.body.dataset.retailTheme='coastyouth-red';document.documentElement.dataset.theme='light'")
@@ -66,6 +82,27 @@ def run():
             dialog.locator('[data-close]').click();assert server.dispatch_sms_process_one();assert sender.send.call_count==2
             current=f.call('state')[1]['jobs'][0];f.call('status',dict(id=job['id'],revision=current['revision'],status='Completed'));server.dispatch_sms_process_one();assert sender.send.call_count==3
             page.evaluate('refresh()');expect(page.locator('.dispatchTextSummary').filter(has_text='Thank-you text')).to_contain_text('Accepted by texting service')
+            expect(page.locator('.textCustomer')).to_have_text('Text Thank You')
+            page.locator('.textCustomer').click();expect(dialog.locator('h2')).to_have_text('Text Thank You');expect(dialog.locator('blockquote')).to_contain_text('is complete')
+            expect(dialog).to_contain_text('already been sent');dialog.locator('[data-close]').click();assert sender.send.call_count==3
+            page.locator('.dispatchChooseText').click();expect(dialog.locator('[data-review]')).to_be_disabled()
+            preset=f.call('dispatch-notifications/presets')[1]['presets'][0]
+            dialog.locator('select').select_option('preset:'+preset['id']);dialog.locator('[data-review]').click();expect(dialog.locator('blockquote')).to_contain_text('Hi Jordan (preview),')
+            dialog.locator('[data-back]').click();dialog.locator('select').select_option('custom');expect(dialog.locator('textarea')).to_be_focused()
+            expect(dialog.locator('[data-review]')).to_be_disabled();dialog.locator('textarea').fill('Hi Jordan! We are at the side entrance. Please call us when you are ready.')
+            contrast('#dispatchTextDialog',['default','glass-blue','glass-rose','glass-graphite'])
+            page.evaluate("document.body.dataset.retailTheme='default';document.documentElement.dataset.theme='dark'")
+            page.screenshot(path=str(out/'dispatch-custom-message-mobile.png'))
+            assert dialog.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
+            dialog.locator('[data-review]').click();expect(dialog.locator('blockquote')).to_have_text('Hi Jordan! We are at the side entrance. Please call us when you are ready.')
+            assert sender.send.call_count==3
+            page.set_viewport_size({'width':1440,'height':1000});page.screenshot(path=str(out/'dispatch-custom-message-review.png'))
+            dialog.locator('[data-send]').click();expect(dialog.locator('[data-result]')).to_contain_text('Message queued');expect(dialog.locator('[data-back]')).to_be_disabled()
+            dialog.locator('[data-close]').click();server.dispatch_sms_process_one();assert sender.send.call_count==4
+            for status in ['Scheduled','In Route / In Progress','Completed']:
+                current=f.call('state')[1]['jobs'][0];assert f.call('status',dict(id=job['id'],revision=current['revision'],status=status))[0]==200
+                assert not server.dispatch_sms_process_one()
+            assert sender.send.call_count==4
             # Ordinary phone calls remain available and do not trigger an automated call.
             expect(page.locator('[data-appointment] a[href^="tel:"]')).to_have_attribute('href','tel:2285550100')
             assert not errors,errors

@@ -36,4 +36,8 @@
 .opsTableWrap{overflow-x:auto}#officeOpsSettings table{border-collapse:collapse;width:100%;font-size:14px}#officeOpsSettings th,#officeOpsSettings td{text-align:left;padding:14px 12px;border-bottom:1px solid var(--rt-border,#bdcddd)}#officeOpsSettings th{background:var(--rt-bg,#e6edf4)}#officeOpsSettings td:last-child{overflow-wrap:anywhere}
 #officeOpsReleaseNotes{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere;max-height:320px;overflow:auto}.opsUnlockDialog{max-width:520px;width:calc(100% - 40px)}.opsUnlockDialog label{display:block;margin:16px 0}.opsUnlockDialog input{display:block;width:100%;box-sizing:border-box;margin-top:8px}
 @media(max-width:1150px){.opsSettingsGrid{grid-template-columns:minmax(0,1fr)}}
+.dispatchPresetList{display:grid;gap:10px;max-height:320px;overflow:auto;padding:3px}
+#officeOpsSettings .dispatchPresetList button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:14px;overflow-wrap:anywhere;background:var(--rt-surface,#fff);color:var(--rt-text,#19334a);border:1px solid var(--rt-border,#bdcddd)}
+#officeOpsSettings .dispatchPresetList button[aria-pressed=true]{outline:3px solid var(--rt-accent,#245c8e);outline-offset:-3px;background:var(--rt-bg,#e6edf4)}
+.dispatchPresetList span{font-size:14px;white-space:pre-wrap}
 @media(max-width:650px){.opsColorGrid,.opsSummaryCards{grid-template-columns:1fr}#officeOpsSettings .opsFormBody,.opsManualBackup{padding:18px}.opsSaveBar{padding:14px;gap:8px}.opsSaveBar p{flex-basis:100%}.opsInlineForm button{flex:1}.opsTableWrap table{min-width:500px}}

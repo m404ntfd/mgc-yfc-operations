@@ -24,6 +24,9 @@ def dispatch_sms_init(c):
         provider_reference TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '')''')
     c.execute('CREATE INDEX IF NOT EXISTS dispatch_sms_job ON dispatch_sms_messages(job_id,event,created_at)')
     c.execute('CREATE INDEX IF NOT EXISTS dispatch_sms_queue ON dispatch_sms_messages(status,created_at)')
+    c.execute('''CREATE TABLE IF NOT EXISTS dispatch_sms_presets(
+        id TEXT PRIMARY KEY, revision INTEGER NOT NULL, name TEXT NOT NULL,
+        message TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)''')
 
 
 def dispatch_sms_service(c):
@@ -75,6 +78,54 @@ def dispatch_sms_audit(c, actor, action, job_id):
               (dt.datetime.now().astimezone().isoformat(timespec='seconds'), actor, action, job_id))
 
 
+def dispatch_sms_presets(c, u, data=None):
+    if not has_permission(u, 'manage_dispatch_notifications'):
+        raise Problem('Dispatch notification settings permission required.', 403)
+    if data is not None:
+        action, ident = data.get('action'), data.get('id', '')
+        if action not in ('add', 'edit', 'delete'):
+            raise Problem('Choose Add, Edit or Delete.')
+        if action == 'add':
+            ident = ''
+        if action != 'add':
+            row = c.execute('SELECT * FROM dispatch_sms_presets WHERE id=? AND deleted=0', (str(ident),)).fetchone()
+            if not row or type(data.get('revision')) is not int or data['revision'] != row['revision']:
+                raise Problem('This preset changed. Reopen settings before editing it.', 409)
+        if action == 'delete':
+            # Retain IDs so deleting/recreating a preset cannot reuse its history.
+            c.execute('UPDATE dispatch_sms_presets SET deleted=1,revision=revision+1 WHERE id=?', (ident,))
+        else:
+            name, message = data.get('name'), data.get('message')
+            if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80:
+                raise Problem('Enter a preset name between 1 and 80 characters.')
+            message = dispatch_sms_validate_text(message, template=True)
+            name = name.strip()
+            if any(x['name'].casefold() == name.casefold() and x['id'] != ident for x in c.execute('SELECT id,name FROM dispatch_sms_presets WHERE deleted=0')):
+                raise Problem('A preset with this name already exists. Choose another name.')
+            if action == 'add':
+                if c.execute('SELECT COUNT(*) FROM dispatch_sms_presets WHERE deleted=0').fetchone()[0] >= 50:
+                    raise Problem('You can have up to 50 active message presets.')
+                ident = secrets.token_hex(16)
+                c.execute('INSERT INTO dispatch_sms_presets VALUES(?,1,?,?,0)', (ident, name, message))
+            else:
+                c.execute('UPDATE dispatch_sms_presets SET name=?,message=?,revision=revision+1 WHERE id=?', (name, message, ident))
+        dispatch_sms_audit(c, u['name'], 'Dispatch message preset '+action, ident)
+    return dict(presets=[dict(x) for x in c.execute('SELECT id,revision,name,message FROM dispatch_sms_presets WHERE deleted=0 ORDER BY name COLLATE NOCASE,id')])
+
+
+def dispatch_sms_validate_text(message, template=False):
+    if not isinstance(message, str) or not 1 <= len(message.strip()) <= 1000:
+        raise Problem('Enter a message between 1 and 1,000 characters.')
+    message = message.strip()
+    if any(ord(ch) < 32 and ch not in '\n\r\t' for ch in message):
+        raise Problem('Remove control characters from the message.')
+    if template:
+        remaining = message.replace('{customer}', '').replace('{type}', '')
+        if '{' in remaining or '}' in remaining:
+            raise Problem('Use only {customer} and {type} as message placeholders.')
+    return message
+
+
 def dispatch_sms_phone(raw):
     value = re.sub(r'[\s().-]', '', str(raw or ''))
     if re.fullmatch(r'[2-9][0-9]{9}', value):
@@ -99,7 +150,7 @@ def dispatch_sms_summaries(c):
     return result
 
 
-def dispatch_sms_snapshot(c, u, job_id):
+def dispatch_sms_job(c, u, job_id):
     if not has_permission(u, 'text_contacts') or not has_permission(u, 'view_schedule'):
         raise Problem('Schedule and customer texting permissions required.', 403)
     row = c.execute('SELECT * FROM jobs WHERE id=?', (job_id,)).fetchone()
@@ -108,22 +159,49 @@ def dispatch_sms_snapshot(c, u, job_id):
     job = json.loads(row['body'])
     if job.get('request') and not (u.get('see_requests') or has_permission(u, 'review_requests')):
         raise Problem('Request access required.', 403)
+    return row, job
+
+
+def dispatch_sms_snapshot(c, u, job_id, choice=None):
+    row, job = dispatch_sms_job(c, u, job_id)
+    choice = choice or {}
     settings = dispatch_sms_settings(c)
-    history = dispatch_sms_history(c, job_id)
+    event = choice.get('event') or ('completed' if job.get('status') == 'Completed' else 'on_way')
+    if not isinstance(event, str):
+        raise Problem('Choose a message to send.')
+    if event in ('on_way', 'completed'):
+        message = dispatch_sms_text(settings, event, job)
+        title = 'Text Thank You' if event == 'completed' else 'Text On Our Way'
+    elif event == 'custom':
+        message = dispatch_sms_validate_text(choice.get('custom_message'))
+        title = 'Custom message'
+    elif event.startswith('preset:'):
+        preset = c.execute('SELECT * FROM dispatch_sms_presets WHERE id=? AND deleted=0', (event[7:],)).fetchone()
+        if not preset:
+            raise Problem('This message preset is no longer available. Reopen the message list.', 409)
+        message = preset['message'].replace('{customer}', str(job.get('customer', ''))[:120]).replace('{type}', str(job.get('type', '')).lower())
+        title = preset['name']
+    else:
+        raise Problem('Choose a message to send.')
+    history = dispatch_sms_history(c, job_id, event)
+    if event == 'custom':
+        history = [x for x in history if x['message'] == message]
     relevant = [x for x in history if x['status'] in DISPATCH_SMS_ACTIVE]
     pending = any(x['status'] in ('queued', 'sending') for x in relevant)
     latest = relevant[0] if relevant else None
     # A receipt of provider acceptance is not a delivery confirmation.
     return dict(job_id=job_id, revision=row['revision'], customer=job['customer'],
-                phone=job.get('phone', ''), message=dispatch_sms_text(settings, 'on_way', job),
+                phone=job.get('phone', ''), message=message, event=event, title=title,
+                message_version=hashlib.sha256((event+'\0'+message).encode()).hexdigest(),
+                presets=[dict(x) for x in c.execute('SELECT id,name FROM dispatch_sms_presets WHERE deleted=0 ORDER BY name COLLATE NOCASE,id')],
                 service_ready=dispatch_sms_service(c) is not None,
-                automatic_enabled=settings['on_way_enabled'], pending=pending,
+                automatic_enabled=settings.get(event+'_enabled', False), pending=pending,
                 confirmation_required=bool(latest and not pending),
                 confirm_id=latest['id'] if latest else '', latest=latest,
                 history=history[:10])
 
 
-def dispatch_sms_enqueue(c, u, job_id, revision, job, event, mode, request_key):
+def dispatch_sms_enqueue(c, u, job_id, revision, job, event, mode, request_key, message=None):
     settings = dispatch_sms_settings(c)
     phone = dispatch_sms_phone(job.get('phone'))
     status, detail = 'queued', ''
@@ -135,7 +213,7 @@ def dispatch_sms_enqueue(c, u, job_id, revision, job, event, mode, request_key):
     ident = secrets.token_hex(16)
     c.execute('INSERT INTO dispatch_sms_messages(id,job_id,event,mode,request_key,source_revision,phone,message,status,created_at,updated_at,actor,detail) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
               (ident, job_id, event, mode, request_key, revision, phone,
-               dispatch_sms_text(settings, event, job), status, now, now, u['name'], detail))
+               dispatch_sms_text(settings, event, job) if message is None else message, status, now, now, u['name'], detail))
     dispatch_sms_audit(c, u['name'], 'Dispatch '+event.replace('_', ' ')+' text '+status+' ('+mode+')', job_id)
     return dict(c.execute('SELECT * FROM dispatch_sms_messages WHERE id=?', (ident,)).fetchone())
 
@@ -147,9 +225,10 @@ def dispatch_sms_transition(c, u, job_id, revision, previous, job):
     if not dispatch_sms_settings(c)[event + '_enabled']:
         return
     # One automatic message per milestone. Repeated saves/status toggles and
-    # concurrent staff updates cannot duplicate it. A manual on-way text counts.
+    # concurrent staff updates cannot duplicate it. A manual milestone text counts.
+    # Failed/uncertain automatic attempts are also consumed; only staff may retry.
     key = 'auto:' + job_id + ':' + event
-    if c.execute('SELECT 1 FROM dispatch_sms_messages WHERE request_key=?', (key,)).fetchone():
+    if c.execute("SELECT 1 FROM dispatch_sms_messages WHERE request_key=? OR (job_id=? AND event=? AND mode='automatic')", (key, job_id, event)).fetchone():
         return
     if any(x['status'] in DISPATCH_SMS_ACTIVE for x in dispatch_sms_history(c, job_id, event)):
         return
@@ -158,28 +237,35 @@ def dispatch_sms_transition(c, u, job_id, revision, previous, job):
 
 def dispatch_sms_manual(c, u, data):
     job_id = str(data.get('job_id', ''))
-    snapshot = dispatch_sms_snapshot(c, u, job_id)
+    _, job = dispatch_sms_job(c, u, job_id)
     key = data.get('request_id')
     if not isinstance(key, str) or not re.fullmatch(r'[a-zA-Z0-9-]{16,80}', key):
         raise Problem('Reopen the text message and try again.')
     key = 'manual:' + key
     old = c.execute('SELECT * FROM dispatch_sms_messages WHERE request_key=?', (key,)).fetchone()
     if old:
-        if old['job_id'] != job_id or old['actor'] != u['name']:
+        if (old['job_id'] != job_id or old['actor'] != u['name']
+                or (data.get('event') and old['event'] != data['event'])
+                or (old['event'] == 'custom' and old['message'] != dispatch_sms_validate_text(data.get('custom_message')))):
             raise Problem('This send request was already used.', 409)
         return dict(message=dict(old), already_queued=True)
+    snapshot = dispatch_sms_snapshot(c, u, job_id, data)
     if type(data.get('revision')) is not int or data['revision'] != snapshot['revision']:
         raise Problem('Appointment changed. Reopen the text to check the recipient.', 409)
+    if data.get('event') and data.get('message_version') != snapshot['message_version']:
+        raise Problem('Message wording changed. Review the message again before sending.', 409)
+    event = snapshot['event']
+    if (event == 'on_way' and job.get('status') in ('Completed', 'Canceled')) or (event == 'completed' and job.get('status') != 'Completed'):
+        raise Problem('The appointment status does not match this message. Reopen the reservation to choose the correct text.', 409)
     if snapshot['pending']:
-        raise Problem('An on-our-way text is already waiting to be sent. Please wait; no second message was queued.', 409)
+        raise Problem('This text is already waiting to be sent. Please wait; no second message was queued.', 409)
     if snapshot['confirmation_required'] and (data.get('resend') is not True or data.get('confirm_id') != snapshot['confirm_id']):
-        raise Problem('A text has already been sent or may have been sent. Reopen Text: On Our Way and choose whether to resend.', 409)
+        raise Problem('This text has already been sent or may have been sent. Reopen the message and choose whether to resend.', 409)
     if not snapshot['service_ready']:
         raise Problem('Texting service is not connected. Use your phone to send the message instead.', 409)
     if not dispatch_sms_phone(snapshot['phone']):
         raise Problem('Enter a valid customer phone number on the appointment before texting.')
-    job = json.loads(c.execute('SELECT body FROM jobs WHERE id=?', (job_id,)).fetchone()['body'])
-    return dict(message=dispatch_sms_enqueue(c, u, job_id, snapshot['revision'], job, 'on_way', 'manual', key))
+    return dict(message=dispatch_sms_enqueue(c, u, job_id, snapshot['revision'], job, event, 'manual', key, snapshot['message']))
 
 
 def dispatch_sms_process_one():
@@ -190,10 +276,12 @@ def dispatch_sms_process_one():
         entry = dict(row)
         job_row = c.execute('SELECT body FROM jobs WHERE id=?', (entry['job_id'],)).fetchone()
         job = json.loads(job_row['body']) if job_row else None
-        desired = 'In Route / In Progress' if entry['event'] == 'on_way' else 'Completed'
+        desired = {'on_way': 'In Route / In Progress', 'completed': 'Completed'}.get(entry['event'])
         reason = ''
-        if not job or job.get('status') == 'Canceled' or (entry['event'] == 'on_way' and job.get('status') == 'Completed'):
+        if not job or (desired and job.get('status') == 'Canceled') or (entry['event'] == 'on_way' and job.get('status') == 'Completed'):
             reason = 'Appointment was removed, canceled or completed before this text was sent.'
+        elif entry['event'] == 'completed' and job.get('status') != 'Completed':
+            reason = 'Appointment is no longer completed. Check it before sending a thank-you text.'
         elif entry['mode'] == 'automatic' and job.get('status') != desired:
             reason = 'Appointment status changed before this automatic text was sent.'
         elif dispatch_sms_phone(job.get('phone')) != entry['phone']:

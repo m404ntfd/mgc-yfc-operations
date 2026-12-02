@@ -173,9 +173,10 @@ class DispatchNotificationsTests(unittest.TestCase):
         self.enable()
         self.status('In Route / In Progress')
         server.dispatch_sms_process_one()
+        self.preset()
         with server.connect() as c:
             c.execute('INSERT INTO photos VALUES(?,?,?)', (self.job_id, 0, b'test-only-photo'))
-            before = {name:[tuple(r) for r in c.execute('SELECT * FROM '+name)] for name in ('jobs','photos','audit','dispatch_sms_messages')}
+            before = {name:[tuple(r) for r in c.execute('SELECT * FROM '+name)] for name in ('jobs','photos','audit','dispatch_sms_messages','dispatch_sms_presets','dispatch_sms_settings')}
             backup = sqlite3.connect(':memory:')
         with server.connect() as c:
             c.backup(backup)
@@ -187,6 +188,146 @@ class DispatchNotificationsTests(unittest.TestCase):
         backup.close()
         self.assertEqual(self.f.call('delete', self.job())[0], 200)
         self.assertEqual(len(self.entries()), 1)  # retained with historical job ID
+
+    def preview(self, event, **extra):
+        code, info = self.f.call('dispatch-notifications/preview', dict(job_id=self.job_id, event=event, **extra))
+        self.assertEqual(code, 200, info)
+        return info
+
+    def reviewed_send(self, info, key='reviewed-request-0001', **extra):
+        payload = dict(event=info['event'], message_version=info['message_version'],
+                       resend=info['confirmation_required'], confirm_id=info['confirm_id'])
+        if info['event'] == 'custom':
+            payload['custom_message'] = info['message']
+        payload.update(extra)
+        return self.send(key, **payload)
+
+    def preset(self, name='Arrival delayed', message='Hi {customer}, your {type} is delayed.'):
+        code, info = self.f.call('dispatch-notifications/presets', dict(action='add', name=name, message=message))
+        self.assertEqual(code, 200, info)
+        return next(p for p in info['presets'] if p['name'] == name)
+
+    def test_both_automatic_messages_once_across_toggles_restart_and_wording_changes(self):
+        self.enable()
+        for milestone in ('In Route / In Progress', 'Completed'):
+            self.assertEqual(self.status(milestone)[0], 200)
+            self.assertTrue(server.dispatch_sms_process_one())
+        self.enable(on_way_message='Changed wording for {customer}', completed_message='A new thank you, {customer}')
+        server.init()
+        with patch.object(server, 'STOPPING', True):
+            server.dispatch_sms_worker()
+        for _ in range(3):
+            for milestone in ('Scheduled', 'In Route / In Progress', 'Completed'):
+                self.assertEqual(self.status(milestone)[0], 200)
+                self.assertFalse(server.dispatch_sms_process_one())
+        self.assertEqual(self.sender.send.call_count, 2)
+        self.assertEqual([(x['event'], x['mode']) for x in self.entries()], [('on_way', 'automatic'), ('completed', 'automatic')])
+
+    def test_failed_automatic_attempt_is_not_retried_by_status_changes(self):
+        self.enable()
+        self.sender.send.side_effect = TimeoutError('test-only')
+        self.status('In Route / In Progress');server.dispatch_sms_process_one()
+        self.status('Completed')
+        self.status('Scheduled');server.dispatch_sms_process_one()  # completion text now stale
+        self.assertEqual([x['status'] for x in self.entries()], ['unknown', 'failed'])
+        for milestone in ('In Route / In Progress', 'Completed'):
+            self.status(milestone)
+        self.assertEqual(len(self.entries()), 2)
+        self.assertFalse(server.dispatch_sms_process_one())
+        self.assertEqual(self.sender.send.call_count, 1)
+
+    def test_completed_snapshot_manual_thank_you_confirmation_and_retry(self):
+        self.enable();self.status('Completed');server.dispatch_sms_process_one()
+        info = self.snapshot()
+        self.assertEqual(info['title'], 'Text Thank You')
+        self.assertEqual(info['event'], 'completed')
+        self.assertIn('is complete', info['message'])
+        self.assertTrue(info['confirmation_required'])
+        self.assertEqual(self.reviewed_send(info, resend=False)[0], 409)
+        self.assertEqual(self.reviewed_send(info)[0], 200)
+        self.assertEqual(self.reviewed_send(info)[0], 200)
+        self.assertEqual(len(self.entries()), 2)
+        self.assertEqual(self.entries()[1]['event'], 'completed')
+        self.assertTrue(server.dispatch_sms_process_one())
+        self.status('Scheduled')
+        self.assertEqual(self.reviewed_send(info, key='another-request-0001')[0], 409)
+        self.status('Completed');self.assertFalse(server.dispatch_sms_process_one())
+
+    def test_preset_crud_stale_preview_and_history_survive_deletion(self):
+        p = self.preset()
+        event = 'preset:'+p['id']
+        info = self.preview(event)
+        self.assertEqual(info['message'], 'Hi Sample Customer, your pickup is delayed.')
+        updated = dict(p, action='edit', message='Hi {customer}, we will arrive a little later for your {type}.')
+        self.assertEqual(self.f.call('dispatch-notifications/presets', updated)[0], 200)
+        self.assertEqual(self.reviewed_send(info)[0], 409)  # must review changed wording
+        info = self.preview(event)
+        self.assertEqual(self.reviewed_send(info)[0], 200)
+        self.assertEqual(self.f.call('dispatch-notifications/presets', dict(p, action='delete'))[0], 409)
+        self.assertEqual(self.f.call('dispatch-notifications/presets', dict(p, revision=2, action='delete'))[0], 200)
+        self.assertEqual(self.f.call('dispatch-notifications/preview', dict(job_id=self.job_id, event=event))[0], 409)
+        # A retry of the already-accepted send remains safe even after preset deletion.
+        self.assertEqual(self.reviewed_send(info)[0], 200)
+        self.assertEqual(self.reviewed_send(info, key='another-request-0001')[0], 409)
+        server.init();server.dispatch_sms_process_one()
+        self.assertEqual(self.entries()[0]['message'], info['message'])
+        self.assertEqual(self.sender.send.call_count, 1)
+        replacement = self.preset()
+        self.assertNotEqual(replacement['id'], p['id'])
+
+    def test_custom_preview_exact_text_validation_permission_and_duplicate_guard(self):
+        text = 'Hi! We are at the side entrance.\nPlease call us. {literal}'
+        for bad in ('', '  ', 'x'*1001, 123, 'bad\0text'):
+            self.assertEqual(self.f.call('dispatch-notifications/preview', dict(job_id=self.job_id, event='custom', custom_message=bad))[0], 400)
+        info = self.preview('custom', custom_message=text)
+        self.assertEqual(info['message'], text)
+        self.assertEqual(self.entries(), [])  # preview is never a send
+        self.assertEqual(self.reviewed_send(info, custom_message='different text')[0], 409)
+        self.assertEqual(self.reviewed_send(info)[0], 200)
+        self.assertEqual(self.reviewed_send(info)[0], 200)
+        self.assertEqual(self.reviewed_send(info, key='another-request-0001')[0], 409)
+        server.dispatch_sms_process_one()
+        again = self.preview('custom', custom_message=text)
+        self.assertTrue(again['confirmation_required'])
+        self.assertEqual(self.reviewed_send(again, key='another-request-0001', resend=False)[0], 409)
+        self.assertEqual(self.reviewed_send(again, key='another-request-0001')[0], 200)
+        self.assertFalse(self.preview('custom', custom_message='A different message')['confirmation_required'])
+        employee = self.f.client('custom-permissions')
+        self.f.call('login', dict(name='Employee', password='testpassword'), employee)
+        grants = {key:False for key in server.PERMISSIONS}
+        self.f.call('admin/permissions', dict(name='Employee', grants=grants, can_create=False, see_requests=False))
+        for endpoint in ('preview', 'send', 'presets'):
+            self.assertEqual(self.f.call('dispatch-notifications/'+endpoint, dict(job_id=self.job_id, event='custom', custom_message=text), employee)[0], 403)
+        grants.update(view_schedule=True, text_contacts=True)
+        self.f.call('admin/permissions', dict(name='Employee', grants=grants, can_create=False, see_requests=False))
+        code, preview = self.f.call('dispatch-notifications/preview', dict(job_id=self.job_id, event='custom', custom_message='Driver message'), employee)
+        self.assertEqual(code, 200)
+        self.assertEqual(self.f.call('dispatch-notifications/send', dict(job_id=self.job_id, revision=preview['revision'], event='custom', custom_message=preview['message'], message_version=preview['message_version'], request_id='driver-request-00001'), employee)[0], 200)
+        self.assertEqual(self.f.call('dispatch-notifications/presets', client=employee)[0], 403)
+
+    def test_manual_other_messages_do_not_consume_automatic_milestones(self):
+        self.enable();p=self.preset()
+        self.assertEqual(self.reviewed_send(self.preview('custom', custom_message='Gate code please?'))[0], 200)
+        server.dispatch_sms_process_one()
+        self.assertEqual(self.reviewed_send(self.preview('preset:'+p['id']), key='preset-request-00001')[0], 200)
+        server.dispatch_sms_process_one()
+        for milestone in ('In Route / In Progress', 'Completed'):
+            self.status(milestone);server.dispatch_sms_process_one()
+        self.assertEqual(self.sender.send.call_count, 4)
+        self.assertEqual(len([x for x in self.entries() if x['mode']=='automatic']), 2)
+        self.assertEqual(self.reviewed_send(self.preview('completed'), key='preset-request-00001')[0], 409)
+
+    def test_preset_validation_and_customer_phone_recheck(self):
+        p=self.preset()
+        for fields in ({'name':''}, {'name':'x'*81}, {'message':'{unsupported}'}, {'message':''}):
+            self.assertEqual(self.f.call('dispatch-notifications/presets', dict(p, action='edit', **fields))[0], 400)
+        self.assertEqual(self.f.call('dispatch-notifications/presets', dict(p, action='add'))[0], 400)
+        info=self.preview('preset:'+p['id'])
+        self.assertEqual(self.reviewed_send(info)[0], 200)
+        self.f.call('save', dict(self.job(), phone='2285550101'))
+        server.dispatch_sms_process_one()
+        self.assertEqual(self.entries()[0]['status'], 'failed')
+        self.sender.send.assert_not_called()
 
 
 if __name__ == '__main__':
