@@ -4,6 +4,7 @@ import tempfile,time,traceback
 from pathlib import Path
 import webview
 from office_desktop import office_window
+from test_native_window_helpers import check_desktop_window, native_state, wait_native_state
 from test_update_coordination import CoordinatorFixture
 
 def run():
@@ -21,24 +22,26 @@ def run():
   try:
    assert w.events.loaded.wait(90), 'WebView2 did not initialize within 90 seconds'
    wait("document.querySelector('#login') && typeof officeAction==='function'")
-   w.show()
-   assert not w.events.maximized.is_set(), 'Login should start at the normal window size'
+   check_desktop_window(w)
+   w.minimize();wait_native_state(w,'Minimized')
    w.evaluate_js("document.querySelector('#login [name=name]').value='Admin';document.querySelector('#login [name=password]').value='wrong-test-password';document.querySelector('#login').requestSubmit()")
    wait("document.querySelector('#authError').textContent.length>0")
-   assert not w.events.maximized.is_set(), 'Failed sign-in must not maximize OFFICE'
+   assert native_state(w)['state']=='Minimized', 'Failed sign-in must not undo Minimize'
    w.evaluate_js("document.querySelector('#login [name=name]').value='Admin';document.querySelector('#login [name=password]').value='testpassword';document.querySelector('#login').requestSubmit()")
    wait("document.querySelector('#officeTiles [data-office-category=staff]') && document.querySelector('#officeTiles [data-office-category=accounts]')")
-   assert w.events.maximized.wait(5), 'Successful sign-in should maximize OFFICE'
+   assert native_state(w)['state']=='Minimized', 'Successful sign-in must not undo Minimize'
+   w.restore();wait_native_state(w,'Maximized')
    wait("document.querySelector('#nativeTerminalForm')")
    w.evaluate_js("document.querySelector('#nativeTerminalForm').requestSubmit()")
    wait("document.querySelector('#nativeTerminalStatus').textContent.includes('Registered') && !document.querySelector('#nativeTerminalSetup').open")
-   w.restore();w.events.maximized.clear()
+   w.restore()
    w.evaluate_js('boot()');time.sleep(.3)
-   assert not w.events.maximized.is_set(), 'Refreshing OFFICE must not override a manually restored window'
+   assert native_state(w)['state']=='Maximized', 'Refresh must keep OFFICE at desktop size'
    w.evaluate_js("document.querySelector('#signOut').click()")
    wait("!document.querySelector('#auth').hidden")
    w.evaluate_js("document.querySelector('#login [name=name]').value='Admin';document.querySelector('#login [name=password]').value='testpassword';document.querySelector('#login').requestSubmit()")
-   assert w.events.maximized.wait(5), 'A new sign-in should maximize OFFICE again'
+   wait("user && document.querySelector('#auth').hidden && document.querySelector('#officeTiles [data-office-category=staff]')")
+   assert native_state(w)['state']=='Maximized', 'A new sign-in keeps the same desktop-sized window'
    w.evaluate_js("officeAction('users')")
    wait("document.querySelector('#officeUserRows').textContent.includes('Employee')")
    w.evaluate_js("let field=document.querySelector('#officeAddUser [name=name]');field.value='Unsaved sample';field.dispatchEvent(new Event('input',{bubbles:true}))")
@@ -54,7 +57,7 @@ def run():
  try:
   webview.start(test,gui='edgechromium',debug=False,private_mode=True,storage_path=str(Path(tmp.name)/'webview'))
   if errors:raise AssertionError(errors[0])
-  print('PASS native OFFICE sign-in maximizes, failed sign-in stays normal, manual restore is respected, shared users and unsaved-work close protection')
+  print('PASS OFFICE desktop size before login, restore disabled, minimize preserved across login, shared users and unsaved-work close protection')
  finally:
   f.close()
   for _ in range(30):

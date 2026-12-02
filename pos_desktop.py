@@ -6,17 +6,23 @@ from tkinter import messagebox
 
 from pos_updater import VERSION
 from desktop_connection import server_url, connect_before_open
+from desktop_window import desktop_window
 
-def open_pos(address,store,setup=False):
- import webview
+def pos_window(address,store,setup=False,hidden=False):
  from pos_kiosk import KioskBridge
  address=server_url(address)
  bridge=KioskBridge(store,address)
- window=webview.create_window('CoastYouth Retail DESK',address+'/pos?kiosk=1'+('&setup=1' if setup else ''),js_api=bridge,fullscreen=True,frameless=True,easy_drag=False,resizable=False,confirm_close=False)
+ window=desktop_window('CoastYouth Retail DESK',address+'/pos?kiosk=1'+('&setup=1' if setup else ''),js_api=bridge,hidden=hidden,confirm_close=False)
  bridge._window=window
+ window._kiosk_bridge=bridge
  window.events.closing+=bridge._closing
  window.events.loaded+=bridge._focus_pin_ready
  window.events.shown+=bridge._focus_pin_ready
+ return window
+
+def open_pos(address,store,setup=False):
+ import webview
+ pos_window(address,store,setup=setup)
  webview.settings['OPEN_DEVTOOLS_IN_DEBUG']=False
  webview.start(gui='edgechromium',debug=False,private_mode=False,storage_path=str(store.path.parent/'webview'))
 
@@ -43,12 +49,13 @@ def main():
   # Exercise the packaged WebView2 runtime, not just the configuration dialog.
   import webview,tempfile,time
   failures=[]
-  window=webview.create_window('POS startup check',html='<html><body>POS startup check</body></html>',hidden=True,fullscreen=True,frameless=True,resizable=False)
+  window=desktop_window('POS startup check',html='<html><body>POS startup check</body></html>',hidden=True)
   def check():
    try:
     if not window.events.loaded.wait(20):raise RuntimeError('WebView2 did not load')
     assert window.evaluate_js('1+1')==2
-    assert window.fullscreen and window.frameless and not window.resizable
+    assert window.maximized and not window.frameless and not window.resizable
+    assert window._desktop_layout.ready
    except Exception as e:failures.append(str(e))
    finally:window.destroy()
   try:webview.start(check,gui='edgechromium',private_mode=True)

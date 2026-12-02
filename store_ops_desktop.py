@@ -10,6 +10,7 @@ VERSION = "1.8.0"
 DEFAULT_SERVER = "https://operations.coastyfc.com"
 
 from desktop_connection import server_url, connect_before_open
+from desktop_window import desktop_window
 
 class CloseGuard:
     def __init__(self, window, address=None):
@@ -70,9 +71,8 @@ class CloseGuard:
             self.checking = False
 
 def ops_window(address, hidden=False):
-    import webview
     guard = CloseGuard(None,server_url(address))
-    window = webview.create_window(TITLE, server_url(address) + "/", js_api=guard, width=1366, height=900, min_size=(900, 650), hidden=hidden)
+    window = desktop_window(TITLE, server_url(address) + "/", js_api=guard, hidden=hidden)
     guard._window=window
     window.events.closing += guard.closing
     window._ops_guard = guard
@@ -107,11 +107,12 @@ def main():
         from desktop_update_security import update_ssl_context
         update_ssl_context()
         errors = []
-        window = webview.create_window(TITLE, html="<html><body>STORE OPS</body></html>", hidden=True)
+        window = desktop_window(TITLE, html="<html><body>STORE OPS</body></html>", hidden=True)
         def check():
             try:
                 if not window.events.loaded.wait(20): raise RuntimeError("STORE OPS did not load")
                 assert window.evaluate_js("1+1") == 2
+                assert window._desktop_layout.ready and window.maximized and not window.resizable
             except Exception as exc: errors.append(str(exc))
             finally: window.destroy()
         webview.start(check, gui="edgechromium", private_mode=True)

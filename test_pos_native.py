@@ -2,7 +2,9 @@
 import os,tempfile,time,traceback
 from pathlib import Path
 import webview
-from pos_kiosk import KioskStore,KioskBridge
+from pos_kiosk import KioskStore
+from pos_desktop import pos_window
+from test_native_window_helpers import check_desktop_window
 from test_update_coordination import CoordinatorFixture
 
 def run():
@@ -11,11 +13,7 @@ def run():
  f=CoordinatorFixture();tmp=tempfile.TemporaryDirectory();errors=[]
  os.environ['APPDATA']=tmp.name
  store=KioskStore(Path(tmp.name)/'settings.json');origin=f'http://127.0.0.1:{f.port}'
- bridge=KioskBridge(store,origin)
- w=webview.create_window('POS isolated native test',origin+'/pos?kiosk=1',js_api=bridge,hidden=True,fullscreen=True,frameless=True,easy_drag=False,resizable=False)
- bridge._window=w;w.events.closing+=bridge._closing
- w.events.loaded+=bridge._focus_pin_ready
- w.events.shown+=bridge._focus_pin_ready
+ w=pos_window(origin,store,hidden=True);bridge=w._kiosk_bridge
  w.events.loaded+=lambda:print('Native page loaded',flush=True)
  def wait(js):
   for _ in range(100):
@@ -33,7 +31,7 @@ def run():
    wait("window.pywebview && document.querySelector('#posExitButton') && !document.querySelector('#posExitButton').hidden")
    wait("window.deskPinReady && window.deskPinReady() && document.activeElement===document.querySelector('#deskPinForm [name=pin]')")
    assert bridge.focus_pin().get('focused')
-   assert w.fullscreen and w.frameless and not w.resizable
+   check_desktop_window(w)
    w.evaluate_js("document.querySelector('#login [name=name]').value='Admin';document.querySelector('#login [name=password]').value='testpassword';document.querySelector('#login').requestSubmit()")
    wait("document.querySelector('#kioskSetupDialog').open")
    w.evaluate_js("document.querySelector('#kioskPasscodeForm [name=code]').value='123456';document.querySelector('#kioskPasscodeForm [name=confirm]').value='123456';document.querySelector('#kioskPasscodeForm').requestSubmit()")
@@ -69,7 +67,7 @@ def run():
  try:
   webview.start(test,gui='edgechromium',debug=False,private_mode=True,storage_path=str(Path(tmp.name)/'webview'))
   if errors:raise AssertionError(errors[0])
-  print('PASS real WebView2 fullscreen, first setup, close veto, admin passcode change, Operations roundtrips and dirty-work exit guard')
+  print('PASS DESK fixed desktop size, minimize/restore, first setup, close veto, admin passcode change, Operations roundtrips and dirty-work exit guard')
  finally:
   f.close()
   # WebView2 subprocesses can retain cache handles briefly after the window closes.

@@ -4,6 +4,7 @@ import tempfile, time, traceback
 from pathlib import Path
 import webview
 from store_ops_desktop import ops_window
+from test_native_window_helpers import check_desktop_window
 from test_update_coordination import CoordinatorFixture
 from test_request_photos_ui import seed_photos
 from unittest.mock import patch
@@ -26,6 +27,7 @@ def run():
         try:
             assert w.events.loaded.wait(90), 'WebView2 did not initialize within 90 seconds'
             wait('typeof hasUnfinishedWork === "function" && document.querySelector("#login")')
+            check_desktop_window(w)
             assert not w.evaluate_js('!!document.querySelector(".posNativeToolbar")')
             w.evaluate_js("document.querySelector('#login [name=name]').value='Admin';document.querySelector('#login [name=password]').value='testpassword';document.querySelector('#login').requestSubmit()")
             wait('typeof user !== "undefined" && user && user.admin')
@@ -56,7 +58,7 @@ def run():
     try:
         webview.start(test, gui='edgechromium', debug=False, private_mode=True, storage_path=str(Path(tmp.name)/'webview'))
         if errors: raise AssertionError(errors[0])
-        print('PASS native STORE OPS login, authenticated photo preview, full web app, unsaved-work close guard')
+        print('PASS STORE OPS fixed desktop size, minimize/restore, login, authenticated photo preview and unsaved-work close guard')
     finally:
         f.close()
         for _ in range(30):

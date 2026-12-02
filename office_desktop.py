@@ -2,6 +2,7 @@
 import json,os,sys,threading
 from pathlib import Path
 from desktop_connection import server_url, connect_before_open
+from desktop_window import desktop_window
 VERSION='1.22.0'
 
 def save_connection(settings,address):
@@ -10,38 +11,12 @@ def save_connection(settings,address):
  return url
 
 class OfficeBridge:
- def __init__(self,address=None):self._window=None;self._exiting=False;self._checking=False;self._address=address;self._kiosk=None;self._signed_in=False;self._sign_in_lock=threading.Lock();self._connection_lock=threading.Lock()
+ def __init__(self,address=None):self._window=None;self._exiting=False;self._checking=False;self._address=address;self._kiosk=None;self._connection_lock=threading.Lock()
  def _trusted(self):
   from urllib.parse import urlsplit
   if not self._window:return False
   actual=urlsplit(self._window.get_current_url());expected=urlsplit(self._address)
   return (actual.scheme,actual.netloc)==(expected.scheme,expected.netloc) and actual.path in ('/office','/office/')
- def office_session_changed(self):
-  if not self._trusted():return {'error':'Open the configured OFFICE server.'}
-  try:
-   with self._sign_in_lock:
-    signed_in=self._window.evaluate_js('typeof user !== "undefined" && !!user && document.getElementById("auth")?.hidden === true') is True
-    if signed_in and not self._signed_in:self._window.maximize()
-    self._signed_in=signed_in
-   return {'ok':True}
-  except Exception as e:return {'error':str(e)}
- def _watch_sign_in(self):
-  if not self._trusted():return
-  # Watch the existing login view, including restored sessions on older servers.
-  # Only maximize on a sign-in transition; staff can restore/resize afterward.
-  self._window.run_js("""(()=>{
-   if(window.__officeSignInObserver)window.__officeSignInObserver.disconnect();
-   let previous;
-   const changed=()=>{
-    const signedIn=typeof user!=='undefined'&&!!user&&document.getElementById('auth')?.hidden===true;
-    if(previous===signedIn||!window.pywebview?.api?.office_session_changed)return;
-    previous=signedIn;
-    window.pywebview.api.office_session_changed().then(r=>{if(r?.error)previous=undefined;}).catch(()=>{previous=undefined;});
-   };
-   window.__officeSignInObserver=new MutationObserver(changed);
-   window.__officeSignInObserver.observe(document.getElementById('auth')||document.body,{attributes:true,childList:true,subtree:true});
-   window.addEventListener('pywebviewready',changed,{once:true});changed();
-  })();""")
  def terminal_info(self):
   info=self.office_update_info();return {**info,'app':'office'}
  def connection_preferences(self,value=None):
@@ -109,9 +84,8 @@ def office_window(address,storage,hidden=False,setup=False):
  import webview
  webview.settings['ALLOW_DOWNLOADS']=True
  bridge=OfficeBridge(server_url(address))
- window=webview.create_window('CoastYouth Retail OFFICE',server_url(address)+'/office'+('?setup=1' if setup else ''),js_api=bridge,width=1366,height=900,min_size=(1000,700),hidden=hidden)
+ window=desktop_window('CoastYouth Retail OFFICE',server_url(address)+'/office'+('?setup=1' if setup else ''),js_api=bridge,hidden=hidden)
  bridge._window=window;window.events.closing+=bridge._closing
- window.events.loaded+=bridge._watch_sign_in
  return window
 
 def main():
@@ -122,11 +96,12 @@ def main():
  if '--smoke-test' in sys.argv:
   from desktop_update_security import update_ssl_context
   update_ssl_context()
-  errors=[];window=webview.create_window('OFFICE startup check',html='<html><body>OFFICE</body></html>',hidden=True)
+  errors=[];window=desktop_window('OFFICE startup check',html='<html><body>OFFICE</body></html>',hidden=True)
   def check():
    try:
     if not window.events.loaded.wait(20):raise RuntimeError('OFFICE did not load')
     assert window.evaluate_js('1+1')==2
+    assert window._desktop_layout.ready and window.maximized and not window.resizable
    except Exception as e:errors.append(str(e))
    finally:window.destroy()
   webview.start(check,gui='edgechromium',private_mode=True)
