@@ -193,6 +193,10 @@ jobs:
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_ops_settings_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
+      - run: python test_office_roles_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
+      - run: python test_office_employee_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_dispatch_notifications_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_mobiz_setup_ui.py

@@ -432,6 +432,33 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
 #officeOpsSettings .dispatchPresetList button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:14px;overflow-wrap:anywhere;background:var(--rt-surface,#fff);color:var(--rt-text,#19334a);border:1px solid var(--rt-border,#bdcddd)}
 #officeOpsSettings .dispatchPresetList button[aria-pressed=true]{outline:3px solid var(--rt-accent,#245c8e);outline-offset:-3px;background:var(--rt-bg,#e6edf4)}
 .dispatchPresetList span{font-size:14px;white-space:pre-wrap}
+.officeRolesSettings .opsSettingsGrid{grid-template-columns:minmax(0,1fr) 250px}
+.officeRoleWorkspace{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;align-items:start;min-width:0}
+.officeRoleDirectory,#officeRoleForm{background:var(--rt-surface,#fff);border:1px solid var(--rt-border,#bdcddd);border-radius:12px;min-width:0}
+.officeRoleDirectory{padding:18px;position:sticky;top:0}.officeRoleDirectoryTitle{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:18px}.officeRoleDirectoryTitle h3{margin:0!important}
+.officeRoleList{display:grid;gap:10px;margin:16px 0;max-height:480px;overflow:auto;padding:3px}
+#officeOpsSettings .officeRoleList button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;text-align:left;background:var(--rt-surface,#fff);color:var(--rt-text,#19334a);border:1px solid var(--rt-border,#bdcddd);overflow-wrap:anywhere}
+#officeOpsSettings .officeRoleList button[aria-pressed=true]{outline:3px solid var(--rt-accent,#245c8e);outline-offset:-3px;background:var(--rt-bg,#e6edf4)}
+.officeRoleList span,.officeRoleTotal{font-size:13px;color:var(--rt-muted,#405b70)}
+.officeRoleFilters{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px}.officeRoleBulk{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--rt-border,#bdcddd);margin-bottom:20px}.officeRoleBulk>p{font-size:13px;color:var(--rt-muted,#405b70)}
+.officePermissionGroup{margin:22px 0}.officePermissionGroup h4{margin:0 0 12px;font-size:16px}.officePermissionGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#officeOpsSettings .officePermissionRow{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:14px;margin:0;border:1px solid var(--rt-border,#bdcddd);border-radius:8px;background:var(--rt-surface,#fff);font-weight:400;min-height:76px;box-sizing:border-box}
+.officePermissionRow strong{font-size:14px;line-height:1.5;overflow-wrap:anywhere}.officePermissionRow small{display:block;margin-top:6px}.officePermissionControl{display:flex;flex-direction:column;align-items:center;gap:6px;flex:0 0 62px;font-size:12px;color:var(--rt-muted,#405b70)}
+#officeOpsSettings .officePermissionControl input{width:24px;height:24px;min-height:24px;margin:0;padding:0;accent-color:var(--rt-accent,#245c8e)}
+@media(max-width:1500px){.officeRolesSettings .opsSettingsGrid{grid-template-columns:minmax(0,1fr)}.officeRolesSettings .opsSettingsHelp{display:grid;grid-template-columns:1fr 2fr;gap:12px 20px}.officeRolesSettings .opsSettingsHelp>*{margin:0}}
+@media(max-width:900px){.officeRoleWorkspace{grid-template-columns:1fr}.officeRoleDirectory{position:static}.officeRoleList{max-height:220px}.officePermissionGrid{grid-template-columns:1fr}}
+@media(max-width:600px){.officeRoleFilters,.officeRolesSettings .opsSettingsHelp{grid-template-columns:1fr}.officeRolesSettings .opsSettingsHelp p{margin-bottom:16px}.officeRoleBulk .opsButtons{margin:4px 0 14px}}
+.officeEmployeeSettings .opsSettingsGrid{grid-template-columns:minmax(0,1fr) 250px}
+.officeEmployeeEditor{min-width:0;background:var(--rt-surface,#fff);border:1px solid var(--rt-border,#bdcddd);border-radius:12px}
+.officeEmployeeEditor form{border-top:1px solid var(--rt-border,#bdcddd)}.officeEmployeeEditor .opsSaveBar{border-radius:0}
+.officeEmployeeEditor h4{font-size:17px;margin:0 0 22px}
+.officeEmployeeFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
+.officeEmployeeTabs{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+#officeOpsSettings .officeEmployeeTabs button[aria-pressed=true]{background:var(--rt-accent,#245c8e);color:var(--rt-accent-text,#fff);border-color:var(--rt-accent,#245c8e)}
+#officeOpsSettings .officePermissionRow>input[type=checkbox]{flex:0 0 24px;width:24px;height:24px;min-height:24px;padding:0;margin:0;accent-color:var(--rt-accent,#245c8e)}
+.officeEmployeeEditor fieldset{border:1px solid var(--rt-border,#bdcddd);border-radius:8px;padding:18px;margin:18px 0}
+@media(max-width:1500px){.officeEmployeeSettings .opsSettingsGrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.officeEmployeeFields{grid-template-columns:1fr}}
 @media(max-width:650px){.opsColorGrid,.opsSummaryCards{grid-template-columns:1fr}#officeOpsSettings .opsFormBody,.opsManualBackup{padding:18px}.opsSaveBar{padding:14px;gap:8px}.opsSaveBar p{flex-basis:100%}.opsInlineForm button{flex:1}.opsTableWrap table{min-width:500px}}
 
 /* END OFFICE OPS SETTINGS */

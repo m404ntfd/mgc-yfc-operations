@@ -22,9 +22,9 @@ try:
   p.goto(url+'/office');p.locator('#login [name=name]').fill('Admin');p.locator('#login [name=password]').fill('testpassword');p.locator('#login button').click();expect(office_setting(p,'reports')).to_be_visible()
   office_setting(p,'report-center').click();expect(p.locator('.rrStatus')).to_contain_text('Net sales exclude');p.screenshot(path=str(out/'Next-OFFICE-Analysis.png'))
   p.locator('.rrFilters [name=kind]').select_option('cash');p.locator('.rrFilters button').first.click();expect(p.locator('.rrTable')).to_contain_text('100.54')
-  p.locator('#officeBack').click();office_setting(p,'users').click();p.locator('#officeUserRows tr').filter(has_text='Employee').get_by_role('button',name='Edit user').click();expect(p.locator('.officeUserWizard')).to_be_visible();p.screenshot(path=str(out/'Next-OFFICE-User.png'))
-  p.locator('[data-user-pane="2"]').click();expect(p.locator('#officeContactDetails')).to_be_visible();p.locator('#officeContactDetails [name=city]').fill('Mobile');p.locator('#officeContactDetails button').click();expect(p.locator('#officeUserSaveStatus')).to_contain_text('saved');p.screenshot(path=str(out/'Next-OFFICE-Personal.png'))
-  p.evaluate("document.querySelector('.officeUserWizard').close()");p.locator('#officeBack').click();office_setting(p,'labor-reports').click();expect(p.locator('.rrTable')).to_contain_text('Employee');p.screenshot(path=str(out/'Next-OFFICE-Labor.png'))
+  p.locator('#officeBack').click();office_setting(p,'users').click();p.locator('#officeUserRows tr').filter(has_text='Employee').get_by_role('button',name='Edit user').click();expect(p.locator('#officeEmployeeIdentity')).to_be_visible();p.screenshot(path=str(out/'Next-OFFICE-User.png'))
+  expect(p.locator('#officeEmployeeContact')).to_be_visible();p.locator('#officeEmployeeContact [name=city]').fill('Mobile');p.locator('#officeEmployeeContact [data-ops-save]').click();expect(p.locator('#officeEmployeeContact [data-ops-status]')).to_contain_text('saved');p.screenshot(path=str(out/'Next-OFFICE-Personal.png'))
+  p.locator('#officeBack').click();office_setting(p,'labor-reports').click();expect(p.locator('.rrTable')).to_contain_text('Employee');p.screenshot(path=str(out/'Next-OFFICE-Labor.png'))
   p.goto(url);p.wait_for_timeout(300);
   if p.locator('#sectionChooserForm').is_visible():p.locator('#sectionChooserForm [name=section][value=print]').check();p.locator('#sectionChooserForm button').click()
 

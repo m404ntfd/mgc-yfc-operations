@@ -1,0 +1,21 @@
+# Native OFFICE employee and role settings — unpublished
+
+Requested December 2, 2026. Scope confirmed: the remaining Employee profiles & access and Roles & permissions pages should match OFFICE. The existing native Store Ops Settings pages were audited. Full timekeeping, receipt workspaces and separate onboarding work remain outside this redesign.
+
+## Implementation
+
+- OFFICE navigation routes `roles` and `user-setup` through the native settings renderer, without an Operations iframe. Legacy `/office#retail-roles` entry and the user directory's Edit user buttons reach the same native screens.
+- Roles: searchable directory, role name, assignment count, grouped/searchable permissions, enable/disable shown, Save/Discard and dirty-work protection. Filtering never changes stored access. Locked permissions remain intact for delegated role managers.
+- Employee profiles: searchable shared directory, Profile, Access, Work assignments and Password & PIN sections according to existing permissions. Login/legal names, contact details and display name have independent Save/Discard controls.
+- Role assignments and individual permissions continue using the existing shared APIs; changing to a role retains the prior individual permission record. Administrators retain full access. Personal fields and PIN controls remain restricted by their existing permissions.
+- Work assignments retain jobs, sites, primary choices and location checks. Password/PIN fields are cleared after saving and never retrieve an existing secret. Profile ID, timecard and reservation relationships are unchanged.
+- All settings use the current OFFICE theme, responsive fields, clear action bars and existing navigation. No migrations or authorization rule changes were introduced.
+
+## Validation
+
+- `test_office_roles_ui.py`: opening/filtering does not write roles; Save/Discard and navigation guards; preserving permissions outside the active filter; new role creation; assignment preservation; limited-role manager controls; stale-load cleanup; 20 theme/mode combinations and mobile layout.
+- `test_office_employee_ui.py`: contact and identity persistence, discarded edits, role assignment/removal, individual access, work assignments, PIN set/clear, password reset, display-name changes retaining profile ID, permission-limited views, native directory links and 20 theme/mode combinations. Synthetic open punches/breaks and operational history remain intact.
+- Existing OFFICE security/report, user-editor/report/PIN, native Store Ops Settings and role API/asset tests cover integration regressions. All tests use isolated data. No live employee records or credentials are accessed.
+- Previews: `output/preview/native-office-security/` (ignored by Git).
+
+This work and the preceding dispatch preset/custom-text refinement are local development changes; neither has been published yet. Complete populated release-upgrade/backup/rollback checks before publishing.

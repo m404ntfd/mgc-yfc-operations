@@ -71,7 +71,7 @@ if(officeMode){
  const priorAvailable=officeAvailableCards;
  officeAvailableCards=function(){return [...priorAvailable(),...opsCards.filter(c=>user&&(user.admin||c.grants.some(can)))];};
  const priorAction=officeAction;officeAction=async function(action){
-  const card=opsCards.find(c=>c.action===action);
+  const card=opsCards.find(c=>c.action===action)||(['roles','user-setup'].includes(action)?officeCards.find(c=>c.action===action):null);
   if(!navigationAllowed()||unfinished())return;
   officeOpsSettingsClose();
   if(!card)return priorAction(action);
