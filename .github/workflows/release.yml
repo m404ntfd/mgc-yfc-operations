@@ -190,6 +190,8 @@ jobs:
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_store_ops_management_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
+      - run: python test_office_ops_settings_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_manual_update_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_hr_browser_ui.py

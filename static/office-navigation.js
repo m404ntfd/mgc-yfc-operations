@@ -14,7 +14,7 @@ const officeNavigationSections=[
 ];
 const officeStoreSections=new Set(['products','sales','store']);
 const officeNavigationGroups=[
- {section:'ops-settings',id:'ops-administration',title:'Store Ops Settings',description:'These settings apply to the shared Operations server and all stores.',actions:['ops-page-colors','ops-backups','ops-updates','ops-recent-changes','ops-jobs','ops-vehicles','ops-receipts']},
+ {section:'ops-settings',id:'ops-administration',title:'Administration',description:'These settings apply to the shared Operations server and all stores.',actions:['ops-page-colors','ops-backups','ops-updates','ops-recent-changes','ops-jobs','ops-vehicles','ops-receipts']},
  {section:'accounting',id:'receipts',title:'Receipts & Accounting',description:'Use the shared Operations receipt records and accounting tools.',actions:['receipt-all','receipt-accounting']},
  {section:"giving",id:"giving",title:"Donor management",description:"Keep ministry giving separate from store sales.",actions:["giving-workspace"]},
  {section:'products',id:'items',title:'Items & pricing',description:'Create products, manage prices and receive donated stock.',actions:['catalog','bundles','availability','bulk-catalog','thrift-intake']},
@@ -68,25 +68,18 @@ if(officeMode){
  ].map(([key,title,description,grants])=>({action:'ops-'+key,title,description,grants,section:'ops-settings',icon:'⚙',keywords:'store ops operations global '+key}));
  const priorAvailable=officeAvailableCards;
  officeAvailableCards=function(){return [...priorAvailable(),...opsCards.filter(c=>user&&(user.admin||c.grants.some(can)))];};
- let opsFrame=null;
- const fitOps=()=>{if(opsFrame&&!opsFrame.hidden)opsFrame.style.height=Math.max(420,innerHeight-opsFrame.getBoundingClientRect().top-42)+'px';};
- addEventListener('resize',fitOps);
- const priorUnfinished=unfinished;unfinished=function(){return priorUnfinished()||!!opsFrame?.contentWindow?.hasUnfinishedWork?.();};
  const priorAction=officeAction;officeAction=async function(action){
   const card=opsCards.find(c=>c.action===action);
   if(!navigationAllowed()||unfinished())return;
-  if(opsFrame)opsFrame.hidden=true;
+  officeOpsSettingsClose();
   if(!card)return priorAction(action);
   if(!officeAvailableCards().some(c=>c.action===action)){posMessage('Your role does not have access to this setting.');return;}
   $('officeTiles').hidden=true;$('officeWork').hidden=false;$('officeWorkTitle').textContent=card.title;
   for(const child of $('officeWork').children)if(!['officeWorkTitle','officeBack'].includes(child.id)&&!child.contains($('officeWorkTitle')))child.hidden=true;
-  const src='/office-ops-settings#'+action.slice(4);
-  if(opsFrame&&opsFrame.getAttribute('src')!==src){opsFrame.remove();opsFrame=null;}
-  if(!opsFrame){opsFrame=document.createElement('iframe');opsFrame.id='officeOpsSettingsFrame';opsFrame.title='Store Ops Settings · '+card.title;opsFrame.src=src;$('officeWork').append(opsFrame);}
-  opsFrame.hidden=false;requestAnimationFrame(fitOps);
+  $('officeWork').classList.remove('officeReceiptTable');
+  await officeOpsSettingsOpen(card);
  };
- const priorHome=officeHome;officeHome=function(...args){if(unfinished()){posMessage('Save or discard your current changes first.');return;}if(opsFrame)opsFrame.hidden=true;return priorHome(...args);};
- new MutationObserver(()=>{if(!$('auth').hidden&&opsFrame){opsFrame.remove();opsFrame=null;}}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});
+ new MutationObserver(()=>{if(!$('auth').hidden)officeOpsSettingsClose();}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});
  officeCards.push({section:'system',title:'Server connection',description:'Set the connection timeout shared by DESK, OFFICE and STORE OPS.',icon:'↔',action:'connection-settings',permission:'admin',keywords:'timeout connection seconds server retry network offline'});
  officeSections.splice(0,officeSections.length,...officeNavigationSections);
  const labels={
@@ -147,6 +140,7 @@ if(officeMode){
  officeHome=function(section='home',group=''){
   if(!navigationAllowed())return;
   if(unfinished()){posMessage('Save or discard your current work before changing settings.');return;}
+  officeOpsSettingsClose();
   const legacy={hr:['staff','hr'],security:['staff','access'],timekeeping:['staff','timekeeping'],communications:['staff','communications']};
   [section,group]=legacy[section]||[section,group];
   officeSection=section;officeGroup=group;officeOpenedAction='';

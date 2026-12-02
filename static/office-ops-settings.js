@@ -1,0 +1,139 @@
+// Shared Operations settings, rendered directly in OFFICE with its current theme.
+let officeOpsSettingsView=null;
+function officeOpsSettingsClose(){
+ const view=officeOpsSettingsView;if(!view)return;
+ officeOpsSettingsView=null;clearInterval(view.timer);
+ for(const form of view.root.querySelectorAll('form'))changedForms.delete(form);
+ view.root.remove();
+}
+async function officeOpsSettingsOpen(card){
+ posMessage('');
+ const root=document.createElement('section');root.id='officeOpsSettings';
+ root.innerHTML=`<div class="opsScope">GLOBAL SETTINGS <span>Applies across all stores</span></div><p class="opsIntro">${esc(card.description)}</p><div class="opsSettingsContent" aria-busy="true"><p role="status">Loading settings…</p></div>`;
+ $('officeWork').append(root);
+ const view={root,card,timer:null};officeOpsSettingsView=view;
+ const alive=()=>officeOpsSettingsView===view&&!!user&&$('auth').hidden;
+ const content=root.querySelector('.opsSettingsContent');
+ const show=(body,help)=>{content.innerHTML=`<div class="opsSettingsGrid"><div class="opsSettingsMain">${body}</div><aside class="opsSettingsHelp">${help}</aside></div>`;};
+ const note=(title,text)=>`<h3>${esc(title)}</h3><p>${esc(text)}</p>`;
+ const actions='<div class="opsSaveBar"><button type="submit" class="primary" data-ops-save>Save changes</button><button type="button" data-ops-discard>Discard changes</button><p data-ops-status role="status" aria-live="polite">No unsaved changes.</p></div>';
+ function editor(form,save,message){
+  const status=form.querySelector('[data-ops-status]'),saveButton=form.querySelector('[data-ops-save]'),discard=form.querySelector('[data-ops-discard]');
+  let baseline,values,busy=false;
+  function capture(){values=[...form.elements].filter(e=>e.name).map(e=>[e,e.value,e.checked]);baseline=snapshot(form);for(const [e,v]of values)if(e.tagName==='TEXTAREA')e.defaultValue=v;}
+  function mark(){if(busy)return;const dirty=snapshot(form)!==baseline;if(dirty)changedForms.set(form,snapshot(form));else changedForms.delete(form);status.textContent=dirty?'Unsaved changes. Save or discard before leaving.':'No unsaved changes.';saveButton.disabled=discard.disabled=!dirty;}
+  capture();mark();form.addEventListener('input',mark);form.addEventListener('change',mark);
+  discard.onclick=()=>{if(busy)return;for(const [e,v,checked]of values){e.value=v;e.checked=checked;}form.dispatchEvent(new Event('input',{bubbles:true}));changedForms.delete(form);status.textContent='Changes discarded.';posMessage('Changes discarded.');};
+  form.onsubmit=async event=>{
+   event.preventDefault();if(busy||!form.reportValidity())return;
+   busy=true;const controls=[...form.querySelectorAll('input,select,textarea,button')].map(e=>[e,e.disabled]);controls.forEach(([e])=>e.disabled=true);status.textContent='Saving changes…';
+   try{await save();if(!alive())return;controls.forEach(([e,disabled])=>e.disabled=disabled);capture();changedForms.delete(form);saveButton.disabled=discard.disabled=true;status.textContent=message;posMessage(message);}
+   catch(error){if(alive()){controls.forEach(([e,disabled])=>e.disabled=disabled);changedForms.set(form,snapshot(form));saveButton.disabled=discard.disabled=false;status.textContent='Not saved. '+error.message;}}
+   finally{busy=false;}
+  };
+  return {mark};
+ }
+ try{
+  switch(card.action){
+   case 'ops-receipts':case 'ops-jobs':{
+    const receipts=card.action==='ops-receipts',path=receipts?'receipt-categories':'workforce/jobs';
+    const data=await api(path);if(!alive())return;
+    const values=receipts?(data.configured_categories||data.categories.filter(x=>x!=='Multiple Categories')):data.jobs;
+    show(`<form id="officeOpsListForm">${actions}<div class="opsFormBody"><h3>${receipts?'Receipt categories / codes':'Scheduling jobs'}</h3>${receipts?'<div class="opsIncluded"><strong>Multiple Categories</strong><span>Always included as the first upload option</span></div>':''}<label for="officeOpsNames">${receipts?'One category or code per line':'One job name per line'}</label><textarea id="officeOpsNames" name="names" rows="9" maxlength="20200">${esc(values.join('\n'))}</textarea><p class="opsHint" id="officeOpsCount"></p></div></form>`,receipts?note('Organize submitted receipts','These categories are available to employees when they upload receipts. Multiple Categories lets an authorized reviewer split the receipt into line items.')+note('Existing receipts stay intact','Changing this list does not change categories or amounts already saved on receipts. Review submissions in Accounting → All receipts.'):note('Used in employee scheduling','Assign these jobs to employees in Staff → Employee profiles & access → Work assignments.')+note('Keep existing assignments','A job used by an employee or a saved shift cannot be removed. The server checks this before saving.'));
+    const form=$('officeOpsListForm'),field=$('officeOpsNames');
+    const names=()=>[...new Set(field.value.split('\n').map(v=>v.trim()).filter(v=>v&&(!receipts||v!=='Multiple Categories')))];
+    const count=()=>{$('officeOpsCount').textContent=names().length+(receipts?' configured categories':' jobs');};form.addEventListener('input',count);count();
+    editor(form,async()=>{await api(receipts?'admin/receipt-categories':path,{[receipts?'categories':'jobs']:names()});},receipts?'Receipt categories saved.':'Scheduling jobs saved.');
+    break;
+   }
+   case 'ops-page-colors':{
+    const data=await api('page-colors');if(!alive())return;
+    const labels={dispatch:'Dispatch',paging:'Paging',receipts:'Receipts & accounting',print:'Dashboard & reports',settings:'Settings',signin:'Sign in'};
+    show(`<form id="officeOpsColorForm">${actions}<div class="opsFormBody"><div class="opsSectionHeading"><h3>Operations page colors</h3><button type="button" id="officeOpsDefaults">Restore defaults</button></div><div class="opsColorGrid">${Object.entries(data.pages).map(([name,colors])=>`<fieldset><legend>${esc(labels[name]||name)}</legend>${Object.entries({header:'Header / accent',light:'Light background',dark:'Dark background'}).map(([key,label])=>`<label>${label}<span class="opsColorValue"><input aria-label="${esc(labels[name]||name)} ${label}" type="color" name="${esc(name)}_${key}" value="${esc(colors[key])}"><output data-color-value="${esc(name)}_${key}">${esc(colors[key])}</output></span></label>`).join('')}</fieldset>`).join('')}</div></div></form>`,note('Shared page colors','These colors apply to STORE OPS pages for everyone. Header text automatically adjusts for contrast.')+note('Your OFFICE theme','OFFICE keeps your selected theme. Change your own theme in System → Appearance & themes.')+note('Preview before saving','Restore defaults loads the original colors into this form. Select Save changes to apply them, or Discard changes to keep the saved colors.'));
+    const form=$('officeOpsColorForm'),paint=()=>form.querySelectorAll('[data-color-value]').forEach(e=>e.textContent=form.elements[e.dataset.colorValue].value.toUpperCase());form.addEventListener('input',paint);paint();
+    const edit=editor(form,async()=>{const pages=Object.fromEntries(Object.keys(data.pages).map(name=>[name,Object.fromEntries(['header','light','dark'].map(key=>[key,form.elements[name+'_'+key].value]))]));await api('page-colors',{pages});},'Page colors saved for all stores.');
+    $('officeOpsDefaults').onclick=()=>{for(const [name,colors]of Object.entries(data.defaults))for(const [key,value]of Object.entries(colors))form.elements[name+'_'+key].value=value;paint();edit.mark();};
+    break;
+   }
+   case 'ops-backups':{
+    const data=await api('admin/backup-settings');if(!alive())return;
+    const cfg=data.config,status=data.status;
+    show(`<div class="opsSummaryCards"><div><span>Last backup</span><strong>${status?.verified?'Verified':status?.error?'Needs attention':'No verified backup recorded'}</strong><small>${esc(status?.at||'Create a backup to verify recovery.')}</small></div><div><span>Archived dispatch records</span><strong>${Number(data.journal?.records||0)}</strong><small>${Number(data.journal?.archives||0)} verified archives</small></div></div>${status?.error?`<p class="opsNotice">${esc(status.error)}</p>`:''}<form id="officeOpsBackupForm">${actions}<fieldset class="opsFormBody" ${can('backup_settings')?'':'disabled'}><h3>Backup & archive settings</h3><label>Backup folder on the Operations server<input name="folder" value="${esc(cfg.folder||'')}" placeholder="Full folder path on the server computer"></label><label class="opsCheck"><input type="checkbox" name="enabled" ${cfg.enabled?'checked':''}> Enable automatic backups</label><label class="opsCheck"><input type="checkbox" name="journal_enabled" ${cfg.journal_enabled?'checked':''}> Archive completed dispatch records</label><label>Days before completed records are archived<input type="number" name="journal_days" min="1" max="3650" step="1" required value="${Number(cfg.journal_days||30)}"></label></fieldset></form>${can('create_backups')?'<div class="opsManualBackup"><h3>Create a verified backup</h3><p>Save setting changes before creating a backup.</p><button type="button" id="officeOpsBackupNow">Create backup now</button><p id="officeOpsBackupResult" role="status"></p></div>':''}`,note('One shared server','The folder is on the Operations server, even when OFFICE is running on another computer. Use a folder outside the application and its data folder.')+note('Verified before archiving','Records are archived only after a complete backup and successful read-back checks. Historical reports remain available.')+note('Cloud copies','If this folder is in OneDrive, confirm that OneDrive has finished syncing on the server.')+(data.journal?.status?.error?note('Archive status',data.journal.status.error):''));
+    const form=$('officeOpsBackupForm');
+    if(can('backup_settings'))editor(form,async()=>{await api('admin/backup-settings',{folder:form.elements.folder.value.trim(),enabled:form.elements.enabled.checked,journal_enabled:form.elements.journal_enabled.checked,journal_days:Number(form.elements.journal_days.value)});},'Backup settings saved.');
+    else form.querySelector('.opsSaveBar').remove();
+    const button=$('officeOpsBackupNow');if(button)button.onclick=async()=>{
+     if(unfinished()){posMessage('Save or discard your current changes before creating a backup.');return;}
+     button.disabled=true;$('officeOpsBackupResult').textContent='Creating and verifying the backup…';
+     try{const result=await api('admin/backup-now',{});if(alive())$('officeOpsBackupResult').textContent=result.verified?'Backup created and verified.':'Backup request completed.';}
+     catch(error){if(alive())$('officeOpsBackupResult').textContent=error.message;}finally{if(alive())button.disabled=false;}
+    };
+    break;
+   }
+   case 'ops-vehicles':{
+    const data=await api('vehicles');if(!alive())return;
+    show('<div class="opsFormBody"><h3>Add a dispatch vehicle</h3><form id="officeOpsVehicleForm"><div class="opsInlineForm"><label>Vehicle name<input name="name" maxlength="80" required placeholder="For example, Truck 2"></label><button type="submit" class="primary">Add vehicle</button><button type="button" data-discard-vehicle>Discard</button></div><p data-vehicle-status role="status"></p></form><h3>Available vehicles</h3><ul class="opsNameList" id="officeOpsVehicleList"></ul></div>',note('Used by dispatch','These vehicles are available when scheduling pickups and deliveries.')+note('Existing appointments','Adding a vehicle keeps all current and historical vehicle assignments intact.'));
+    const list=$('officeOpsVehicleList'),form=$('officeOpsVehicleForm'),field=form.elements.name,status=form.querySelector('[data-vehicle-status]');
+    const names=[...data.vehicles],render=()=>{list.innerHTML=names.map(name=>`<li><span aria-hidden="true">▰</span> ${esc(name)}</li>`).join('')||'<li>No vehicles added yet.</li>';};render();
+    form.querySelector('[data-discard-vehicle]').onclick=()=>{form.reset();status.textContent='Changes discarded.';posMessage('Changes discarded.');};
+    form.oninput=()=>{if(!field.value)changedForms.delete(form);};
+    form.onsubmit=async event=>{
+     event.preventDefault();const name=field.value.trim();if(!name)return;const buttons=[...form.querySelectorAll('button,input')];buttons.forEach(e=>e.disabled=true);
+     try{await api('vehicle',{name});if(!alive())return;names.push(name);names.sort();render();form.reset();changedForms.delete(form);status.textContent='Vehicle added.';}
+     catch(error){if(alive()){status.textContent='Not added. '+error.message;changedForms.set(form,name);}}finally{if(alive())buttons.forEach(e=>e.disabled=false);}
+    };
+    break;
+   }
+   case 'ops-recent-changes':{
+    show('<div class="opsFormBody"><div class="opsSectionHeading"><h3>Recent activity</h3><button type="button" id="officeOpsAuditRefresh">Refresh</button></div><label>Find a change<input type="search" id="officeOpsAuditSearch" placeholder="Search user, action or date"></label><p id="officeOpsAuditStatus" role="status"></p><div class="opsTableWrap"><table><thead><tr><th>Date & time</th><th>User</th><th>Change</th></tr></thead><tbody id="officeOpsAuditRows"></tbody></table></div></div>',note('Retained audit history','The latest 100 changes recorded by Operations appear here. This view is read-only.')+note('Across all stores','This activity is shared across the organization and is not limited by the store picker.'));
+    let rows=[];const render=()=>{const q=$('officeOpsAuditSearch').value.toLowerCase(),filtered=rows.filter(r=>[r.at,r.actor,r.action].some(v=>String(v).toLowerCase().includes(q)));$('officeOpsAuditRows').innerHTML=filtered.map(r=>`<tr><td>${esc(r.at.replace('T',' '))}</td><td>${esc(r.actor)}</td><td>${esc(r.action)}</td></tr>`).join('')||'<tr><td colspan="3">No matching changes.</td></tr>';$('officeOpsAuditStatus').textContent=`${filtered.length} of ${rows.length} recent changes`;};
+    const refresh=async()=>{const button=$('officeOpsAuditRefresh');button.disabled=true;try{const result=await api('audit');if(alive()){rows=result;render();}}catch(error){if(alive())$('officeOpsAuditStatus').textContent=error.message;}finally{if(alive())button.disabled=false;}};
+    $('officeOpsAuditSearch').oninput=render;$('officeOpsAuditRefresh').onclick=refresh;await refresh();break;
+   }
+   case 'ops-updates':await officeOpsUpdates(view,show,note,alive);break;
+  }
+ }catch(error){if(alive()){content.innerHTML=`<p role="alert">${esc(error.message)}</p><button type="button" data-ops-retry>Retry loading settings</button>`;content.querySelector('button').onclick=()=>{officeOpsSettingsClose();officeOpsSettingsOpen(card);};}}
+ finally{if(alive())content.setAttribute('aria-busy','false');}
+}
+
+async function officeOpsUpdates(view,show,note,alive){
+ const data=await api('updates');if(!alive())return;
+ let version=null,busy=false,unlockUntil=0;
+ show(`<div class="opsSummaryCards"><div><span>Operations server</span><strong>${esc(data.current)}</strong><small>Installed version</small></div><div><span>Last update</span><strong>${esc(data.last?.version||'No update recorded')}</strong><small>${esc(data.last?.error||data.last?.at||'')}</small></div></div><div class="opsFormBody"><h3>Check & coordinate an update</h3><p>Notify connected users and wait for their work to be saved before the server restarts.</p><div class="opsButtons">${can('check_updates')?'<button type="button" id="officeOpsCheckUpdate">Check for server update</button>':''}${can('install_updates')?'<button type="button" class="primary" id="officeOpsInstall" hidden>Notify users & update when ready</button>':''}</div><p id="officeOpsUpdateStatus" role="status">${data.launcher?'Ready to check for updates.':'Start the server with its launcher to enable update installation.'}</p><pre id="officeOpsReleaseNotes"></pre></div>${user.admin?'<div class="opsFormBody"><h3>Connected users</h3><p>Your current connection is excluded. Other active connections must finish their work before installation.</p><div id="officeOpsConnections" role="status">Loading connections…</div></div>':''}<details class="opsFormBody"><summary>Update source</summary><p>Repository: <strong id="officeOpsRepository">${esc(data.repository)}</strong></p>${can('configure_updates')?'<button type="button" id="officeOpsUnlock">Change update source…</button><form id="officeOpsRepoForm" hidden><label>Repository<input name="repository" required></label><div class="opsButtons"><button type="submit">Save update source</button><button type="button" data-cancel-repository>Discard</button></div><p data-repository-status role="status"></p></form>':''}</details>`,note('Shared server update','This updates Operations for all stores. Keep this page open while the update is coordinated. Saved operational data is retained.')+note('Updates on this computer','To check the OFFICE application itself, use Check for Update in Terminal setup.')+note('Before installing','Save or discard all open edits. Connected staff receive a notice and can finish their current tasks.'));
+ const install=$('officeOpsInstall'),check=$('officeOpsCheckUpdate'),status=$('officeOpsUpdateStatus');
+ if(check)check.onclick=async()=>{if(busy)return;busy=true;check.disabled=true;version=null;if(install)install.hidden=true;status.textContent='Checking for an update…';try{const result=await api('update-check',{});if(!alive())return;version=result.available?result.latest:null;status.textContent=version?`Version ${version} is available.`:`You are up to date (version ${result.current}).`;$('officeOpsReleaseNotes').textContent=result.notes||'';if(install){install.hidden=!version;install.disabled=!data.launcher;}}catch(error){if(alive())status.textContent=error.message;}finally{busy=false;if(alive())check.disabled=false;}};
+ if(install)install.onclick=async()=>{
+  if(busy||!version)return;if(unfinished()){posMessage('Save or discard your current work before requesting an update.');return;}
+  if(!confirm('Notify connected users, wait for their work to be saved, then install the Operations server update and restart?'))return;
+  busy=true;install.disabled=true;
+  try{flow=await api('update-flow/start',{version,ready:true});if(flow.receipt)sessionStorage.setItem('yfc-pos-update-receipt',flow.receipt);flowSeen=flow.id;showFlow(true);}
+  catch(error){if(alive())status.textContent=error.message;}finally{busy=false;if(alive())install.disabled=false;}
+ };
+ async function connections(){if(!alive()||!user.admin)return;try{const result=await api('admin/update-connections');if(alive())$('officeOpsConnections').innerHTML=`<p><strong>${Number(result.other_connections)} other active connection(s)</strong></p>`+(result.connections||[]).map(p=>`<div class="opsConnectionRow"><strong>${esc(p.name)}</strong><span>${esc(p.kind)} · ${p.current?'This connection':esc(p.status)}</span></div>`).join('');}catch(error){if(alive())$('officeOpsConnections').textContent=error.message;}}
+ await connections();if(!alive())return;view.timer=setInterval(connections,15000);
+ const unlock=$('officeOpsUnlock');if(!unlock)return;
+ const form=$('officeOpsRepoForm'),field=form.elements.repository,repoStatus=form.querySelector('[data-repository-status]');field.value=data.repository;
+ const lock=()=>{form.reset();field.value=data.repository;changedForms.delete(form);form.hidden=true;unlock.hidden=false;unlockUntil=0;};
+ form.querySelector('[data-cancel-repository]').onclick=lock;
+ unlock.onclick=()=>{
+  const dialog=document.createElement('dialog');dialog.className='opsUnlockDialog';dialog.innerHTML='<form><h2>Administrator approval</h2><p>Authorize one update source change, valid for five minutes.</p><label>Administrator username<input name="name" autocomplete="username" required></label><label>Administrator password<input name="password" type="password" autocomplete="current-password" required></label><p role="status"></p><div class="opsButtons"><button type="submit">Unlock</button><button type="button" data-close>Cancel</button></div></form>';
+  view.root.append(dialog);const approval=dialog.querySelector('form');dialog.onclose=()=>{approval.reset();changedForms.delete(approval);dialog.remove();};dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.showModal();
+  approval.onsubmit=async event=>{event.preventDefault();const payload=Object.fromEntries(new FormData(approval)),buttons=[...approval.querySelectorAll('button,input')];buttons.forEach(e=>e.disabled=true);try{await api('repository-unlock',payload);if(alive()){unlockUntil=Date.now()+300000;form.hidden=false;unlock.hidden=true;field.focus();repoStatus.textContent='Unlocked for one change, for up to five minutes.';}dialog.close();}catch(error){approval.querySelector('[role=status]').textContent=error.message;approval.elements.password.value='';}finally{buttons.forEach(e=>e.disabled=false);}};
+ };
+ form.onsubmit=async event=>{event.preventDefault();if(Date.now()>unlockUntil){repoStatus.textContent='Approval expired. Discard and unlock again.';return;}const repository=field.value.trim(),buttons=[...form.querySelectorAll('button,input')];buttons.forEach(e=>e.disabled=true);try{await api('update-config',{repository});if(!alive())return;data.repository=repository;$('officeOpsRepository').textContent=repository;version=null;if(install)install.hidden=true;$('officeOpsReleaseNotes').textContent='';status.textContent='Update source saved. Check again for updates.';lock();}catch(error){if(alive())repoStatus.textContent=error.message;}finally{buttons.forEach(e=>e.disabled=false);}};
+}
+
+// The existing shared update monitor retains readiness, reconnect and completion handling.
+// Add requester controls so OFFICE can cancel a waiting server update, just like OPS.
+if(officeMode){
+ const priorShowFlow=showFlow;
+ showFlow=function(...args){
+  priorShowFlow(...args);if(!flow)return;
+  let people=$('officeOpsUpdatePeople'),cancel=$('officeOpsCancelUpdate');
+  if(!people){people=document.createElement('div');people.id='officeOpsUpdatePeople';$('updateText').after(people);cancel=document.createElement('button');cancel.type='button';cancel.id='officeOpsCancelUpdate';cancel.textContent='Cancel update request';$('updateDone').before(cancel);}
+  people.hidden=!flow.requester;people.innerHTML=flow.requester?(flow.connections||[]).map(p=>`<p>${esc(p.name)} · ${esc(p.status)}</p>`).join(''):'';
+  cancel.hidden=!flow.requester||flow.phase!=='waiting';cancel.disabled=false;
+  if(flow.requester&&flow.active){$('updateMinimize').hidden=true;$('updateReady').hidden=true;$('updateText').textContent=flow.phase==='preparing'?'Downloading and verifying the update. Other users can finish their current tasks.':flow.phase==='applying'?'Everyone is ready. Installing and restarting the server…':`Waiting for ${Number(flow.waiting||0)} other active connection(s). Installation starts automatically when everyone is ready.`;}
+  cancel.onclick=async()=>{cancel.disabled=true;try{await api('update-flow/cancel',{id:flow.id});await pollFlow();}catch(error){$('updateText').textContent=error.message;}finally{cancel.disabled=false;}};
+ };
+}

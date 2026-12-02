@@ -32,10 +32,10 @@ def run():
    page.locator('#settingsTab').click();expect(page.locator('#settingsSubcategories')).not_to_contain_text('Page Colors')
    expect(page.locator('#settingsSubcategories')).not_to_contain_text('Backups');expect(page.locator('#settingsSubcategories')).not_to_contain_text('Updates')
    page.goto(base+'/office');expect(page.locator('#officeTiles')).to_be_visible()
-   for key,selector in [('page-colors','#pageColorForm'),('backups','#backupConfig'),('updates','#checkUpdate'),('recent-changes','#auditButton'),('jobs','#workJobsForm'),('vehicles','#vehicleForm'),('receipts','#receiptSettings')]:
-    office_setting(page,'ops-'+key).click();frame=page.frame_locator('#officeOpsSettingsFrame');expect(frame.locator(selector)).to_be_visible()
+   for key,selector in [('page-colors','#officeOpsColorForm'),('backups','#officeOpsBackupForm'),('updates','#officeOpsCheckUpdate'),('recent-changes','#officeOpsAuditRefresh'),('jobs','#officeOpsListForm'),('vehicles','#officeOpsVehicleForm'),('receipts','#officeOpsListForm')]:
+    office_setting(page,'ops-'+key).click();frame=page.locator('#officeOpsSettings');expect(frame.locator(selector)).to_be_visible();expect(page.locator('#officeOpsSettingsFrame')).to_have_count(0)
     if key=='page-colors':
-     expect(frame.locator('#pageColorForm [name=print_header]')).to_have_value('#073ea6');page.screenshot(path=str(out/'office-store-ops-settings.png'))
+     expect(frame.locator('#officeOpsColorForm [name=print_header]')).to_have_value('#073ea6');page.screenshot(path=str(out/'office-store-ops-settings.png'))
     page.locator('#officeBack').click()
    page.context.clear_cookies();page.close()
    page=browser.new_page(viewport={'width':1280,'height':900},bypass_csp=True);page.on('pageerror',lambda e:errors.append(str(e)))
