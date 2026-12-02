@@ -24,6 +24,16 @@ def run():
    time.sleep(.1)
   print('Focus state:',w.evaluate_js("({ready:window.deskPinReady?.(),authHidden:document.getElementById('auth')?.hidden,passwordHidden:document.getElementById('login')?.hidden,active:document.activeElement?.tagName,name:document.activeElement?.name,dialogs:document.querySelectorAll('dialog[open]').length})"),flush=True)
   raise AssertionError('Timed out: '+js)
+ def navigate(tool):
+  # Startup registration can begin between a readiness read and the native
+  # navigation request. Retry only that busy veto, without bypassing the guard.
+  deadline=time.monotonic()+10
+  while True:
+   result=bridge.open_operations(tool)
+   if result.get('ok'):return
+   assert result.get('error')=='Finish or save your current work first.',result
+   if time.monotonic()>=deadline:raise AssertionError(result)
+   time.sleep(.1)
  def test():
   try:
    # Cold WebView2 initialization on hosted Windows can exceed the application's
@@ -61,18 +71,18 @@ def run():
    assert not bridge._exiting
    w.evaluate_js("document.querySelector('#posExitCancel').click()")
    for tool,target in [('clock','#workforce'),('reservations','#schedule'),('paging','#paging')]:
-    wait('window.posKioskCanLeave && window.posKioskCanLeave()');print('Opening',tool,flush=True);result=bridge.open_operations(tool);assert result.get('ok'),result
+    wait('window.posKioskCanLeave && window.posKioskCanLeave()');print('Opening',tool,flush=True);navigate(tool)
     wait("document.querySelector('#returnNativePos') && document.querySelector('"+target+"') && !document.querySelector('"+target+"').hidden")
-    wait('window.posKioskCanLeave && window.posKioskCanLeave()');print('Returning to POS',flush=True);result=bridge.open_operations('pos');assert result.get('ok'),result
+    wait('window.posKioskCanLeave && window.posKioskCanLeave()');print('Returning to POS',flush=True);navigate('pos')
     wait("location.pathname==='/pos' && document.body.dataset.kiosk==='ready' && !document.querySelector('#posRoot').hidden")
-   wait('window.posKioskCanLeave && window.posKioskCanLeave()');assert bridge.open_operations('office').get('ok')
+   wait('window.posKioskCanLeave && window.posKioskCanLeave()');navigate('office')
    wait("document.querySelector('#officeHub') && !document.querySelector('#officeHub').hidden && document.body.dataset.kiosk==='ready'")
    assert bridge._trusted();assert bridge._closing() is False
    wait("document.querySelector('#posExitDialog').open");w.evaluate_js("document.querySelector('#posExitCancel').click()")
    w.evaluate_js("document.querySelector('#posAdmin').open=true;document.querySelector('#changeKioskPasscode').click();document.querySelector('#kioskPasscodeForm [name=code]').value='987654';document.querySelector('#kioskPasscodeForm [name=confirm]').value='987654';document.querySelector('#kioskPasscodeForm').requestSubmit()")
    wait("!document.querySelector('#kioskSetupDialog').open && !kioskBusy")
    assert not KioskStore(store.path).verify('123456');assert KioskStore(store.path).verify('987654')
-   wait('window.posKioskCanLeave && window.posKioskCanLeave()');assert bridge.open_operations('pos').get('ok')
+   wait('window.posKioskCanLeave && window.posKioskCanLeave()');navigate('pos')
    # load_url returns before navigation finishes; the previous OFFICE document
    # also contains POS form elements and may still report kiosk readiness.
    wait("location.pathname==='/pos' && document.body.dataset.kiosk==='ready' && !document.querySelector('#posRoot').hidden")
