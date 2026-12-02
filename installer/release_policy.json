@@ -1,5 +1,5 @@
 {
-  "unsigned_version": "0.75.1",
+  "unsigned_version": "0.76.0",
   "authorized_on": "2026-12-02",
-  "reason": "Owner approved the message-status and timestamp display change and explicitly requested publication with the all-in-one download on December 2, 2026. This continues the previously authorized unsigned release approach while Microsoft publisher signing is pending. Keep onboarding separate and retain all operational data, texting settings and message history."
+  "reason": "Owner requested the OFFICE employee/role settings and receipt-management updates be completed and published together on December 2, 2026. This continues the previously authorized unsigned release approach while Microsoft publisher signing is pending. Keep onboarding separate and retain all operational data, employee access, original receipts, allocation history and texting settings."
 }

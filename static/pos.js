@@ -1221,30 +1221,14 @@ async function thriftIntake(){
 
 // END THRIFT UI
 
-// Full shared user/role setup lives inside OFFICE, including work assignments.
-let officeSecurityFrame=null;
-const unfinishedBeforeSecurity=unfinished;
-unfinished=function(){return unfinishedBeforeSecurity()||!!officeSecurityFrame?.contentWindow?.hasUnfinishedWork?.();};
-const officeActionBeforeSecurity=officeAction;
-officeAction=async function(action){
- if(!['roles','user-setup'].includes(action)){
-  if(officeSecurityFrame){if(unfinished()){posMessage('Save or clear unfinished user or role changes first.');return;}officeSecurityFrame.hidden=true;}
-  return officeActionBeforeSecurity(action);
- }
- if(!navigationAllowed()||unfinished()){posMessage('Save or clear unfinished work first.');return;}
- $('officeTiles').hidden=true;$('officeWork').hidden=false;
- for(const id of ['officeForms','officeCatalog','officeUsers','retailEditor','flowOffice','officeExpansion'])if($(id))$(id).hidden=true;
- if(officeTimeFrame)officeTimeFrame.hidden=true;
- $('officeWorkTitle').textContent=action==='roles'?'Roles & permissions':'Full user setup';
- if(!officeSecurityFrame){officeSecurityFrame=document.createElement('iframe');officeSecurityFrame.id='officeSecurityFrame';officeSecurityFrame.title='OFFICE users and roles';officeSecurityFrame.style='width:100%;height:78vh;border:0';$('officeWork').append(officeSecurityFrame);}
- officeSecurityFrame.src='/office-security#retail-'+(action==='roles'?'roles':'users');officeSecurityFrame.hidden=false;
-};
+// Employee and role settings are rendered by OFFICE navigation in the current
+// OFFICE theme. Do not recreate the former embedded Operations security page.
 if(officeMode){
- const fullSetup=document.createElement('button');fullSetup.type='button';fullSetup.id='officeFullUserSetup';fullSetup.textContent='Full user setup · access, work assignments & PINs';fullSetup.onclick=()=>officeAction('user-setup');officeUsers.prepend(fullSetup);
+ const fullSetup=document.createElement('button');fullSetup.type='button';fullSetup.id='officeFullUserSetup';fullSetup.textContent='Employee profiles & access';fullSetup.onclick=()=>officeAction('user-setup');officeUsers.prepend(fullSetup);
 }
 
 
-officeCards.push({section:'security',title:'Full user setup',description:'Shared roles, individual access, work assignments, employee profiles and PINs.',icon:'♙',action:'user-setup',permission:'manage_users'});
+officeCards.push({section:'security',title:'Employee profiles & access',description:'Personal details, work assignments, PINs and individual access.',icon:'♙',action:'user-setup',permission:'manage_users'});
 
 // BEGIN CATALOG EDITOR
 let catalogOptions=null;
@@ -1614,7 +1598,7 @@ async function givingOpen(){
 // BEGIN OFFICE STATUS BAR
 // Compact OFFICE application information; no extra server requests.
 if (officeMode) (() => {
- const webVersion = '0.75.1'; // replaced by prepare_web_assets.py
+ const webVersion = '0.76.0'; // replaced by prepare_web_assets.py
  const style = document.createElement('style');
  style.textContent = `
  .retailOffice{--office-status-height:26px}
@@ -1681,7 +1665,6 @@ if(officeMode){
   $('officeTiles').hidden=true;$('officeWork').hidden=false;
   for(const id of ['officeForms','officeCatalog','officeUsers','retailEditor','flowOffice','officeExpansion'])if($(id))$(id).hidden=true;
   if(typeof officeTimeFrame!=='undefined'&&officeTimeFrame)officeTimeFrame.hidden=true;
-  if(typeof officeSecurityFrame!=='undefined'&&officeSecurityFrame)officeSecurityFrame.hidden=true;
   const title=action==='receipt-all'?'All submitted receipts':'Receipts & Accounting',src='/office-receipts'+(action==='receipt-all'?'#all':'');
   $('officeWork').classList.toggle('officeReceiptTable',action==='receipt-all');
   $('officeWorkTitle').textContent=title;

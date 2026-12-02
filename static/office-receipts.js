@@ -20,7 +20,6 @@ if(officeMode){
   $('officeTiles').hidden=true;$('officeWork').hidden=false;
   for(const id of ['officeForms','officeCatalog','officeUsers','retailEditor','flowOffice','officeExpansion'])if($(id))$(id).hidden=true;
   if(typeof officeTimeFrame!=='undefined'&&officeTimeFrame)officeTimeFrame.hidden=true;
-  if(typeof officeSecurityFrame!=='undefined'&&officeSecurityFrame)officeSecurityFrame.hidden=true;
   const title=action==='receipt-all'?'All submitted receipts':'Receipts & Accounting',src='/office-receipts'+(action==='receipt-all'?'#all':'');
   $('officeWork').classList.toggle('officeReceiptTable',action==='receipt-all');
   $('officeWorkTitle').textContent=title;

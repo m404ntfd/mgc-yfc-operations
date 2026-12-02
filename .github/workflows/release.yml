@@ -57,7 +57,7 @@ jobs:
       - run: python build_release.py
       - uses: actions/checkout@v4
         with:
-          ref: v0.75.0
+          ref: v0.75.1
           path: .release-upgrade-baseline
       - name: Verify existing records, backup and rollback before signing
         env:
@@ -95,6 +95,7 @@ jobs:
       - run: python test_receipt_assignment_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_receipts_ui.py
+      - run: python test_office_security_routes_ui.py
       - run: python test_receipt_allocations_ui.py
       - run: python test_receipt_category_editor_ui.py
       - run: python test_receipt_table_ui.py
@@ -436,4 +437,4 @@ jobs:
             echo "Release already exists; leaving published assets unchanged."
             exit 0
           fi
-          gh release create "$tag" dist/*.exe dist/Store-Dispatch-Update.zip --target "$GITHUB_SHA" --title "CoastYouth Retail Dispatch Message Status $tag" --notes-file RELEASE-NOTES.md
+          gh release create "$tag" dist/*.exe dist/Store-Dispatch-Update.zip --target "$GITHUB_SHA" --title "CoastYouth Retail OFFICE Settings & Receipt Management $tag" --notes-file RELEASE-NOTES.md

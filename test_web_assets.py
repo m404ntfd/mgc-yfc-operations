@@ -76,6 +76,8 @@ class WebAssetTests(unittest.TestCase):
    with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as archive:
     for name in updater.FILES:archive.writestr(name,release_bytes(root,name))
    self.assertLess(len(output.getvalue()),updater.LIMIT)
+   with zipfile.ZipFile(io.BytesIO(output.getvalue())) as archive:
+    self.assertLess(sum(entry.file_size for entry in archive.infolist()),updater.LIMIT)
    contents=updater.inspect(output.getvalue(),updater.current())
    import server
    for name in ('static/index.html','static/app.js','static/style.css'):

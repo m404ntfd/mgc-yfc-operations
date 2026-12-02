@@ -17,8 +17,10 @@ def release_bytes(root,name):
                 # The optional PDF renderer is delivered by the full server installer.
                 # Keep core updates compatible with the existing 10 MiB updater.
                 if name=='WEB_ASSETS':assets={k:v for k,v in assets.items() if not k.startswith('receipt-pdf/')}
-                payload=base64.b64encode(gzip.compress(json.dumps(assets,ensure_ascii=False).encode('utf-8'),compresslevel=9,mtime=0)).decode('ascii')
-                replacement="import gzip as _web_asset_gzip\n"+name+"=json.loads(_web_asset_gzip.decompress(base64.b64decode("+repr(payload)+"))) # lossless packaged web assets\n"
+                # Base85 retains the same bytes with less text overhead, keeping
+                # the complete update below older updaters' 10 MiB expanded limit.
+                payload=base64.b85encode(gzip.compress(json.dumps(assets,ensure_ascii=False).encode('utf-8'),compresslevel=9,mtime=0)).decode('ascii')
+                replacement="import gzip as _web_asset_gzip\n"+name+"=json.loads(_web_asset_gzip.decompress(base64.b85decode("+repr(payload)+"))) # lossless packaged web assets\n"
                 lines[node.lineno-1:node.end_lineno]=[replacement]
         if found!={'POS_ASSETS','WEB_ASSETS'}:raise ValueError('Embedded web assets were not found for packaging.')
         return ''.join(lines).encode('utf-8')
