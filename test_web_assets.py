@@ -17,7 +17,7 @@ class WebAssetTests(unittest.TestCase):
    shutil.copyfile(source/'static/connection-status.js',root/'static/connection-status.js')
    shutil.copyfile(source/'static/checkout-roundup.css',root/'static/checkout-roundup.css')
    for name in ('computer-inventory.js','desk-experience.js','desk-experience.css','terminal-devices.js','update-notices.js','desk-connection.js','register-shifts.js','register-shifts.css','online-requests.js','online-requests.css','clover-pilot.js','clover-pilot.css'):shutil.copyfile(source/'static'/name,root/'static'/name)
-   for name in ('dispatch_notifications.py','retail_devices.py','retail_training.py','server_maintenance.py','retail_shifts.py','online_requests.py','retail_clover.py'):shutil.copyfile(source/name,root/name)
+   for name in ('mobiz_sms.py','dispatch_notifications.py','retail_devices.py','retail_training.py','server_maintenance.py','retail_shifts.py','online_requests.py','retail_clover.py'):shutil.copyfile(source/name,root/name)
    shutil.copyfile(source/'retail_reports.py',root/'retail_reports.py')
    shutil.copyfile(source/'computer_registry.py',root/'computer_registry.py')
    shutil.copyfile(source/'thrift_retail.py',root/'thrift_retail.py')

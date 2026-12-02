@@ -1,8 +1,7 @@
 """Transactional dispatch SMS outbox. No customer messages are sent by migrations.
 
-The transport is intentionally unavailable until the organization's existing
-marketing-text provider is connected. It must return an acceptance/reference,
-never treat opening a phone's compose window as a successful send.
+The transport stays unavailable until the organization's Mobiz credentials are
+verified. Opening a phone's compose window never counts as a successful send.
 """
 
 DISPATCH_SMS_DEFAULTS = {
@@ -14,6 +13,7 @@ DISPATCH_SMS_ACTIVE = ('queued', 'sending', 'accepted', 'delivered', 'unknown')
 
 
 def dispatch_sms_init(c):
+    mobiz_init(c)
     c.execute('''CREATE TABLE IF NOT EXISTS dispatch_sms_settings(
         id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, body TEXT NOT NULL)''')
     c.execute('''CREATE TABLE IF NOT EXISTS dispatch_sms_messages(
@@ -26,9 +26,8 @@ def dispatch_sms_init(c):
     c.execute('CREATE INDEX IF NOT EXISTS dispatch_sms_queue ON dispatch_sms_messages(status,created_at)')
 
 
-def dispatch_sms_service():
-    # Replaced by the confirmed provider adapter; credentials stay on the server.
-    return None
+def dispatch_sms_service(c):
+    return mobiz_service(c)
 
 
 def dispatch_sms_settings(c):
@@ -59,7 +58,7 @@ def dispatch_sms_config(c, u, data=None):
             remaining = message.replace('{customer}', '').replace('{type}', '')
             if '{' in remaining or '}' in remaining:
                 raise Problem('Use only {customer} and {type} as message placeholders.')
-            if enabled and dispatch_sms_service() is None:
+            if enabled and dispatch_sms_service(c) is None:
                 raise Problem('Connect the texting service before turning on automatic texts. You can save the message wording now.')
             settings[event + '_enabled'] = enabled
             settings[event + '_message'] = message
@@ -67,8 +66,8 @@ def dispatch_sms_config(c, u, data=None):
                   (current['revision'] + 1, json.dumps(settings)))
         dispatch_sms_audit(c, u['name'], 'Dispatch text settings saved', '')
         current = dispatch_sms_settings(c)
-    return dict(settings=current, service_ready=dispatch_sms_service() is not None,
-                service_message='Texting service connected.' if dispatch_sms_service() is not None else 'Texting service not connected. Message wording can be saved; automatic sending stays off.')
+    return dict(settings=current, service_ready=dispatch_sms_service(c) is not None, connection=mobiz_public(c),
+                service_message='Texting service connected.' if dispatch_sms_service(c) is not None else 'Texting service not connected. Message wording can be saved; automatic sending stays off.')
 
 
 def dispatch_sms_audit(c, actor, action, job_id):
@@ -117,7 +116,7 @@ def dispatch_sms_snapshot(c, u, job_id):
     # A receipt of provider acceptance is not a delivery confirmation.
     return dict(job_id=job_id, revision=row['revision'], customer=job['customer'],
                 phone=job.get('phone', ''), message=dispatch_sms_text(settings, 'on_way', job),
-                service_ready=dispatch_sms_service() is not None,
+                service_ready=dispatch_sms_service(c) is not None,
                 automatic_enabled=settings['on_way_enabled'], pending=pending,
                 confirmation_required=bool(latest and not pending),
                 confirm_id=latest['id'] if latest else '', latest=latest,
@@ -130,7 +129,7 @@ def dispatch_sms_enqueue(c, u, job_id, revision, job, event, mode, request_key):
     status, detail = 'queued', ''
     if not phone:
         status, detail = 'failed', 'No valid customer phone number. Update the appointment before sending a text.'
-    elif dispatch_sms_service() is None:
+    elif dispatch_sms_service(c) is None:
         status, detail = 'failed', 'Texting service is not connected. No message was sent.'
     now = time.time()
     ident = secrets.token_hex(16)
@@ -203,7 +202,7 @@ def dispatch_sms_process_one():
             reason = 'Automatic texts were turned off before sending.'
         elif time.time() - entry['created_at'] > 15 * 60:
             reason = 'This message expired after waiting 15 minutes. Check the appointment before sending again.'
-        service = dispatch_sms_service()
+        service = dispatch_sms_service(c)
         if reason or service is None:
             c.execute("UPDATE dispatch_sms_messages SET status='failed',detail=?,updated_at=? WHERE id=?",
                       (reason or 'Texting service is unavailable. No message was sent.', time.time(), entry['id']))
@@ -214,10 +213,10 @@ def dispatch_sms_process_one():
     # ambiguous timeout is NOT retried automatically: it might duplicate a text.
     try:
         result = service.send(entry)
-        if result.get('accepted') is True and result.get('reference'):
-            status, reference, detail = 'accepted', str(result['reference'])[:160], 'Accepted by texting service; delivery is not yet confirmed.'
+        if result.get('accepted') is True:
+            status, reference, detail = 'accepted', str(result.get('reference',''))[:160], 'Accepted by texting service; delivery is not yet confirmed.'
         elif result.get('accepted') is False:
-            status, reference, detail = 'failed', '', 'Texting service rejected the message. Check the service before resending.'
+            status, reference, detail = 'failed', '', MOBIZ_FAILURES.get(result.get('reason'),'Texting service rejected the message. Check the service before resending.')
         else:
             raise ValueError('Unknown provider response')
     except Exception:

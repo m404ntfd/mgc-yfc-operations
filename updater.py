@@ -78,7 +78,8 @@ def apply():
         with closing(sqlite3.connect(DATA/'schedule.db')) as src, closing(sqlite3.connect(backup/'schedule.db')) as dst:
             src.backup(dst)
             if dst.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('Backup verification failed. No application files were changed.')
-    if (DATA/'hr-encryption.key').exists():shutil.copy2(DATA/'hr-encryption.key',backup/'hr-encryption.key')
+    for name in ('hr-encryption.key','dispatch-sms-encryption.key'):
+        if (DATA/name).exists():shutil.copy2(DATA/name,backup/name)
     try:
         for name,content in contents.items():
             target=ROOT/name; temp=target.with_name(target.name+'.update');temp.write_bytes(content);os.replace(temp,target)

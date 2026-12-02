@@ -35,7 +35,7 @@ jobs:
       - run: python -m unittest test_office_receipts
       - run: python -m unittest test_receipt_table test_receipt_totals test_receipt_allocations test_message_deletion test_schedule_planning test_office_manual_update test_store_ops_updates
       - run: python -m unittest test_server_controller
-        - run: python -m unittest test_dispatch_notifications
+      - run: python -m unittest test_dispatch_notifications test_mobiz_sms
       - name: Verify Windows startup and failed-update dialogs
         if: runner.os == 'Windows'
         run: python test_startup_updates_ui.py
@@ -193,8 +193,10 @@ jobs:
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_ops_settings_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
-        - run: python test_dispatch_notifications_ui.py
-          if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
+      - run: python test_dispatch_notifications_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
+      - run: python test_mobiz_setup_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_manual_update_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_hr_browser_ui.py

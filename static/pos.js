@@ -1912,18 +1912,71 @@ async function officeOpsSettingsOpen(card){
    catch(error){if(alive()){controls.forEach(([e,disabled])=>e.disabled=disabled);changedForms.set(form,snapshot(form));saveButton.disabled=discard.disabled=false;status.textContent='Not saved. '+error.message;}}
    finally{busy=false;}
   };
-  return {mark};
+  return {mark,isBusy:()=>busy,reset(){capture();changedForms.delete(form);mark();}};
  }
  try{
   switch(card.action){
    case 'ops-notifications':{
     const data=await api('dispatch-notifications/settings');if(!alive())return;
     let settings=data.settings;
-    show(`<form id="officeDispatchMessages">${actions}<div class="opsFormBody"><h3>Pickup & delivery texts</h3><div class="opsIncluded"><strong>Mobiz · sms.coastyfc.com</strong><span>${esc(data.service_message)}</span></div>${[['on_way','On our way','When a staff member changes an appointment to In Route / In Progress.'],['completed','Thank you','When a staff member changes an appointment to Completed.']].map(([key,title,help])=>`<fieldset class="dispatchMessageEditor"><legend>${title}</legend><label class="dispatchMessageToggle"><input type="checkbox" name="${key}_enabled" ${settings[key+'_enabled']?'checked':''} ${data.service_ready||settings[key+'_enabled']?'':'disabled'}> Send automatically</label><p class="opsHint">${help}</p><label for="dispatch_${key}">Message</label><textarea id="dispatch_${key}" name="${key}_message" rows="4" maxlength="1000" required>${esc(settings[key+'_message'])}</textarea><p class="opsHint">Use {customer} for the customer’s name and {type} for pickup or delivery.</p><strong>Sample preview</strong><p class="dispatchMessagePreview" data-preview="${key}"></p></fieldset>`).join('')}</div></form>`,note('Messages follow the appointment','These settings apply to dispatch across all stores. Saving settings does not text past appointments. Each automatic message is sent once for that appointment’s milestone.')+note('Before sending again','Text: On Our Way warns staff when a message has already been sent or sending is uncertain. Staff choose whether to resend. A message still waiting to send cannot be duplicated.')+note('Phone calls','Recorded calls are planned for a later step. The Call button continues to open a normal call so staff can speak or leave voicemail.')+note('Connect Mobiz','The next setup step is to confirm API access in your Mobiz account. Automatic texts stay off until that connection is ready.'));
+    show(`<form id="officeDispatchMessages">${actions}<div class="opsFormBody"><h3>Pickup & delivery texts</h3><div class="opsIncluded"><strong>Mobiz · sms.coastyfc.com</strong><span>${esc(data.service_message)}</span></div>${[['on_way','On our way','When a staff member changes an appointment to In Route / In Progress.'],['completed','Thank you','When a staff member changes an appointment to Completed.']].map(([key,title,help])=>`<fieldset class="dispatchMessageEditor"><legend>${title}</legend><label class="dispatchMessageToggle"><input type="checkbox" name="${key}_enabled" ${settings[key+'_enabled']?'checked':''} ${data.service_ready||settings[key+'_enabled']?'':'disabled'}> Send automatically</label><p class="opsHint">${help}</p><label for="dispatch_${key}">Message</label><textarea id="dispatch_${key}" name="${key}_message" rows="4" maxlength="1000" required>${esc(settings[key+'_message'])}</textarea><p class="opsHint">Use {customer} for the customer’s name and {type} for pickup or delivery.</p><strong>Sample preview</strong><p class="dispatchMessagePreview" data-preview="${key}"></p></fieldset>`).join('')}</div></form>`,note('Messages follow the appointment','These settings apply to dispatch across all stores. Saving settings does not text past appointments. Each automatic message is sent once for that appointment’s milestone.')+note('Before sending again','Text: On Our Way warns staff when a message has already been sent or sending is uncertain. Staff choose whether to resend. A message still waiting to send cannot be duplicated.')+note('Phone calls','Recorded calls are planned for a later step. The Call button continues to open a normal call so staff can speak or leave voicemail.')+note('Connect Mobiz','An administrator connects the account using the secure fields on this page. Review the messages and arrange a test before enabling automatic texts. Credential verification does not send a text or confirm delivery.'));
     const form=root.querySelector('#officeDispatchMessages');
     const preview=()=>{for(const key of ['on_way','completed'])root.querySelector(`[data-preview=${key}]`).textContent=form.elements[key+'_message'].value.replaceAll('{customer}','Jordan').replaceAll('{type}','pickup');};
     form.addEventListener('input',preview);preview();
-    editor(form,async()=>{const payload={revision:settings.revision};for(const key of ['on_way','completed']){payload[key+'_enabled']=form.elements[key+'_enabled'].checked;payload[key+'_message']=form.elements[key+'_message'].value;}const result=await api('dispatch-notifications/settings',payload);settings=result.settings;},'Dispatch text settings saved.');
+    const messageEditor=editor(form,async()=>{const payload={revision:settings.revision};for(const key of ['on_way','completed']){payload[key+'_enabled']=form.elements[key+'_enabled'].checked;payload[key+'_message']=form.elements[key+'_message'].value;}const result=await api('dispatch-notifications/settings',payload);settings=result.settings;},'Dispatch text settings saved.');
+    if(user.admin){
+     const connectionBox=document.createElement('section');connectionBox.className='opsFormBody';connectionBox.id='officeMobizConnection';
+     connectionBox.innerHTML=`<h3>Connect Mobiz</h3><p data-mobiz-state role="status">${esc(data.connection.message)}</p><p class="opsHint">Use the Client ID and Client Secret from Mobiz’s API automation screen. Credentials are encrypted on the Operations server and are never returned to this form. The check only verifies credentials; it does not send a text.</p>${window.isSecureContext?`<form id="officeMobizCredentials" autocomplete="off"><label for="mobizClientId">Client ID<input id="mobizClientId" name="client_id" type="password" autocomplete="off" required minlength="8" maxlength="4096" spellcheck="false"></label><label for="mobizClientSecret">Client Secret<input id="mobizClientSecret" name="client_secret" type="password" autocomplete="new-password" required minlength="8" maxlength="4096" spellcheck="false"></label>${actions.replace('Save changes','Save & check connection')}</form><div class="opsButtons"><button type="button" data-mobiz-check ${data.connection.configured?'':'disabled'}>Check saved credentials</button><button type="button" data-mobiz-disconnect ${data.connection.configured?'':'disabled'}>Disconnect Mobiz</button></div>`:'<p>Open OFFICE at <a href="https://operations.coastyfc.com/office">operations.coastyfc.com</a>, or directly on the Operations server, to enter credentials securely.</p>'}<p class="opsHint">Saving a new connection or disconnecting turns automatic texts off and cancels texts still waiting to send. Message wording and history are kept.</p>`;
+     root.querySelector('.opsSettingsMain').prepend(connectionBox);
+     const credentialsForm=connectionBox.querySelector('form'),state=connectionBox.querySelector('[data-mobiz-state]');let connection=data.connection,connectionBusy=false;
+     async function syncConnection(result){
+      connection=result;state.textContent=result.message;
+      try{
+       const latest=await api('dispatch-notifications/settings');if(!alive())return;
+       settings=latest.settings;data.service_ready=latest.service_ready;
+       for(const key of ['on_way','completed']){form.elements[key+'_enabled'].checked=settings[key+'_enabled'];form.elements[key+'_enabled'].disabled=!latest.service_ready&&!settings[key+'_enabled'];form.elements[key+'_message'].value=settings[key+'_message'];form.elements[key+'_message'].disabled=false;}
+       form.querySelector('.opsIncluded span').textContent=latest.service_message;preview();messageEditor.reset();
+      }catch(error){
+       if(!alive())return;
+       // The connection change already succeeded. A failed refresh must not
+       // imply that it was not saved or allow editing against a stale revision.
+       form.querySelectorAll('input,textarea,button').forEach(control=>control.disabled=true);
+       state.textContent=result.message+' Message settings could not be refreshed. Reopen this page before changing automatic texts.';
+      }
+     }
+     async function changeConnection(payload){
+      if(connectionBusy)throw Error('Wait for the current connection check to finish.');
+      connectionBusy=true;let saved=false;
+      const controls=[...form.querySelectorAll('input,textarea,button')].map(control=>[control,control.disabled]);
+      controls.forEach(([control])=>control.disabled=true);
+      connectionBox.querySelector('[data-mobiz-check]').disabled=connectionBox.querySelector('[data-mobiz-disconnect]').disabled=true;
+      try{
+       const result=await api('dispatch-notifications/connection',payload);saved=true;
+       if(payload.action==='save-check'){credentialsForm.elements.client_id.value='';credentialsForm.elements.client_secret.value='';}
+       await syncConnection(result);
+      }finally{
+       connectionBusy=false;
+       if(alive()){
+        if(!saved)controls.forEach(([control,disabled])=>control.disabled=disabled);
+        connectionBox.querySelector('[data-mobiz-check]').disabled=connectionBox.querySelector('[data-mobiz-disconnect]').disabled=!connection.configured;
+       }
+      }
+     }
+     if(credentialsForm){
+      editor(credentialsForm,async()=>{
+       if(changedForms.has(form)||messageEditor.isBusy())throw Error('Save or discard your message changes before changing the connection.');
+       await changeConnection({action:'save-check',revision:connection.revision,client_id:credentialsForm.elements.client_id.value,client_secret:credentialsForm.elements.client_secret.value});
+      },'Mobiz credentials saved and verified. No text was sent.');
+      for(const action of ['check','disconnect'])connectionBox.querySelector('[data-mobiz-'+action+']').onclick=async()=>{
+       if(connectionBusy||messageEditor.isBusy()||changedForms.has(form)||changedForms.has(credentialsForm)){state.textContent='Save or discard your changes before checking or disconnecting.';return;}
+       if(action==='disconnect'&&!confirm('Disconnect Mobiz and turn off automatic texts? Message wording and history will be kept.'))return;
+       const buttons=[...connectionBox.querySelectorAll('input,button')].map(button=>[button,button.disabled]);buttons.forEach(([button])=>button.disabled=true);state.textContent=action==='check'?'Checking credentials. No text is being sent…':'Disconnecting…';
+       try{await changeConnection({action,revision:connection.revision});}
+       catch(error){if(alive())state.textContent=error.message;}
+       finally{if(alive()){buttons.forEach(([button,disabled])=>button.disabled=disabled);connectionBox.querySelector('[data-mobiz-check]').disabled=connectionBox.querySelector('[data-mobiz-disconnect]').disabled=!connection.configured;}}
+      };
+     }
+    }
     break;
    }
    case 'ops-receipts':case 'ops-jobs':{
