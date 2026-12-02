@@ -26,6 +26,7 @@ def run():
             browser = pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'))
             base = f'http://127.0.0.1:{f.port}'
             errors = []
+            landing_chosen = set()
             def login(width, name='Employee', route='/'):
                 page = browser.new_page(viewport={'width': width, 'height': 900}, reduced_motion='reduce')
                 page.on('pageerror', lambda error: errors.append(str(error)))
@@ -35,8 +36,11 @@ def run():
                 page.locator('#login button').click()
                 if route == '/':
                     expect(page.locator('#login')).to_be_hidden()
-                    if page.locator('#sectionChooser').is_visible():
+                    if name not in landing_chosen:
+                        expect(page.locator('#sectionChooser')).to_be_visible()
                         page.locator('#sectionChooserForm button').click()
+                        expect(page.locator('#sectionChooser')).to_be_hidden()
+                        landing_chosen.add(name)
                     if page.locator('#profileWelcomeSkip').is_visible():
                         page.locator('#profileWelcomeSkip').click()
                     page.locator('#storeMenuButton').click()

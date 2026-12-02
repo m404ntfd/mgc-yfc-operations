@@ -1,31 +1,37 @@
-# CoastYouth Retail Operations Server Dashboard — v0.69.0
+# CoastYouth Retail Scheduling and Desktop Updates — v0.70.0
 
-The Operations Server application now has a dark sidebar, green accents, and separate Overview, Updates, Connections, Backups, and Server settings pages. Existing update, backup, and server controls remain available in a layout without scroll bars. Long connection lists and release notes use Previous/Next buttons.
+This release combines the completed scheduling, messaging, OFFICE navigation and receipt review, and desktop controls. The new employee-invitation and HR onboarding journey remain in preview; existing HR features remain available. Dispatch SMS and new online Giving card processing are not part of this release. Clover card payments remain disabled.
 
-## Sign-in and continuous operation
+## Scheduling and messages
 
-- Opening the server application or returning from its tray icon shows an administrator sign-in popup when needed. A valid Windows-protected session is reused, so checking for updates does not require signing in every time.
-- The default inactivity timeout is **60 minutes**, adjustable from 1 to 1440 minutes under **Server settings**. Automatic status checks do not extend the session.
-- Signing out, reaching the timeout, closing the popup, or minimizing the window keeps the server running. Connected DESK, OFFICE, STORE OPS, and web users continue using Operations.
-- Launching an already-running server application brings up its existing window instead of starting another server.
-- Explicitly stopping the server still requires an authenticated administrator and confirmation.
-- Existing local administrator sessions require one fresh sign-in after this update.
+- Managers can drag a shift to another employee assigned to the same job and an eligible work site. Its date, time, location, notes, and planned break stay attached to the shift.
+- **Hours after break** appears beside Hours. New shifts default to a 30-minute planned break, configurable in **OFFICE → Staff → Timekeeping → Scheduling settings** and adjustable per shift. Existing shifts keep their saved estimate; older shifts use 30 minutes. These estimates do not change recorded punches, breaks, timecards, or payroll.
+- Creating, editing, moving, or copying shifts checks approved time-off and availability requests. Conflicts offer **Continue anyway**, **Go back & make changes**, or **Delete shift**; copying offers cancellation. Overrides and deletions are audited.
+- **Delete for me** removes direct or group messages from the requesting user's view across devices. Other participants retain their messages, and authorized administrators retain access to message history and attachments.
+
+## OFFICE and desktop controls
+
+- OFFICE separates **Store tools** from **Global** functions, with a store selector and active-store status inside the store group. Layouts remain usable on smaller screens.
+- Authorized accounting users can browse submitted receipts in a searchable, sortable, paged table, preview their files, save copies, and print. Receipt files remain protected by permissions.
+- DESK, OFFICE, and STORE OPS open maximized and stay fitted to the desktop work area. Minimize and Close remain available; resizing to a smaller window is disabled.
+- DESK adds a permission-protected minimize lock. When locked, Minimize is unavailable. The window's Close control uses the same approval and unfinished-work checks as Exit POS.
+- OFFICE terminal setup adds **Check for Update**, followed by an explicit update-and-restart choice when a newer version is available. Unsaved work blocks the restart.
 
 ## Installation
 
-- Server / Server Admin / Computer Setup: **0.69.0**
-- DESK: **1.26.0** (unchanged)
-- OFFICE: **1.22.0** (unchanged)
-- STORE OPS desktop: **1.8.0** (unchanged)
+- Operations Server / Server Admin / Computer Setup: **0.70.0**
+- DESK: **1.27.0**
+- OFFICE: **1.23.0**
+- STORE OPS desktop: **1.9.0**
 
-**On the server computer, install the server component of the all-in-one installer over the existing installation.** Retain the existing installation location, data folder, server address, and registrations. The normal web update supplies the server changes, but the full installer is required to replace the native server window. Other computers do not need their desktop applications reinstalled for this server-only redesign.
+**Update the server first.** Install Computer Setup over the existing installation using the same data folder, server address, and registrations. Select the applications already used on that computer. Updating the server delivers scheduling, messaging, navigation, and receipt changes to connected clients after reopening. Install the new desktop versions on each DESK, OFFICE, or STORE OPS computer to receive native window and update controls; their startup update checks can also offer these versions.
 
-Installation requires the normal brief server restart. Once running, signing out of the control panel never stops the server.
+The public Operations web app remains available and uses the same server data. Server installation involves a brief restart; signing out of the server control panel does not stop Operations. Preview users, sample requests, test databases, and credentials are not included in the release.
 
-**Publisher signing:** This release continues the owner's instruction to publish without Microsoft signing while Azure support is pending. The applications and installers are unsigned, so Windows Smart App Control may still block them. No Windows protection settings are changed. The release exception is limited to v0.69.0; subsequent versions require signing unless separately authorized.
+**Publisher signing:** This release continues the owner's instruction to publish without Microsoft signing while Azure support is pending. Applications and installers remain unsigned, so Windows Smart App Control may still block them. No Windows protection settings are changed. This exception applies only to v0.70.0.
 
 ## Data preservation and validation
 
-Existing sales, reports, timecards, open punches and breaks, audit history, reservations, attachments, users, credit accounts, and terminal registrations are retained. Session activity and timeout settings use additive tables compatible with rollback. No production database or credentials are included in the release.
+Existing sales, reports, timecards, open punches and breaks, audit history, reservations, attachments, users, credit accounts, and terminal registrations are preserved. Changes use additive, backward-compatible tables. No production database or credentials are included in the release.
 
-Validation covers administrator authentication, idle expiration, remembered sessions, launch/tray behavior, server continuity after sign-out, layout at three window sizes, and an isolated populated **v0.68.0 → v0.69.0** upgrade with backup, repeated startup, and code rollback. Full automated release checks must pass before publication. Clover card payments remain disabled.
+Validation covers a populated **v0.69.0 → v0.70.0** upgrade, backup, repeated startup, and code rollback, plus scheduling conflicts, per-user message deletion, receipt permissions, and desktop controls. Automated Windows, Linux, browser, and installed-application checks must pass before publication.
