@@ -1,13 +1,13 @@
 """OFFICE status bar: signed-in state, connection changes, clock and layout."""
 from pathlib import Path
-import unittest
+import os, unittest
 from playwright.sync_api import sync_playwright, expect
 
 class OfficeStatusTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   cls.pw=sync_playwright().start()
-  cls.browser=cls.pw.chromium.launch()
+  cls.browser=cls.pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'))
  @classmethod
  def tearDownClass(cls):
   cls.browser.close();cls.pw.stop()

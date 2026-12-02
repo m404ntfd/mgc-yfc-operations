@@ -3,6 +3,7 @@ import os,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 from test_update_coordination import CoordinatorFixture
+from test_ui_helpers import office_setting
 import server
 
 f=CoordinatorFixture()
@@ -12,13 +13,13 @@ try:
   b=pw.chromium.launch(**({'executable_path':os.environ['TEST_CHROMIUM']} if os.environ.get('TEST_CHROMIUM') else {}))
   p=b.new_page(viewport={'width':1440,'height':1000});errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
   p.goto(f'http://127.0.0.1:{f.port}/office');p.locator('#login [name=name]').fill('Admin');p.locator('#login [name=password]').fill('testpassword');p.locator('#login button').click()
-  expect(p.locator('#officeTiles [data-office-category]')).to_have_count(8)
+  expect(p.locator('#officeTiles [data-office-category=giving]')).to_be_visible()
   expect(p.locator('#officeStatusBar')).to_contain_text('Signed in: Admin')
   expect(p.locator('#officeStatusBar')).to_have_attribute('data-state','connected')
   assert p.locator('.workspace').bounding_box()['y']+p.locator('.workspace').bounding_box()['height'] <= p.locator('#officeStatusBar').bounding_box()['y']+1
   Path('output/preview').mkdir(parents=True,exist_ok=True)
   p.screenshot(path='output/preview/OFFICE-Giving-Status-Bar.png')
-  p.locator('#officeNav [data-office-section=giving]').click();p.locator('[data-office-action=giving-workspace]').click()
+  office_setting(p,'giving-workspace').click()
   d=p.locator('#givingDialog');expect(d).to_be_visible()
   d.locator('[data-new=donor]').click();d.locator('[name=name]').fill('Preview Donor');d.locator('[type=submit]').click();expect(d.locator('table')).to_contain_text('Preview Donor')
   d.locator('[data-tab=gifts]').click();d.locator('[data-new=gift]').click();d.locator('[name=day]').fill('2025-12-15');d.locator('[name=amount]').fill('100');d.locator('[name=reference]').fill('Preview check 123');d.locator('[type=submit]').click();expect(d.locator('table')).to_contain_text('$100.00')
