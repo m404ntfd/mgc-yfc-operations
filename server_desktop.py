@@ -1,5 +1,5 @@
 """Windows tray host for MGC YFC Operations Server; data/code stay external."""
-import ctypes,json,os,queue,secrets,socket,subprocess,sys,threading,time,urllib.request,webbrowser
+import ctypes,json,os,queue,secrets,socket,subprocess,sys,threading,time,traceback,urllib.request,webbrowser
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk,messagebox
@@ -225,15 +225,26 @@ class ServerWindow:
                         assert admin.request('admin/users')['users']
                         restored_admin=self.admin_panel.new_client()
                         assert restored_admin.restore_local_session()['name']==NAME
-                        self.admin_panel.select_page('Overview');self.root.geometry('980x640');self.root.update_idletasks()
+                        self.admin_panel.select_page('Overview');self.root.geometry('980x640')
+                        # Windows must deliver the resize event before checking child bounds.
+                        # Idle tasks alone can leave the sidebar at its previous height.
+                        self.root.update()
                         assert self.exit_button.winfo_rooty()+self.exit_button.winfo_height() <= self.root.winfo_rooty()+self.root.winfo_height()
                         self.hide();self.root.update_idletasks()
                         assert self.root.state()=='withdrawn'
                         assert request('session')['application']=='thrift-mart-dispatch'
                         self.show();self.root.update_idletasks();assert self.root.state()=='normal'
                         self.smoke_done=True;self.stop()
-            except Exception:
-                if time.time()>self.deadline:os._exit(2)
+            except Exception as error:
+                if isinstance(error,AssertionError) or time.time()>self.deadline:
+                    diagnostic=DATA/'tray-smoke-error.log'
+                    if not diagnostic.exists():diagnostic.write_text(traceback.format_exc(),encoding='utf-8')
+                if time.time()>self.deadline:
+                    # Smoke tests own an isolated launcher tree; never leave it holding
+                    # the sample database open when reporting a failed assertion.
+                    if self.process and self.process.poll() is None:
+                        subprocess.run(['taskkill','/PID',str(self.process.pid),'/T','/F'],capture_output=True,timeout=10)
+                    os._exit(2)
         self.root.after(300,self.poll)
 
 def main():

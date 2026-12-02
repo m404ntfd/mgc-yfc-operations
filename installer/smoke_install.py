@@ -31,7 +31,12 @@ with tempfile.TemporaryDirectory() as data:
  with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
  p=subprocess.Popen([str(root/'MGC YFC Operations Server.exe'),'--smoke-test'],cwd=root,env={**os.environ,'DISPATCH_DATA':data,'DISPATCH_PORT':str(port)})
  try:
-  assert p.wait(timeout=75)==0, 'Tray host smoke test failed'
+  code=p.wait(timeout=75)
+  if code:
+   for name in ('tray-smoke-error.log','server-console.log'):
+    log=Path(data)/name
+    if log.exists():print(name+':\n'+log.read_text(encoding='utf-8',errors='replace')[-8000:],flush=True)
+  assert code==0, 'Tray host smoke test failed'
   c=Client(f'127.0.0.1:{port}')
   try:c.probe()
   except Exception:pass
