@@ -8,7 +8,7 @@ class ReceiptAssignmentTests(unittest.TestCase):
  def test_guest_assignment_and_reimbursement(self):
   call=test_server.Tests.call;call('setup',{'name':'Admin','password':'testpassword'});call('user',{'name':'Employee','password':'testpassword'});call('user',{'name':'Disabled','password':'testpassword'});call('admin/permissions',{'name':'Disabled','grants':{'submit_receipts':False}});call('admin/receipt-categories',{'categories':['Office']})
   guest=urllib.request.build_opener();people=call('receipt-users',client=guest)[1]['users'];self.assertEqual([p['name'] for p in people],['Admin','Employee']);employee_id=next(p['id'] for p in people if p['name']=='Employee')
-  data={'id':'e'*32,'filename':'receipt.pdf','category':'Office','body':base64.b64encode(b'%PDF-1.4 test').decode()}
+  data={'total_cents':2475,'id':'e'*32,'filename':'receipt.pdf','category':'Office','body':base64.b64encode(b'%PDF-1.4 test').decode()}
   self.assertEqual(call('receipt-submit',data,guest)[0],400)
   self.assertEqual(call('receipt-submit',dict(data,assignee='stale'),guest)[0],400)
   self.assertEqual(call('receipt-submit',dict(data,assignee=employee_id,reimbursement_required='yes'),guest)[0],400)

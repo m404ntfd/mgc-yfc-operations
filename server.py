@@ -34,6 +34,7 @@ def web_asset(key):
     return base64.b64decode(json.loads((ROOT/'assets/home-icons.json').read_text())[key])
 
 ROOT=Path(__file__).resolve().parent
+RECEIPT_MULTIPLE_CATEGORY='Multiple Categories'
 DATA=Path(os.environ.get('DISPATCH_DATA', ROOT/'data'))
 DATA.mkdir(parents=True, exist_ok=True)
 DB=DATA/'schedule.db'
@@ -5299,6 +5300,8 @@ CREATE TABLE IF NOT EXISTS audit(at TEXT, actor TEXT, action TEXT, job TEXT);'''
         for request in pending_admin_requests:
             work_set_request_decision(c,request,'approved',request['name'])
         c.execute('CREATE TABLE IF NOT EXISTS receipt_details(receipt_id TEXT PRIMARY KEY,reimbursement INTEGER NOT NULL DEFAULT 0,guest_assigned INTEGER NOT NULL DEFAULT 0)')
+        # Older receipts retain an unknown total; never infer an amount from a file.
+        c.execute('CREATE TABLE IF NOT EXISTS receipt_amounts(receipt_id TEXT PRIMARY KEY,total_cents INTEGER NOT NULL CHECK(total_cents BETWEEN 0 AND 999999999))')
         c.execute('CREATE TABLE IF NOT EXISTS receipt_ownership(receipt_id TEXT PRIMARY KEY,profile_id TEXT)')
         c.execute("INSERT OR IGNORE INTO receipt_ownership SELECT r.id,p.profile_id FROM receipts r LEFT JOIN receipt_profiles p ON p.name=r.actor AND r.actor!='Guest'")
         c.execute("CREATE TABLE IF NOT EXISTS appearance_preferences(name TEXT PRIMARY KEY COLLATE NOCASE, mode TEXT NOT NULL)")
@@ -6002,7 +6005,8 @@ class Handler(BaseHTTPRequestHandler):
                         if row['admin'] or grants.get('submit_receipts',True):people.append({'id':row['profile_id'],'name':row['name']})
                     return self.send({'users':people})
                 if self.path=='/api/receipt-categories':
-                    return self.send({'categories':[r[0] for r in c.execute('SELECT code FROM receipt_categories ORDER BY code')]})
+                    configured=[r[0] for r in c.execute('SELECT code FROM receipt_categories ORDER BY code') if r[0].casefold()!=RECEIPT_MULTIPLE_CATEGORY.casefold()]
+                    return self.send({'categories':[RECEIPT_MULTIPLE_CATEGORY,*configured],'configured_categories':configured})
                 if urlsplit(self.path).path=='/api/workforce/quick':
                     return work_get(self,c,clock_pin_user(self,c),'overview',{},clock_only=True)
                 u=self.user()
@@ -6052,14 +6056,14 @@ class Handler(BaseHTTPRequestHandler):
                     except ValueError:raise Problem('Invalid page.')
                     if not 1<=limit<=100:raise Problem('Choose between 1 and 100 receipts per page.')
                     sort=value('sort') or 'date';direction=value('direction') or 'desc'
-                    columns={'date':'at','employee':'actor COLLATE NOCASE','category':'category COLLATE NOCASE','filename':'filename COLLATE NOCASE','reimbursement':'reimbursement_required'}
+                    columns={'date':'at','employee':'actor COLLATE NOCASE','category':'category COLLATE NOCASE','filename':'filename COLLATE NOCASE','reimbursement':'reimbursement_required','amount':'total_cents'}
                     if sort not in columns or direction not in ('asc','desc'):raise Problem('Choose a valid receipt sort order.')
                     count=c.execute('SELECT COUNT(*) FROM receipts'+where,args).fetchone()[0]
-                    rows=c.execute('SELECT id,at,actor,category,filename,COALESCE((SELECT reimbursement FROM receipt_details WHERE receipt_id=receipts.id),0) AS reimbursement_required,COALESCE((SELECT guest_assigned FROM receipt_details WHERE receipt_id=receipts.id),0) AS guest_assigned FROM receipts'+where+' ORDER BY '+columns[sort]+' '+direction+',id LIMIT ? OFFSET ?',args+[limit,offset]).fetchall()
+                    rows=c.execute('SELECT id,at,actor,category,filename,(SELECT total_cents FROM receipt_amounts WHERE receipt_id=receipts.id) AS total_cents,COALESCE((SELECT reimbursement FROM receipt_details WHERE receipt_id=receipts.id),0) AS reimbursement_required,COALESCE((SELECT guest_assigned FROM receipt_details WHERE receipt_id=receipts.id),0) AS guest_assigned FROM receipts'+where+' ORDER BY '+columns[sort]+' '+direction+',id LIMIT ? OFFSET ?',args+[limit,offset]).fetchall()
                     return self.send({'receipts':[dict(r) for r in rows],'total':count,'offset':offset,'limit':limit,'can_view_all':has_permission(u,'view_all_receipts')})
                 if self.path=='/api/admin/receipts':
                     if not u['admin']: raise Problem('Administrator access required.',403)
-                    return self.send({'receipts':[dict(r) for r in c.execute('SELECT id,at,actor,category,filename,COALESCE((SELECT reimbursement FROM receipt_details WHERE receipt_id=receipts.id),0) AS reimbursement_required,COALESCE((SELECT guest_assigned FROM receipt_details WHERE receipt_id=receipts.id),0) AS guest_assigned FROM receipts ORDER BY at DESC LIMIT 200')]})
+                    return self.send({'receipts':[dict(r) for r in c.execute('SELECT id,at,actor,category,filename,(SELECT total_cents FROM receipt_amounts WHERE receipt_id=receipts.id) AS total_cents,COALESCE((SELECT reimbursement FROM receipt_details WHERE receipt_id=receipts.id),0) AS reimbursement_required,COALESCE((SELECT guest_assigned FROM receipt_details WHERE receipt_id=receipts.id),0) AS guest_assigned FROM receipts ORDER BY at DESC LIMIT 200')]})
                 if self.path.startswith('/api/admin/receipt-file/'):
                     if not u['admin']: raise Problem('Administrator access required.',403)
                     r=c.execute('SELECT body,mime FROM receipts WHERE id=?',(self.path.rsplit('/',1)[1],)).fetchone()
@@ -6222,10 +6226,14 @@ class Handler(BaseHTTPRequestHandler):
                     category=d.get('category'); ident=d.get('id'); filename=d.get('filename')
                     if not isinstance(ident,str) or len(ident)!=32 or any(x not in '0123456789abcdef' for x in ident): raise Problem('Invalid submission ID.')
                     source=hashlib.sha256(self.client_address[0].encode()).hexdigest()
-                    if c.execute('SELECT 1 FROM receipts WHERE id=?',(ident,)).fetchone():
+                    saved=c.execute('SELECT (SELECT total_cents FROM receipt_amounts WHERE receipt_id=receipts.id) AS total_cents FROM receipts WHERE id=?',(ident,)).fetchone()
+                    if saved:
+                        if saved['total_cents'] is not None and (type(d.get('total_cents')) is not int or saved['total_cents']!=d['total_cents']):raise Problem('This receipt was already saved with a different total. Review it in receipt history before submitting again.',409)
                         return self.send({'ok':True,'id':ident,'email_pending':True})
                     if c.execute('SELECT COUNT(*) FROM receipts WHERE source=? AND at>?',(source,time.time()-300)).fetchone()[0]>=10: raise Problem('Please wait five minutes before submitting more receipts.',429)
-                    if not isinstance(category,str) or not c.execute('SELECT 1 FROM receipt_categories WHERE code=?',(category,)).fetchone(): raise Problem('Select a configured category or code.')
+                    total_cents=d.get('total_cents')
+                    if type(total_cents) is not int or not 0<=total_cents<=999999999:raise Problem('Enter the receipt total from $0.00 to $9,999,999.99, using no more than two decimal places.')
+                    if not isinstance(category,str) or category!=RECEIPT_MULTIPLE_CATEGORY and not c.execute('SELECT 1 FROM receipt_categories WHERE code=?',(category,)).fetchone(): raise Problem('Select a configured category or code.')
                     if not isinstance(filename,str) or not 1<=len(filename)<=200: raise Problem('Choose a receipt file.')
                     try: body=base64.b64decode(d.get('body',''),validate=True)
                     except (ValueError,TypeError): raise Problem('Invalid receipt file.')
@@ -6253,6 +6261,7 @@ class Handler(BaseHTTPRequestHandler):
                     c.execute('INSERT INTO receipts VALUES(?,?,?,?,?,?,?,?)',(ident,time.time(),actor,category,filename,mime,body,source))
                     c.execute('INSERT INTO receipt_ownership VALUES(?,?)',(ident,owner))
                     c.execute('INSERT INTO receipt_details VALUES(?,?,?)',(ident,int(reimbursement),int(uploader is None)))
+                    c.execute('INSERT INTO receipt_amounts VALUES(?,?)',(ident,total_cents))
                     return self.send({'ok':True,'id':ident,'email_pending':True})
                 u=self.user()
                 if self.path=='/api/admin/controller-session':

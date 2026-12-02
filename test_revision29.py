@@ -20,7 +20,7 @@ class Revision29Tests(unittest.TestCase):
    self.assertEqual(call('login',{'name':name,'password':'testpassword'},client)[0],200)
   call('admin/permissions',{'name':'Accounting','grants':{'view_all_receipts':True}})
   for i,name in enumerate(('Alice','Bob','Guest',None)):
-   payload={'id':str(i)*32,'category':'Office','filename':('office' if name=='Alice' else 'other')+'.pdf','body':base64.b64encode(b'%PDF-1.4 test').decode()}
+   payload={'total_cents':2475,'id':str(i)*32,'category':'Office','filename':('office' if name=='Alice' else 'other')+'.pdf','body':base64.b64encode(b'%PDF-1.4 test').decode()}
    if name is None:
     self.assertEqual(call('receipt-submit',payload,urllib.request.build_opener())[0],400)
     payload['assignee']=next(person['id'] for person in call('receipt-users')[1]['users'] if person['name']=='Admin')

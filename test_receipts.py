@@ -13,11 +13,11 @@ class Receipts(unittest.TestCase):
   call=test_server.Tests.call;guest=urllib.request.build_opener()
   self.assertEqual(call('setup',{'name':'Admin','password':'testpassword'})[0],200)
   self.assertEqual(call('admin/receipt-categories',{'categories':['Ministry','Store supplies']})[0],200)
-  self.assertEqual(call('receipt-categories',client=guest)[1]['categories'],['Ministry','Store supplies'])
+  self.assertEqual(call('receipt-categories',client=guest)[1]['categories'],['Multiple Categories','Ministry','Store supplies'])
   self.assertEqual(call('admin/receipt-categories',{'categories':['Intruder']},guest)[0],401)
   body=base64.b64encode(b'%PDF-1.4\nreceipt test').decode()
   assignee=call('receipt-users',client=guest)[1]['users'][0]['id']
-  data=dict(assignee=assignee,id='a'*32,category='Ministry',filename='receipt.pdf',body=body)
+  data=dict(total_cents=2475,assignee=assignee,id='a'*32,category='Ministry',filename='receipt.pdf',body=body)
   self.assertEqual(call('receipt-submit',dict(data,category='missing'),guest)[0],400)
   self.assertEqual(call('receipt-submit',dict(data,body=base64.b64encode(b'<script>bad</script>').decode()),guest)[0],400)
   code,result=call('receipt-submit',data,guest);self.assertEqual(code,200);self.assertTrue(result['email_pending'])
@@ -38,5 +38,6 @@ class Receipts(unittest.TestCase):
   with closing(sqlite3.connect(snapshot)) as c:
    self.assertEqual(c.execute('SELECT body FROM receipts').fetchone()[0],b'%PDF-1.4\nreceipt test')
    self.assertEqual(c.execute('SELECT COUNT(*) FROM receipt_categories').fetchone()[0],2)
+   self.assertEqual(c.execute('SELECT total_cents FROM receipt_amounts').fetchone()[0],2475)
 
 if __name__=='__main__': unittest.main()

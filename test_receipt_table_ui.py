@@ -18,7 +18,7 @@ def run():
   png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWQ0AAAAASUVORK5CYII=')
   categories=['Office','Thrift Mart','Ministry']
   names=['Office supplies','Store cleaning supplies','Ministry event materials','Vehicle fuel','Printer paper','Delivery supplies']
-  status,data=F.call('receipt-submit',dict(id=f'{1:032x}',category='Office',filename='=1+1.png',body=base64.b64encode(png).decode(),reimbursement_required=True));assert status==200,data
+  status,data=F.call('receipt-submit',dict(id=f'{1:032x}',category='Office',filename='=1+1.png',body=base64.b64encode(png).decode(),total_cents=2475,reimbursement_required=True));assert status==200,data
   # Populate pagination fixtures directly, without bypassing the real upload rate limit.
   # These representative employees and documents exist only in this temporary database.
   with closing(sqlite3.connect(Path(F.tmp.name)/'schedule.db')) as c:
@@ -40,6 +40,8 @@ def run():
     page.goto(origin+'/office');page.locator('#login [name=name]').fill(name);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();expect(page.locator('#auth')).to_be_hidden()
    login('Accounting');office_setting(page,'receipt-all').click();frame=page.frame_locator('#officeReceiptsFrame')
    expect(frame.locator('#allReceipts')).to_be_visible();expect(frame.locator('#allReceiptCount')).to_have_text('1–25 of 31 receipts')
+   expect(frame.locator('#allReceiptRows')).to_contain_text('Not recorded')
+   expect(frame.locator('#allReceiptFilters [name=category] option').nth(1)).to_have_text('Multiple Categories')
    expect(frame.locator('#allReceiptNext')).to_be_in_viewport()
    expect(frame.locator('#receiptCategoriesOpen')).to_be_hidden()
    frame.locator('#allReceiptNext').click();expect(frame.locator('#allReceiptCount')).to_have_text('26–31 of 31 receipts');expect(frame.locator('#allReceiptNext')).to_be_disabled()
@@ -48,6 +50,7 @@ def run():
    assert frame.locator('body').evaluate('()=>!window.hasUnfinishedWork()')
    with page.expect_download() as download:frame.locator('#allReceiptSave').click()
    rows=list(csv.reader(io.StringIO(Path(download.value.path()).read_text(encoding='utf-8-sig'))));assert len(rows)==3,rows;assert rows[1][0]=="'=1+1.png",rows
+   assert rows[0][4]=='Receipt total (USD)' and rows[1][4]=='$24.75',rows
    frame.locator('#allReceiptPrint').click();expect(frame.locator('#receiptListPrint tbody tr')).to_have_count(2)
    frame.locator('body').evaluate("()=>window.dispatchEvent(new Event('afterprint'))")
    frame.locator('#allReceiptRows a').first.click();expect(frame.locator('#receiptViewer img')).to_be_visible();expect(frame.locator('[data-receipt-print]')).to_be_enabled();assert all(p==page or p.url.startswith('edge://downloads-hub/') for p in page.context.pages),[p.url for p in page.context.pages]

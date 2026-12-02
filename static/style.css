@@ -1030,6 +1030,8 @@ body.officeReceiptsEmbed>header,body.officeReceiptsEmbed .bottomActions,body.off
 @media(max-width:600px){#receiptViewer{padding:14px}#receiptViewerContent{max-height:60dvh}.receiptHomeActions{align-items:stretch}.receiptHomeActions>button{min-height:48px}#receiptHistoryFilters{grid-template-columns:1fr}}
 @media print{body.printingReceiptAttachment>*{display:none!important}body.printingReceiptAttachment>#receiptAttachmentPrint{display:block!important;color:#000;background:#fff}#receiptAttachmentPrint img{display:block;max-width:100%;max-height:95vh;width:auto;height:auto;margin:0 auto;break-after:page;break-inside:avoid}#receiptAttachmentPrint img:last-child{break-after:auto}#receiptViewer{display:none!important}.receiptRecord a{display:none!important}}
 
+#receiptTotal{font-variant-numeric:tabular-nums;min-height:46px}#allReceiptTable .receiptAmount{white-space:nowrap;font-variant-numeric:tabular-nums}
+
 /* END RECEIPT WORKSPACE */
 /* BEGIN ONLINE REQUESTS */
 .onlineRequestsControl{border:1px solid #bca96a;border-radius:10px;background:#fff3cf;margin-top:14px;padding:14px;display:flex;align-items:center;flex-wrap:wrap;gap:12px;color:#322500!important}
@@ -1051,6 +1053,7 @@ body>header.opsHeader .operationsTitle{margin:0;padding:0;min-height:0;gap:10px;
 body>header.opsHeader .operationsTitle>span{font-size:inherit;max-width:none;min-width:0;white-space:normal}
 :root body>header.opsHeader .operationsTitle :is(.storeOpsWordmark,#currentSection,.opsPageSeparator){display:inline!important;color:var(--ops-heading-green,#5af542)!important;font-size:inherit;font-weight:750;margin:0;opacity:1;white-space:normal}
 body>header.opsHeader .opsNavigation{grid-column:1/-1;display:flex;align-items:flex-start;gap:12px;min-width:0}
+body>header.opsHeader .opsNavigation[hidden]{display:none}
 body>header.opsHeader #opsPanelNav{display:flex;flex:1;flex-wrap:nowrap;gap:8px;min-width:0;margin:0;padding:4px 3px 8px;border:0;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain}
 body>header.opsHeader #opsPanelNav button{flex:none;min-height:46px;white-space:nowrap;padding:10px 14px;border:1px solid #ffffff80;border-radius:10px;font-size:14px;color:inherit}
 body>header.opsHeader #opsPanelNav button[aria-current=page]{box-shadow:inset 0 -4px currentColor;font-weight:800}

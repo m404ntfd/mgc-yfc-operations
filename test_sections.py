@@ -21,8 +21,9 @@ def run():
     for section in ('dispatchSection','pagingSection','receiptsSection','printSection','commsSection','workforceSection','appearanceMenu','chooseStartSection'):
      guest.locator('#receiptShortcut').click()
      expect(guest.locator('#receiptUpload')).to_be_visible()
-     if section in ('appearanceMenu','chooseStartSection'):guest.locator('.headerMenu summary').click()
-     guest.locator('#'+section).click()
+     expect(guest.locator('.opsNavigation')).to_be_hidden()
+     # Hidden navigation still enforces authentication if a stale event fires.
+     guest.locator('#'+section).evaluate('(button)=>button.click()')
      prompt=guest.get_by_role('button',name='Log in first',exact=True)
      expect(prompt).to_be_visible()
      expect(guest.locator('#receiptUpload')).to_be_visible()

@@ -1,3 +1,4 @@
+import os
 """OFFICE and OPS share authenticated receipt previews and permissions."""
 import base64
 from pathlib import Path
@@ -21,9 +22,9 @@ def run():
   F.call('admin/permissions',dict(name='Accounting',grants={'view_all_receipts':True,'submit_receipts':True}))
   png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWQ0AAAAASUVORK5CYII=')
   for ident,name,body in [('a'*32,'Sample.png',png),('b'*32,'Sample.pdf',pdf_sample())]:
-   status,data=F.call('receipt-submit',dict(id=ident,category='Office',filename=name,body=base64.b64encode(body).decode(),reimbursement_required=True));assert status==200,data
+   status,data=F.call('receipt-submit',dict(id=ident,category='Office',filename=name,body=base64.b64encode(body).decode(),total_cents=2475,reimbursement_required=True));assert status==200,data
   with sync_playwright() as pw:
-   browser=pw.chromium.launch();page=browser.new_page(viewport={'width':1280,'height':900},reduced_motion='reduce');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+   browser=pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'));page=browser.new_page(viewport={'width':1280,'height':900},reduced_motion='reduce');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    page.add_init_script("window.print=()=>{window.__printRequested=true;}")
    origin=f'http://127.0.0.1:{F.port}'
    page.goto(origin+'/office');page.locator('#login [name=name]').fill('Accounting');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()

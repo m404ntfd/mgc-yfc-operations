@@ -8,7 +8,7 @@ def run():
  F.setUpClass()
  try:
   F.call('setup',{'name':'Admin','password':'testpassword'});F.call('admin/receipt-categories',{'categories':['Office']})
-  F.call('receipt-submit',{'id':'a'*32,'filename':'office.pdf','category':'Office','body':base64.b64encode(b'%PDF-1.4 example').decode()})
+  F.call('receipt-submit',{'total_cents':2475,'id':'a'*32,'filename':'office.pdf','category':'Office','body':base64.b64encode(b'%PDF-1.4 example').decode()})
   with sync_playwright() as p:
    b=p.chromium.launch(**({'executable_path':os.environ['TEST_CHROMIUM']} if os.environ.get('TEST_CHROMIUM') else {}))
    for width in (1280,390):

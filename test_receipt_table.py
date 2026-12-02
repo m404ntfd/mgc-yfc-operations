@@ -21,7 +21,7 @@ class ReceiptTableTests(unittest.TestCase):
    call('login',dict(name=name,password='testpassword'),clients[name])
   call('admin/permissions',dict(name='Accounting',grants={'view_all_receipts':True}))
   for i,name in enumerate(['Zulu.pdf','bravo.pdf','Alpha.pdf','delta.pdf','Echo.pdf','foxtrot.pdf']):
-   data=dict(id=f'{i+1:032x}',category='Office' if i%2 else 'Thrift Mart',filename=name,body=base64.b64encode(b'%PDF-1.4 receipt').decode(),reimbursement_required=i%2==0)
+   data=dict(id=f'{i+1:032x}',category='Office' if i%2 else 'Thrift Mart',filename=name,body=base64.b64encode(b'%PDF-1.4 receipt').decode(),total_cents=2475,reimbursement_required=i%2==0)
    self.assertEqual(call('receipt-submit',data,clients['Employee'] if i%2 else None)[0],200)
   def records():
    with closing(sqlite3.connect(Path(fixture.Tests.tmp.name)/'schedule.db')) as c:

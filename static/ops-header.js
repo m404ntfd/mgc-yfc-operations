@@ -13,6 +13,7 @@
  const greens=['#5af542','#11633a','#c7ffbb','#002008'];
  function sync(){
   const section=document.body.dataset.section;
+  navigation.hidden=!user||!$('receiptUpload').hidden;
   for(const button of panels.children){
    if(button.id===section+'Section')button.setAttribute('aria-current','page');
    else button.removeAttribute('aria-current');
@@ -30,5 +31,6 @@
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-mobile-view']});
  observer.observe(header,{attributes:true,attributeFilter:['style']});
  observer.observe(trigger,{attributes:true,attributeFilter:['class']});
+ observer.observe($('receiptUpload'),{attributes:true,attributeFilter:['hidden']});
  sync();
 })();

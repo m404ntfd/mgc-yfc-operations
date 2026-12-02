@@ -27,7 +27,7 @@ class OfficeReceiptTests(unittest.TestCase):
   call('admin/receipt-categories',dict(categories=['Ministry']))
   body=b'%PDF-1.4\noriginal receipt'
   ident='a'*32
-  self.assertEqual(call('receipt-submit',dict(id=ident,category='Ministry',filename='Original receipt.pdf',body=base64.b64encode(body).decode(),reimbursement_required=True),clients['Submitter'])[0],200)
+  self.assertEqual(call('receipt-submit',dict(id=ident,category='Ministry',filename='Original receipt.pdf',body=base64.b64encode(body).decode(),total_cents=2475,reimbursement_required=True),clients['Submitter'])[0],200)
   def records():
    with closing(sqlite3.connect(Path(fixture.Tests.tmp.name)/'schedule.db')) as c:
     return {t:c.execute('SELECT * FROM '+t).fetchall() for t in ('receipts','receipt_ownership','receipt_details','receipt_categories','work_periods','work_breaks','jobs','photos')}
