@@ -1,7 +1,7 @@
 // Keep protected receipt attachments inside the authenticated application.
 (()=>{
  const embedded=location.pathname==='/office-receipts';
- let viewer=null,objectUrl=null,pdfTask=null,printCleanup=null;
+ let viewer=null,objectUrl=null,pdfTask=null,printCleanup=null,restoreAllocationOverlay=null;
  const clear=()=>{printCleanup?.();if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;pdfTask?.destroy().catch(()=>{});pdfTask=null;};
  async function receiptBlob(id){
   const response=await window.ConnectionStatus.request('receipt-file/'+encodeURIComponent(id),{headers:{'X-Dispatch-Connection':connectionId},signal:AbortSignal.timeout(20000)});
@@ -10,16 +10,92 @@
   if(!['image/jpeg','image/png','image/gif','image/webp','application/pdf'].includes(blob.type))throw Error('This receipt format cannot be previewed.');
   return blob;
  }
- function closeViewer(){if(viewer){viewer.close();viewer.remove();viewer=null;}clear();}
+ function closeViewer(force=false){
+  if(viewer&&!force){if(viewer.allocationSaving){toast('Wait for the allocations to finish saving.');return false;}if(viewer.allocationDirty&&!confirm('Discard unsaved category allocations?'))return false;}
+  if(viewer){changedForms.delete(viewer.querySelector('.receiptAllocationForm'));viewer.close();viewer.remove();viewer=null;}restoreAllocationOverlay?.();restoreAllocationOverlay=null;clear();return true;
+ }
+ async function openAllocationEditor(d,id,content){
+  d.classList.add('receiptAllocationViewer');
+  if(embedded&&window.frameElement){
+   const frame=window.frameElement,style=frame.getAttribute('style'),overflow=parent.document.body.style.overflow;
+   frame.classList.add('receiptAllocationFullScreen');
+   for(const [key,value] of Object.entries({position:'fixed',inset:'0',width:'100vw',height:'100dvh',minHeight:'0',zIndex:'2147483000'}))frame.style[key]=value;
+   parent.document.body.style.overflow='hidden';document.body.classList.add('receiptAllocationExpanded');
+   restoreAllocationOverlay=()=>{frame.classList.remove('receiptAllocationFullScreen');frame.style.cssText=style||'';parent.document.body.style.overflow=overflow;document.body.classList.remove('receiptAllocationExpanded');parent.dispatchEvent(new Event('resize'));};
+  }
+  const body=document.createElement('div');body.className='receiptAllocationBody';content.before(body);body.append(content);
+  const panel=document.createElement('section');panel.className='receiptAllocationPanel';panel.innerHTML='<p role="status">Loading category allocations…</p>';body.append(panel);
+  try{
+   const data=await api('receipt-allocation/'+encodeURIComponent(id));if(viewer!==d)return;
+   let revision=data.revision;
+   panel.innerHTML=`<form class="receiptAllocationForm"><fieldset><legend>Allocate receipt to categories</legend><p>Enter amounts before tax. Tax is added only to checked items and rounded to the nearest cent for each line.</p><label class="receiptAllocationRate">Receipt tax rate (%)<input name="tax_rate" type="text" inputmode="decimal" required maxlength="7" pattern="[0-9]+([.][0-9]{1,3})?" value="${(data.tax_millis/1000).toFixed(3)}"></label><div class="receiptAllocationLines"></div><button type="button" data-add-line>+ Add line item</button><dl class="receiptAllocationTotals" aria-live="polite"><div><dt>Receipt total</dt><dd data-receipt-total></dd></div><div><dt>Allocated including tax</dt><dd data-allocated-total></dd></div><div><dt data-remaining-label>Left to allocate</dt><dd data-remaining-total></dd></div></dl><button type="submit" class="primary">Save allocations</button><p class="receiptAllocationStatus" role="status"></p></fieldset></form>`;
+   const form=panel.querySelector('form'),fieldset=form.querySelector('fieldset'),rows=form.querySelector('.receiptAllocationLines'),rateField=form.elements.tax_rate,status=form.querySelector('[role=status]');
+   const money=value=>{const match=/^(\d{1,7})(?:\.(\d{1,2}))?$|^\.(\d{1,2})$/.exec(value.trim());return match?Number(match[1]||0)*100+Number((match[2]||match[3]||'').padEnd(2,'0')):null;};
+   const taxRate=()=>{const match=/^(\d{1,3})(?:\.(\d{1,3}))?$/.exec(rateField.value.trim());const rate=match?Number(match[1])*1000+Number((match[2]||'').padEnd(3,'0')):null;return rate!==null&&rate<=100000?rate:null;};
+   const readRows=()=>[...rows.children].map(row=>({description:row.querySelector('[name=description]').value,category:row.querySelector('[name=category]').value,amount_cents:money(row.querySelector('[name=amount]').value),taxable:row.querySelector('[name=taxable]').checked}));
+   const markDirty=()=>{d.allocationDirty=true;changedForms.set(form,formSnapshot(form));status.textContent='Unsaved changes.';};
+   function recalculate(){
+    const rate=taxRate();let allocated=0,valid=rate!==null;
+    rateField.setCustomValidity(rate===null?'Enter a tax percentage from 0.000 to 100.000.':'');
+    readRows().forEach((line,i)=>{
+     const row=rows.children[i],amount=row.querySelector('[name=amount]'),output=row.querySelector('output'),detail=row.querySelector('[data-line-tax]');
+     amount.setCustomValidity(line.amount_cents===null?'Enter an amount with no more than two decimal places.':'');
+     if(line.amount_cents===null||(line.taxable&&rate===null)){valid=false;output.value='—';detail.textContent='Enter amount and tax rate';return;}
+     const tax=line.taxable?Math.floor((line.amount_cents*rate+50000)/100000):0,total=line.amount_cents+tax;
+     allocated+=total;output.value=receiptTotalLabel(total);detail.textContent=line.taxable?'Includes '+receiptTotalLabel(tax)+' tax':'No tax added';
+    });
+    form.querySelector('[data-receipt-total]').textContent=receiptTotalLabel(data.receipt.total_cents);
+    form.querySelector('[data-allocated-total]').textContent=valid?receiptTotalLabel(allocated):'—';
+    const remaining=data.receipt.total_cents===null?null:data.receipt.total_cents-allocated;
+    form.querySelector('[data-remaining-label]').textContent=valid&&remaining<0?'Over receipt total':'Left to allocate';
+    form.querySelector('[data-remaining-total]').textContent=valid&&remaining!==null?receiptTotalLabel(Math.abs(remaining)):'—';
+    form.querySelector('[data-add-line]').disabled=rows.children.length>=100;
+    return {valid,allocated,remaining};
+   }
+   function addLine(line={description:'',category:'',amount_cents:null,taxable:true},focus=false){
+    const row=document.createElement('div');row.className='receiptAllocationLine';
+    row.innerHTML='<div class="receiptAllocationLineTop"><strong class="receiptLineNumber"></strong><button type="button" data-remove-line>Remove</button></div><label>Description (optional)<input name="description" type="text" maxlength="200"></label><label>Category<select name="category" required><option value="">Select a category</option></select></label><div class="receiptAllocationAmounts"><label>Amount before tax (USD)<input name="amount" type="text" inputmode="decimal" required maxlength="10" placeholder="0.00" pattern="([0-9]+([.][0-9]{1,2})?|[.][0-9]{1,2})"></label><div class="receiptLineExtended"><span>Total with tax</span><output aria-label="Line total including tax">—</output><small data-line-tax></small></div></div><label class="receiptTaxToggle"><input name="taxable" type="checkbox"> Add tax to this item</label>';
+    row.querySelector('[name=description]').value=line.description;
+    const category=row.querySelector('[name=category]');for(const name of data.categories)category.add(new Option(name,name));
+    if(line.category&&!data.categories.includes(line.category))category.add(new Option(line.category+' (previous category)',line.category));category.value=line.category;
+    row.querySelector('[name=amount]').value=line.amount_cents===null?'':(line.amount_cents/100).toFixed(2);row.querySelector('[name=taxable]').checked=line.taxable;
+    row.querySelector('[name=amount]').addEventListener('blur',event=>{const cents=money(event.target.value);if(cents!==null)event.target.value=(cents/100).toFixed(2);});
+    row.querySelector('[data-remove-line]').onclick=()=>{row.remove();renumber();markDirty();recalculate();form.querySelector('[data-add-line]').focus();};
+    rows.append(row);renumber();if(focus)row.querySelector('[name=description]').focus();
+   }
+   function renumber(){[...rows.children].forEach((row,i)=>{row.querySelector('.receiptLineNumber').textContent='Line '+(i+1);row.querySelector('[data-remove-line]').setAttribute('aria-label','Remove line '+(i+1));});}
+   data.lines.forEach(line=>addLine(line));if(!data.lines.length)addLine();
+   form.querySelector('[data-add-line]').onclick=()=>{if(rows.children.length>=100)return;addLine(undefined,true);markDirty();recalculate();};
+   form.addEventListener('input',()=>{markDirty();recalculate();});form.addEventListener('change',()=>{markDirty();recalculate();});
+   rateField.addEventListener('blur',()=>{const rate=taxRate();if(rate!==null)rateField.value=(rate/1000).toFixed(3);});
+   form.onsubmit=async event=>{
+    event.preventDefault();const totals=recalculate();if(!totals.valid||!form.reportValidity())return;
+    if(totals.remaining===null){status.textContent='This older receipt has no recorded total and cannot be allocated.';return;}
+    if(totals.remaining<0){status.textContent='The allocated total including tax exceeds the receipt total. Adjust the amounts or tax rate.';return;}
+    const payload={revision,tax_millis:taxRate(),lines:readRows()};d.allocationSaving=true;fieldset.disabled=true;status.textContent='Saving allocations…';
+    try{
+     const saved=await api('receipt-allocation/'+encodeURIComponent(id),payload);if(viewer!==d)return;
+     revision=saved.revision;d.allocationDirty=false;changedForms.delete(form);
+     status.textContent=saved.remaining_cents===0?'Saved. The allocations match the receipt total.':'Saved partial allocation. '+receiptTotalLabel(saved.remaining_cents)+' remains to allocate.';
+    }catch(error){if(viewer===d)status.textContent=error.message;}
+    finally{d.allocationSaving=false;fieldset.disabled=false;recalculate();}
+   };
+   recalculate();
+   if(data.receipt.total_cents===null){fieldset.disabled=true;status.textContent='This older receipt has no recorded total and cannot be allocated.';}
+   else if(!data.categories.length)status.textContent='Ask an administrator to configure receipt categories before adding allocations.';
+   else if(data.updated_by)status.textContent='Last saved by '+data.updated_by+'.';
+  }catch(error){if(viewer===d)panel.querySelector('[role=status]').textContent=error.message;}
+ }
  async function openReceipt(link){
-  closeViewer();
+  if(!closeViewer())return;
   const id=new URL(link.href,location.href).pathname.split('/').pop();
   const filename=link.dataset.filename||link.textContent.trim()||'Receipt';
   const d=document.createElement('dialog');viewer=d;d.id='receiptViewer';d.setAttribute('aria-labelledby','receiptViewerTitle');
   d.innerHTML='<header><div><span>RECEIPTS &amp; ACCOUNTING</span><h2 id="receiptViewerTitle"></h2></div><button type="button" data-receipt-close>Close</button></header><p id="receiptViewerStatus" role="status">Opening receipt…</p><div id="receiptViewerContent"></div><footer><button type="button" data-receipt-save disabled>Save copy</button><button type="button" data-receipt-print disabled>Print receipt</button></footer>';
   d.querySelector('h2').textContent=filename;document.body.append(d);d.showModal();
-  d.querySelector('[data-receipt-close]').onclick=closeViewer;d.oncancel=e=>{e.preventDefault();closeViewer();};
+  d.querySelector('[data-receipt-close]').onclick=()=>closeViewer();d.oncancel=e=>{e.preventDefault();closeViewer();};
   const status=d.querySelector('[role=status]'),content=d.querySelector('#receiptViewerContent');
+  if(link.hasAttribute('data-receipt-allocation'))openAllocationEditor(d,id,content);
   try{
    const loaded=await receiptBlob(id);if(viewer!==d)return;
    d.querySelector('[data-receipt-save]').onclick=async()=>{
@@ -68,7 +144,8 @@
   event.preventDefault();openReceipt(link);
  });
  // Also remove previews if another operation expires the current sign-in.
- new MutationObserver(()=>{if(!$('auth').hidden)closeViewer();}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});
+ new MutationObserver(()=>{if(!$('auth').hidden)closeViewer(true);}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});
+ window.addEventListener('pagehide',()=>{restoreAllocationOverlay?.();restoreAllocationOverlay=null;});
  // The accounting table reads the same receipts and attachments as Operations.
  const allReceipts=document.createElement('section');allReceipts.id='allReceipts';allReceipts.hidden=true;
  allReceipts.innerHTML=`<div class="receiptTableHeading"><div><p class="eyebrow">ACCOUNTING · ALL EMPLOYEES</p><h1>All submitted receipts</h1><p>Shared across Operations and OFFICE. Open a receipt to save or print the original.</p></div><button type="button" id="allReceiptsBack">Accounting home</button></div>
@@ -97,7 +174,7 @@
    if(!data.can_view_all)throw Error('Permission to view all users’ receipts is required.');
    tableRows=data.receipts;tableTotal=data.total;tableOffset=data.offset;
    if(tableOffset>=tableTotal&&tableOffset>0){tableOffset=Math.max(0,Math.floor((tableTotal-1)/limit)*limit);return loadAllReceipts();}
-   $('allReceiptRows').innerHTML=tableRows.map(row=>`<tr data-receipt-row="${esc(row.id)}"><td class="receiptCheckCell"><input type="checkbox" aria-label="Select ${esc(row.filename)}"></td><td class="receiptFileCell"><strong>${esc(row.filename)}</strong><small>${row.filename.toLowerCase().endsWith('.pdf')?'PDF document':'Receipt image'}</small></td><td><time datetime="${new Date(row.at*1000).toISOString()}">${esc(new Date(row.at*1000).toLocaleDateString())}</time><small>${esc(new Date(row.at*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</small></td><td>${esc(row.actor)}${row.guest_assigned?'<small>Assigned by guest</small>':''}</td><td>${esc(row.category)}</td><td class="receiptAmount">${esc(receiptTotalLabel(row.total_cents))}</td><td><span class="receiptReimbursement ${row.reimbursement_required?'required':''}">${row.reimbursement_required?'Required':'Not required'}</span></td><td><a class="receiptViewLink" data-filename="${esc(row.filename)}" href="/api/receipt-file/${encodeURIComponent(row.id)}" aria-label="View ${esc(row.filename)}">View ↗</a></td></tr>`).join('')||'<tr><td colspan="8" class="receiptTableEmpty">No receipts match these filters.</td></tr>';
+   $('allReceiptRows').innerHTML=tableRows.map(row=>`<tr data-receipt-row="${esc(row.id)}"><td class="receiptCheckCell"><input type="checkbox" aria-label="Select ${esc(row.filename)}"></td><td class="receiptFileCell"><strong>${esc(row.filename)}</strong><small>${row.filename.toLowerCase().endsWith('.pdf')?'PDF document':'Receipt image'}</small></td><td><time datetime="${new Date(row.at*1000).toISOString()}">${esc(new Date(row.at*1000).toLocaleDateString())}</time><small>${esc(new Date(row.at*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</small></td><td>${esc(row.actor)}${row.guest_assigned?'<small>Assigned by guest</small>':''}</td><td>${esc(row.category)}</td><td class="receiptAmount">${esc(receiptTotalLabel(row.total_cents))}</td><td><span class="receiptReimbursement ${row.reimbursement_required?'required':''}">${row.reimbursement_required?'Required':'Not required'}</span></td><td><a class="receiptViewLink" data-filename="${esc(row.filename)}" href="/api/receipt-file/${encodeURIComponent(row.id)}" aria-label="View ${esc(row.filename)}">View ↗</a>${receiptAllocationLink(row)}</td></tr>`).join('')||'<tr><td colspan="8" class="receiptTableEmpty">No receipts match these filters.</td></tr>';
    $('allReceiptCount').textContent=tableTotal?`${tableOffset+1}–${tableOffset+tableRows.length} of ${tableTotal} receipts`:'0 receipts';
    $('allReceiptPage').textContent=`Page ${Math.floor(tableOffset/limit)+1} of ${Math.max(1,Math.ceil(tableTotal/limit))}`;
    $('allReceiptPrevious').disabled=tableOffset===0;$('allReceiptNext').disabled=tableOffset+tableRows.length>=tableTotal;

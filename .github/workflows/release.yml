@@ -33,7 +33,7 @@ jobs:
       - run: python -m unittest test_desktop_reconnect.ReconnectTests
       - run: python -m unittest test_application_connection_settings test_connection_preferences
       - run: python -m unittest test_office_receipts
-      - run: python -m unittest test_receipt_table test_receipt_totals test_message_deletion test_schedule_planning test_office_manual_update test_store_ops_updates
+      - run: python -m unittest test_receipt_table test_receipt_totals test_receipt_allocations test_message_deletion test_schedule_planning test_office_manual_update test_store_ops_updates
       - run: python -m unittest test_server_controller
       - name: Verify Windows startup and failed-update dialogs
         if: runner.os == 'Windows'

@@ -3,7 +3,7 @@ if(officeMode){
  officeCards.push({section:'accounting',title:'Receipts & Accounting',description:'Review submitted receipts, reimbursement requests and attachments. Save copies or print for your records.',icon:'▤',action:'receipt-accounting',permission:'view_all_receipts',keywords:'expense reimbursement accounting employee receipts download save print'});
  officeCards.push({section:'accounting',title:'All submitted receipts',description:'Search every employee’s receipts in a sortable table. View, save or print the original documents.',icon:'▤',action:'receipt-all',permission:'view_all_receipts',keywords:'all submitted expense reimbursement accounting employee receipts list table download print'});
  let receiptFrame=null;
- const fitReceipts=()=>{if(receiptFrame&&!receiptFrame.hidden)receiptFrame.style.height=Math.max(360,innerHeight-receiptFrame.getBoundingClientRect().top-42)+'px';};
+ const fitReceipts=()=>{if(receiptFrame&&!receiptFrame.hidden)receiptFrame.style.height=receiptFrame.classList.contains('receiptAllocationFullScreen')?'100dvh':Math.max(360,innerHeight-receiptFrame.getBoundingClientRect().top-42)+'px';};
  window.addEventListener('resize',fitReceipts);
  const previousUnfinished=unfinished;
  unfinished=function(){return previousUnfinished()||!!receiptFrame?.contentWindow?.hasUnfinishedWork?.();};
