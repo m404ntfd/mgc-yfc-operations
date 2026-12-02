@@ -6393,13 +6393,17 @@ def receipt_allocation(c,u,ident,data=None):
     if not has_permission(u,'view_all_receipts'):raise Problem('Permission to view all users’ receipts is required.',403)
     receipt=c.execute('SELECT r.id,r.filename,r.category,a.total_cents FROM receipts r LEFT JOIN receipt_amounts a ON a.receipt_id=r.id WHERE r.id=?',(ident,)).fetchone()
     if not receipt:raise Problem('Receipt not found.',404)
-    if receipt['category'].casefold()!=RECEIPT_MULTIPLE_CATEGORY.casefold():raise Problem('Category allocation is available for Multiple Categories receipts only.')
     saved=c.execute('SELECT * FROM receipt_allocations WHERE receipt_id=?',(ident,)).fetchone()
     revision=saved['revision'] if saved else 0
     lines=json.loads(saved['body']) if saved else []
     categories=[r[0] for r in c.execute('SELECT code FROM receipt_categories ORDER BY code') if r[0].casefold()!=RECEIPT_MULTIPLE_CATEGORY.casefold()]
     if data is not None:
-        if receipt['total_cents'] is None:raise Problem('This older receipt has no recorded total and cannot be allocated.',409)
+        total=receipt['total_cents'];record_total=total is None
+        if record_total:
+            total=data.get('receipt_total_cents')
+            if type(total) is not int or not 0<=total<=999999999:raise Problem('Enter the total shown on this older receipt before saving its allocations.')
+        elif 'receipt_total_cents' in data and (type(data['receipt_total_cents']) is not int or data['receipt_total_cents']!=total):
+            raise Problem('The recorded receipt total has changed. Close and reopen the receipt before saving.',409)
         rate=data.get('tax_millis');incoming=data.get('lines');expected=data.get('revision')
         if type(rate) is not int or not 0<=rate<=100000:raise Problem('Enter a tax percentage from 0.000 to 100.000.')
         if type(expected) is not int or expected<0:raise Problem('Reload the receipt before saving its allocations.',409)
@@ -6415,11 +6419,14 @@ def receipt_allocation(c,u,ident,data=None):
             if not isinstance(description,str) or len(description)>200:raise Problem('Keep line descriptions to 200 characters or fewer.')
             tax=(amount*rate+50000)//100000 if taxable else 0
             normalized.append(dict(description=description.strip(),category=category,amount_cents=amount,taxable=taxable,tax_cents=tax,total_cents=amount+tax))
-        if sum(line['total_cents'] for line in normalized)>receipt['total_cents']:raise Problem('The allocated total including tax exceeds the receipt total. Adjust the line amounts or tax rate.')
+        if sum(line['total_cents'] for line in normalized)>total:raise Problem('The allocated total including tax exceeds the receipt total. Adjust the line amounts or tax rate.')
         if expected!=revision:
             if saved and normalized==lines and rate==saved['tax_millis']:return receipt_allocation(c,u,ident)
             raise Problem('Another user changed these allocations. Close and reopen the receipt to load their changes before saving.',409)
         stamp=dt.datetime.now().isoformat(timespec='seconds');revision+=1;body=json.dumps(normalized,ensure_ascii=False)
+        if record_total:
+            c.execute('INSERT INTO receipt_amounts VALUES(?,?)',(ident,total))
+            c.execute('INSERT INTO audit VALUES(?,?,?,?)',(stamp,u['name'],'receipt-total recorded '+str(total)+' cents (previously not recorded)',ident))
         values=(ident,revision,rate,body,stamp,u['name'])
         c.execute('INSERT INTO receipt_allocation_history VALUES(?,?,?,?,?,?)',values)
         c.execute('INSERT INTO receipt_allocations VALUES(?,?,?,?,?,?) ON CONFLICT(receipt_id) DO UPDATE SET revision=excluded.revision,tax_millis=excluded.tax_millis,body=excluded.body,updated_at=excluded.updated_at,updated_by=excluded.updated_by',values)

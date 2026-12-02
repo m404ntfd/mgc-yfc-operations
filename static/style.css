@@ -1002,7 +1002,7 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
 #allReceiptTable .receiptFileCell{min-width:180px;max-width:340px;overflow-wrap:anywhere}#allReceiptTable strong{font-weight:650}
 #allReceiptTable small{display:block;margin-top:4px;font-size:11px;color:var(--rt-muted,var(--muted,#546967))}
 .receiptReimbursement{display:inline-block;padding:4px 8px;font-size:11px;border:1px solid var(--rt-border,var(--line,#b9c7d4));border-radius:20px;white-space:nowrap}.receiptReimbursement.required{font-weight:750;border-color:currentColor}
-#allReceiptTable .receiptViewLink{display:inline-flex;align-items:center;min-height:36px;padding:4px 8px;color:inherit;font-weight:650;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+#allReceiptTable :is(.receiptViewLink,.receiptAllocationLink){display:inline-flex;align-items:center;min-height:36px;padding:4px 8px;color:inherit;font-weight:650;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
 #allReceiptTable .receiptTableEmpty{text-align:center;padding:42px 16px;cursor:default}
 .receiptTablePaging{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;font-size:12px}.receiptTablePaging label,.receiptTablePaging>div{display:flex;align-items:center;gap:10px;margin:0}.receiptTablePaging label{white-space:nowrap}
 #allReceipts #allReceiptLimit{width:72px}.receiptTablePaging>div{flex-wrap:wrap}
@@ -1032,29 +1032,44 @@ body.officeReceiptsEmbed>header,body.officeReceiptsEmbed .bottomActions,body.off
 
 #receiptTotal{font-variant-numeric:tabular-nums;min-height:46px}#allReceiptTable .receiptAmount{white-space:nowrap;font-variant-numeric:tabular-nums}
 .receiptAllocationLink{display:inline-flex;align-items:center;min-height:44px;margin-left:14px;font-weight:600}
-#receiptViewer.receiptAllocationViewer{width:min(1480px,96vw);max-width:1480px}
-.receiptAllocationBody{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:24px;min-height:0;overflow:hidden}
-.receiptAllocationBody #receiptViewerContent{min-width:0;max-height:none;margin:0;overflow:auto}
-.receiptAllocationPanel{overflow:auto;min-width:0;padding:0 8px 8px 0;text-align:left}
-.receiptAllocationForm fieldset{border:0;padding:0;margin:0;min-width:0}
-.receiptAllocationForm legend{font-size:20px;font-weight:700;margin-bottom:8px}
-.receiptAllocationForm p{line-height:1.5}
+#receiptViewer.receiptAllocationViewer{width:min(1480px,96vw);max-width:1480px;height:min(1100px,96dvh);max-height:96dvh}
+.receiptAllocationBody{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(160px,1fr) minmax(300px,1fr);gap:14px;min-height:0;overflow:hidden}
+.receiptAllocationPanel{overflow:hidden;min-height:0;min-width:0;padding:0;text-align:left}
+.receiptAllocationForm{height:100%;min-height:0;margin:0}
+.receiptAllocationForm fieldset{border:0;padding:0;margin:0;min-width:0;height:100%;min-height:0;box-sizing:border-box}
+.receiptAllocationFields{height:100%;min-height:0;display:flex;flex-direction:column}
+.receiptAllocationFields h3{font-size:18px;font-weight:700;margin:0 0 4px;flex:none}
+.receiptAllocationForm p{line-height:1.4}
+.receiptAllocationSettings{display:grid;grid-template-columns:minmax(120px,180px) minmax(100px,150px) 1fr;gap:12px;align-items:center;flex:none}
+.receiptAllocationSettings p{font-size:12px;margin:0}
+.receiptAllocationLines{min-height:0;overflow:auto;overscroll-behavior:contain;flex:1;padding-right:6px}
 .receiptAllocationForm label{display:flex;flex-direction:column;gap:6px;margin:10px 0;font-size:14px}
-#receiptViewer .receiptAllocationForm :is(input:not([type=checkbox]),select){box-sizing:border-box;width:100%;min-width:0;min-height:46px;padding:10px;color:inherit;background:var(--rt-bg,var(--bg,#fff));border:1px solid var(--rt-border,var(--border,#8093a5));border-radius:8px}
-.receiptAllocationRate{max-width:220px}.receiptAllocationLine{border:1px solid var(--rt-border,var(--border,#8093a5));border-radius:12px;margin:12px 0;padding:14px}
+#receiptViewer .receiptAllocationForm :is(input:not([type=checkbox]),select){box-sizing:border-box;width:100%;min-width:0;min-height:46px;margin:0;padding:10px;color:inherit;background:var(--rt-bg,var(--bg,#fff));border:1px solid var(--rt-border,var(--border,#8093a5));border-radius:8px}
+.receiptAllocationRate{max-width:220px}.receiptAllocationLine{border:1px solid var(--rt-border,var(--border,#8093a5));border-radius:12px;margin:8px 0;padding:10px}
 .receiptAllocationLineTop{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .receiptAllocationAmounts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
 .receiptLineExtended{display:flex;flex-direction:column;gap:6px;margin:10px 0;font-size:14px}
 .receiptLineExtended output{display:flex;align-items:center;min-height:46px;font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
 .receiptLineExtended small{color:inherit;font-size:12px}
 .receiptAllocationForm label.receiptTaxToggle{display:flex;flex-direction:row;align-items:center;min-height:40px;gap:10px}
-.receiptTaxToggle input{width:22px;height:22px;flex:none;accent-color:var(--rt-accent,var(--accent))}
-.receiptAllocationTotals{padding:14px;border:1px solid var(--rt-border,var(--border,#8093a5));border-radius:10px;font-variant-numeric:tabular-nums}
+.receiptTaxToggle input{width:22px;height:22px;min-height:22px;margin:0;flex:none;accent-color:var(--rt-accent,var(--accent))}
+.receiptAllocationTotals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:8px;margin:6px 0;border:1px solid var(--rt-border,var(--border,#8093a5));border-radius:10px;font-size:13px;font-variant-numeric:tabular-nums;flex:none}
 .receiptAllocationTotals>div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}.receiptAllocationTotals dd{font-weight:700;margin:0;white-space:nowrap}
-.receiptAllocationStatus{min-height:24px}
+.receiptAllocationActions{display:flex;justify-content:space-between;gap:10px;flex:none}
+.receiptAllocationStatus{min-height:18px;font-size:12px;margin:4px 0 6px;flex:none}
 body.receiptAllocationExpanded>main{visibility:hidden}
-@media(min-width:851px){.receiptAllocationLine{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px}.receiptAllocationLineTop,.receiptAllocationAmounts,.receiptTaxToggle{grid-column:1/-1}}
-@media(max-width:850px){#receiptViewer.receiptAllocationViewer{padding:14px}.receiptAllocationBody{display:block;overflow:auto}.receiptAllocationBody #receiptViewerContent{max-height:35dvh;margin-bottom:18px}.receiptAllocationPanel{overflow:visible;padding:0}.receiptAllocationAmounts{gap:10px}.receiptAllocationLine{padding:10px}.receiptAllocationTotals{font-size:13px}}
+@media(min-width:851px){.receiptAllocationLine{display:grid;grid-template-columns:84px minmax(0,.9fr) minmax(0,1fr) minmax(0,1.2fr) minmax(130px,.65fr);column-gap:14px;align-items:center}.receiptAllocationLineTop{flex-direction:column;align-items:flex-start}.receiptAllocationLine label,.receiptAllocationLine .receiptLineExtended{margin:4px 0}.receiptAllocationLineTop button{min-height:32px!important;padding:4px 10px}}
+@media(max-width:850px){#receiptViewer.receiptAllocationViewer{padding:12px}.receiptAllocationBody{grid-template-rows:minmax(130px,.6fr) minmax(300px,1.4fr);gap:10px}.receiptAllocationSettings{grid-template-columns:1fr 1fr;gap:4px 10px}.receiptAllocationSettings p{grid-column:1/-1;font-size:11px}.receiptAllocationSettings label{margin:4px 0;font-size:12px}.receiptAllocationAmounts{gap:10px}.receiptAllocationTotals{font-size:11px;gap:6px;padding:6px}.receiptAllocationTotals>div{flex-direction:column;gap:2px;padding:0}.receiptAllocationTotals dd{font-size:13px}.receiptAllocationFields h3{font-size:16px}.receiptAllocationStatus{font-size:11px}.receiptAllocationActions button{padding:8px;font-size:12px}}
+.receiptPreview{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;border:1px solid var(--rt-border,var(--line,#b9c7d4));border-radius:10px}
+.receiptPreviewTools{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--rt-border,var(--line,#b9c7d4));font-size:12px;background:var(--rt-surface,var(--panel,#fff));flex-wrap:wrap}
+#receiptViewer .receiptPreviewTools button{min-height:40px;padding:6px 12px;font:inherit;color:inherit}
+.receiptPreviewTools output{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}.receiptPreviewTools span{margin-left:auto}
+#receiptViewer .receiptPreview #receiptViewerContent{min-height:0;max-height:none;margin:0;padding:12px;box-sizing:border-box;overflow:auto;touch-action:none;cursor:grab;overscroll-behavior:contain;text-align:left}
+#receiptViewerContent.dragging{cursor:grabbing!important;user-select:none}
+.receiptPreviewCanvas{margin:0 auto;max-width:none;min-width:0}
+#receiptViewerContent .receiptPreviewCanvas img{display:block;max-width:none;height:auto;margin:0 auto 12px;user-select:none}
+#receiptViewerContent .receiptPreviewCanvas img:last-child{margin-bottom:0}
+@media(max-width:600px){.receiptPreviewTools{gap:4px;padding:4px}.receiptPreviewTools span{display:none}#receiptViewer>header{padding-bottom:4px}#receiptViewer h2{font-size:18px;margin:4px 0}#receiptViewerStatus{font-size:12px;margin:6px 0}#receiptViewer footer{padding-top:6px}#receiptViewer footer button{min-height:40px}}
 
 /* END RECEIPT WORKSPACE */
 /* BEGIN ONLINE REQUESTS */

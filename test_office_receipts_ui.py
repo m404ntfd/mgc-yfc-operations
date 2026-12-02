@@ -30,7 +30,7 @@ def run():
    page.goto(origin+'/office');page.locator('#login [name=name]').fill('Accounting');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
    office_setting(page,'receipt-accounting').click();frame=page.frame_locator('#officeReceiptsFrame');expect(frame.locator('#receipts')).to_be_visible();expect(frame.locator('#receiptCategoriesOpen')).to_be_hidden()
    frame.get_by_role('button',name='Receipt reports',exact=True).click();expect(frame.locator('#receiptHistoryResults')).to_contain_text('Uploaded by Admin');expect(frame.locator('#receiptHistoryScope')).to_have_value('all')
-   frame.locator('a[href="/api/receipt-file/'+'a'*32+'"]').click();expect(frame.locator('#receiptViewer img')).to_be_visible();expect(frame.locator('[data-receipt-print]')).to_be_enabled();assert len(page.context.pages)==1
+   frame.locator('a:not([data-receipt-allocation])[href="/api/receipt-file/'+'a'*32+'"]').click();expect(frame.locator('#receiptViewer img')).to_be_visible();expect(frame.locator('[data-receipt-print]')).to_be_enabled();assert len(page.context.pages)==1
    for theme in ['midnight','harbor-blue','glass-teal']:
     page.locator('body').evaluate('(el,theme)=>el.dataset.retailTheme=theme',theme)
     expected=page.locator('body').evaluate("el=>getComputedStyle(el).getPropertyValue('--rt-text').trim()")
@@ -42,7 +42,7 @@ def run():
    assert Path(download.value.path()).read_bytes()==png
    frame.locator('[data-receipt-print]').click();expect(frame.locator('#receiptAttachmentPrint img')).to_have_count(1)
    frame.locator('body').evaluate("()=>window.dispatchEvent(new Event('afterprint'))")
-   frame.locator('[data-receipt-close]').click();frame.locator('a[href="/api/receipt-file/'+'b'*32+'"]').click();expect(frame.locator('#receiptViewerStatus')).to_contain_text('1 page(s)',timeout=30000);expect(frame.locator('.receiptPdfPage')).to_be_visible()
+   frame.locator('[data-receipt-close]').click();frame.locator('a:not([data-receipt-allocation])[href="/api/receipt-file/'+'b'*32+'"]').click();expect(frame.locator('#receiptViewerStatus')).to_contain_text('1 page(s)',timeout=30000);expect(frame.locator('.receiptPdfPage')).to_be_visible()
    frame.locator('[data-receipt-print]').click();expect(frame.locator('#receiptAttachmentPrint img')).to_have_count(1);frame.locator('body').evaluate("()=>window.dispatchEvent(new Event('afterprint'))")
    frame.locator('[data-receipt-close]').click();page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');assert frame.locator('body').evaluate('()=>document.documentElement.scrollWidth<=innerWidth')
    page.locator('#signOut').click();expect(page.locator('#officeReceiptsFrame')).to_have_count(0)

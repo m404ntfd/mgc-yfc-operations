@@ -80,8 +80,39 @@ class ReceiptAllocationTests(unittest.TestCase):
   with server.connect() as c:
    c.execute('INSERT INTO receipts VALUES(?,?,?,?,?,?,?,?)',('b'*32,100,'Admin','Multiple Categories','old.pdf','application/pdf',b'%PDF-old','fixture'))
   self.assertIsNone(self.f.call('receipt-allocation/'+'b'*32)[1]['receipt']['total_cents'])
-  self.assertEqual(self.f.call('receipt-allocation/'+'b'*32,self.payload)[0],409)
+  self.assertEqual(self.f.call('receipt-allocation/'+'b'*32,self.payload)[0],400)
   self.assertEqual(self.f.call('receipt-allocation/'+'c'*32)[0],404)
+
+ def test_manage_single_category_and_explicit_legacy_total_preserves_originals(self):
+  ident='b'*32;path='receipt-allocation/'+ident
+  with server.connect() as c:
+   c.execute('INSERT INTO receipts VALUES(?,?,?,?,?,?,?,?)',(ident,100,'Admin','Office','old.pdf','application/pdf',b'%PDF-old-original','fixture'))
+   original=tuple(c.execute('SELECT * FROM receipts WHERE id=?',(ident,)).fetchone())
+  self.assertIsNone(self.f.call(path)[1]['receipt']['total_cents'])
+  # Invalid, unauthorized, stale and overallocated submissions cannot partially record a total.
+  invalid=[dict(self.payload,receipt_total_cents=x) for x in [None,True,-1,'1324',13.24,1000000000]]
+  invalid += [dict(self.payload,receipt_total_cents=1323),dict(self.payload,receipt_total_cents=1324,revision=3),dict(self.payload,receipt_total_cents=1324,lines=[dict(self.lines[0],category='Unknown')])]
+  for payload in invalid:
+   with self.subTest(payload=payload):self.assertIn(self.f.call(path,payload)[0],[400,409])
+  payload=dict(self.payload,receipt_total_cents=1324)
+  person=self.f.client('b');self.f.call('login',dict(name='Employee',password='testpassword'),person)
+  self.assertEqual(self.f.call(path,payload,person)[0],403)
+  with server.connect() as c:
+   self.assertIsNone(c.execute('SELECT * FROM receipt_amounts WHERE receipt_id=?',(ident,)).fetchone())
+   self.assertEqual(c.execute('SELECT COUNT(*) FROM audit WHERE job=? AND action LIKE ?', (ident,'receipt-total %')).fetchone()[0],0)
+  code,result=self.f.call(path,payload);self.assertEqual(code,200,result)
+  self.assertEqual(result['receipt']['category'],'Office');self.assertEqual(result['receipt']['total_cents'],1324)
+  self.assertEqual(result['remaining_cents'],0)
+  self.assertEqual(self.f.call(path,payload)[1]['revision'],1)  # Retry after a lost save response.
+  self.assertEqual(self.f.call(path,dict(payload,revision=1,receipt_total_cents=1500))[0],409)
+  code,result=self.f.call(path,dict(self.payload,revision=1,lines=self.lines[:1]));self.assertEqual(code,200,result)
+  self.assertEqual(result['receipt']['total_cents'],1324);self.assertEqual(result['remaining_cents'],254)
+  server.init()
+  with server.connect() as c:
+   self.assertEqual(tuple(c.execute('SELECT * FROM receipts WHERE id=?',(ident,)).fetchone()),original)
+   self.assertEqual(c.execute('SELECT total_cents FROM receipt_amounts WHERE receipt_id=?',(ident,)).fetchone()[0],1324)
+   self.assertEqual(c.execute('SELECT COUNT(*) FROM receipt_allocation_history WHERE receipt_id=?',(ident,)).fetchone()[0],2)
+   self.assertEqual(c.execute('SELECT COUNT(*) FROM audit WHERE job=? AND action LIKE ?', (ident,'receipt-total %')).fetchone()[0],1)
 
 
 if __name__=='__main__':unittest.main()
