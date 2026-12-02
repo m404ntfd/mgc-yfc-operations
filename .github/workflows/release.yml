@@ -126,6 +126,8 @@ jobs:
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_desk_experience_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
+      - run: python test_desk_window_lock_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_desk_focus_menu_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_desk_connection_ui.py

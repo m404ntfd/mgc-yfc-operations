@@ -4,7 +4,7 @@ from pathlib import Path
 import webview
 from pos_kiosk import KioskStore
 from pos_desktop import pos_window
-from test_native_window_helpers import check_desktop_window
+from test_native_window_helpers import check_desktop_window,check_minimize_lock
 from test_update_coordination import CoordinatorFixture
 
 def run():
@@ -13,6 +13,7 @@ def run():
  f=CoordinatorFixture();tmp=tempfile.TemporaryDirectory();errors=[]
  os.environ['APPDATA']=tmp.name
  store=KioskStore(Path(tmp.name)/'settings.json');origin=f'http://127.0.0.1:{f.port}'
+ store.data['minimize_locked']=True;store.save();store=KioskStore(store.path)
  w=pos_window(origin,store,hidden=True);bridge=w._kiosk_bridge
  w.events.loaded+=lambda:print('Native page loaded',flush=True)
  def wait(js):
@@ -31,7 +32,7 @@ def run():
    wait("window.pywebview && document.querySelector('#posExitButton') && !document.querySelector('#posExitButton').hidden")
    wait("window.deskPinReady && window.deskPinReady() && document.activeElement===document.querySelector('#deskPinForm [name=pin]')")
    assert bridge.focus_pin().get('focused')
-   check_desktop_window(w)
+   check_minimize_lock(w)
    w.evaluate_js("document.querySelector('#login [name=name]').value='Admin';document.querySelector('#login [name=password]').value='testpassword';document.querySelector('#login').requestSubmit()")
    wait("document.querySelector('#kioskSetupDialog').open")
    w.evaluate_js("document.querySelector('#kioskPasscodeForm [name=code]').value='123456';document.querySelector('#kioskPasscodeForm [name=confirm]').value='123456';document.querySelector('#kioskPasscodeForm').requestSubmit()")
@@ -39,8 +40,25 @@ def run():
    wait("document.querySelector('#nativeTerminalForm')")
    w.evaluate_js("document.querySelector('#nativeTerminalForm').requestSubmit()")
    wait("document.querySelector('#nativeTerminalStatus').textContent.includes('Registered') && !document.querySelector('#nativeTerminalSetup').open")
-   assert bridge._closing() is False
+   # Change the actual Windows control through the permission-protected UI.
+   wait("!document.querySelector('#deskMinimizeLock').hidden")
+   w.evaluate_js("document.querySelector('#deskMinimizeLock').click()")
+   wait("document.querySelector('#deskMinimizeLockForm')")
+   assert w.evaluate_js("document.querySelector('#deskMinimizeLockForm [name=enabled]').checked")
+   w.evaluate_js("document.querySelector('#deskMinimizeLockForm [name=enabled]').checked=false;document.querySelector('#deskMinimizeLockForm').requestSubmit()")
+   wait("!document.querySelector('#deskMinimizeLockForm') && !kioskBusy")
+   assert not KioskStore(store.path).data['minimize_locked'];check_desktop_window(w)
+   w.evaluate_js("document.querySelector('#deskMinimizeLock').click()")
+   wait("document.querySelector('#deskMinimizeLockForm')")
+   w.evaluate_js("document.querySelector('#deskMinimizeLockForm [name=enabled]').checked=true;document.querySelector('#deskMinimizeLockForm').requestSubmit()")
+   wait("!document.querySelector('#deskMinimizeLockForm') && !kioskBusy")
+   assert KioskStore(store.path).data['minimize_locked'];check_minimize_lock(w)
+   # Native Close (X) must veto closing and show the same password form.
+   w.destroy()
    wait("document.querySelector('#posExitDialog').open")
+   w.evaluate_js("document.querySelector('#posExitForm [name=code]').value='000000';document.querySelector('#posExitForm').requestSubmit()")
+   wait("document.querySelector('#posExitError').textContent.includes('Incorrect')")
+   assert not bridge._exiting
    w.evaluate_js("document.querySelector('#posExitCancel').click()")
    for tool,target in [('clock','#workforce'),('reservations','#schedule'),('paging','#paging')]:
     wait('window.posKioskCanLeave && window.posKioskCanLeave()');print('Opening',tool,flush=True);result=bridge.open_operations(tool);assert result.get('ok'),result
@@ -67,7 +85,7 @@ def run():
  try:
   webview.start(test,gui='edgechromium',debug=False,private_mode=True,storage_path=str(Path(tmp.name)/'webview'))
   if errors:raise AssertionError(errors[0])
-  print('PASS DESK fixed desktop size, minimize/restore, first setup, close veto, admin passcode change, Operations roundtrips and dirty-work exit guard')
+  print('PASS DESK saved minimize lock at launch, permission-protected toggle, native Close password, minimize/restore and unfinished-work exit guard')
  finally:
   f.close()
   # WebView2 subprocesses can retain cache handles briefly after the window closes.

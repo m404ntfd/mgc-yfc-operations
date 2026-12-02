@@ -544,6 +544,7 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
 /* END CHECKOUT UI */
 /* BEGIN DESK EXPERIENCE */
 @media screen{
+ .deskLockChoice{display:flex;align-items:center;gap:14px;min-height:52px;cursor:pointer}.deskLockChoice input[type=checkbox]{width:26px;height:26px;min-height:26px;flex:0 0 26px;margin:0;accent-color:var(--accent,#245c8e)}
  #deskTrainingBanner{display:flex;align-items:center;gap:14px;padding:10px 16px;margin-bottom:10px;background:rgba(255,205,205,.94);border:2px solid #b80016;color:#000;border-radius:9px;flex-shrink:0}
  #deskTrainingBanner[hidden]{display:none}.trainingDot{width:16px;height:16px;border:1px solid #7c1515;border-radius:50%;background:#d90000;animation:trainingDot 2.4s ease-in-out infinite alternate}
  .trainingActive .trainingStatus{color:#c00019;animation:trainingText 2.4s ease-in-out infinite alternate}

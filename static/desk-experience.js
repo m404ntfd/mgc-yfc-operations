@@ -11,6 +11,8 @@ function deskTrainingRender(){
  button.classList.toggle('trainingActive',active);button.setAttribute('aria-pressed',active);button.disabled=!user||!deskTraining.verified;
  $('deskTrainingBanner').hidden=!active;document.body.classList.toggle('trainingMode',active);
  $('deskSettings').hidden=!user;$('deskTerminalSettings').hidden=!can('manage_pos');
+ const lock=$('deskMinimizeLock');
+ if(lock){lock.hidden=!user||!can('manage_pos_window')||!window.pywebview?.api?.kiosk_info;lock.textContent='Minimize lock'+(kioskInfo?.minimize_locked?' · On':' · Off');}
  $('deskCreditToggle').hidden=!can('use_store_credit')&&!can('manage_store_credit')&&!can('issue_cash_advances');
  const saleTools=$('deskSaleTools');
  if(saleTools){
@@ -20,6 +22,32 @@ function deskTrainingRender(){
   $('deskThriftSold').hidden=!can('view_pos_sales');$('deskThriftDispatch').hidden=!can('view_schedule');
   for(const button of $('deskThriftChoices').querySelectorAll('[data-requires-sale]'))button.disabled=!sale||blocked;
  }
+}
+async function deskMinimizeLock(){
+ if(!user||!can('manage_pos_window')||!navigationAllowed()||kioskBusy)return;
+ $('deskSettings').open=false;
+ if(!window.pywebview?.api?.set_minimize_lock){toast('Install the latest DESK update on this computer to use Minimize lock.');return;}
+ const info=await window.pywebview.api.kiosk_info();
+ if(info.error){toast(info.error);return;}
+ kioskInfo=info;
+ if(!info.configured){toast('Complete admin exit-passcode setup first.');return;}
+ const d=flowModal('Minimize lock',`<p>This setting applies to this checkout computer.</p><form id="deskMinimizeLockForm"><label class="deskLockChoice"><input type="checkbox" name="enabled" ${info.minimize_locked?'checked':''}><strong>Enable minimize lock</strong></label><p>When enabled, Minimize is unavailable. Close (X) uses the same admin exit passcode and unfinished-work checks as Exit POS.</p><p>The setting stays in effect after signing out or restarting DESK.</p><div class="actions"><button class="primary">Save setting</button><button type="button" id="deskMinimizeLockCancel">Cancel</button></div></form>`);
+ let saving=false;d.beforeDismiss=()=>!saving;
+ const form=d.querySelector('form'),button=form.querySelector('button');
+ d.querySelector('#deskMinimizeLockCancel').onclick=()=>{if(!saving)d.querySelector('.flowClose').click();};
+ form.onsubmit=async e=>{
+  e.preventDefault();if(saving)return;saving=true;kioskBusy=true;button.disabled=true;
+  try{
+   const approval=await api('pos/window-lock-approval',{device:info.device,nonce:info.nonce,enabled:form.elements.enabled.checked});
+   const result=await window.pywebview.api.set_minimize_lock(approval.token);
+   if(result?.error)throw Error(result.error);
+   kioskInfo={...kioskInfo,minimize_locked:result.minimize_locked};
+   changedForms.delete(form);checkoutClose(d);deskTrainingRender();
+   toast('Minimize lock '+(result.minimize_locked?'enabled':'disabled')+' for this computer.');
+   await refreshKiosk();
+  }catch(e){checkoutError(d,e);}
+  finally{saving=false;kioskBusy=false;button.disabled=false;}
+ };
 }
 async function deskTrainingToggle(){
  if(!deskTraining.verified||!navigationAllowed()||unfinished()||posPending||writeCount||posBusy)return;
@@ -36,7 +64,8 @@ const beforeTrainingOffice=officeAction;officeAction=async function(action){if(a
 if(!officeMode){
  const banner=document.createElement('aside');banner.id='deskTrainingBanner';banner.hidden=true;banner.setAttribute('role','status');banner.innerHTML='<span class="trainingDot" aria-hidden="true"></span><strong>TRAINING MODE ACTIVE</strong><span>Practice only · No money collected</span>';$('posPanel').prepend(banner);
  $('navSales').onclick=deskTrainingToggle;
- const settings=document.createElement('details');settings.id='deskSettings';settings.innerHTML='<summary>MORE ▾</summary><div class="deskSettingsMenu"><button id="deskTerminalSettings" type="button">Terminal setup</button></div>';retailAppearanceButton.before(settings);settings.querySelector('div').append(retailAppearanceButton);
+ const settings=document.createElement('details');settings.id='deskSettings';settings.innerHTML='<summary>MORE ▾</summary><div class="deskSettingsMenu"><button id="deskTerminalSettings" type="button">Terminal setup</button><button id="deskMinimizeLock" type="button" hidden>Minimize lock</button></div>';retailAppearanceButton.before(settings);settings.querySelector('div').append(retailAppearanceButton);
+ $('deskMinimizeLock').onclick=()=>deskMinimizeLock().catch(e=>toast(e.message));
  $('deskTerminalSettings').onclick=()=>{settings.open=false;if(can('manage_pos'))retailEnroll();};retailAppearanceButton.addEventListener('click',()=>settings.open=false);
  const rail=$('posPayNow').parentElement,credit=document.createElement('div');credit.className='deskCreditMenu';credit.innerHTML='<button id="deskCreditToggle" type="button" aria-expanded="false">Credit/ Advances</button><div id="deskCreditChoices" hidden></div>';rail.append(credit);credit.querySelector('div').append($('creditOpen'),$('cashAdvanceOpen'));
  const popups=[];

@@ -16,6 +16,7 @@ class KioskStore:
    except Exception as e:raise ValueError('POS settings cannot be read. Restore the settings backup or contact an administrator; protection was not reset.') from e
    if not isinstance(self.data,dict):raise ValueError('Invalid POS settings. Protection was not reset.')
   else:self.data={}
+  if 'minimize_locked' in self.data and type(self.data['minimize_locked']) is not bool:raise ValueError('Minimize lock settings are damaged. Contact an administrator; protection was not reset.')
   if 'passcode' in self.data:
    record=self.data['passcode']
    if not isinstance(record,dict) or record.get('rounds')!=600000 or not re.fullmatch('[0-9a-f]{32}',str(record.get('salt',''))) or not re.fullmatch('[0-9a-f]{64}',str(record.get('hash',''))):raise ValueError('Exit protection settings are damaged. Contact an administrator.')
@@ -60,15 +61,15 @@ class KioskBridge:
  def __init__(self,store,address,redeem=None):
   from pos_updater import PosUpdater
   self._updates=PosUpdater(self)
-  self._store=store;self._address=address.rstrip('/');self._window=None;self._nonce=secrets.token_hex(32);self._exiting=False;self._lock=threading.RLock();self._redeem=redeem or self._redeem_remote
+  self._store=store;self._address=address.rstrip('/');self._window=None;self._nonce=secrets.token_hex(32);self._exiting=False;self._exit_prompt_pending=False;self._lock=threading.RLock();self._redeem=redeem or self._redeem_remote
  def _trusted(self):
   from urllib.parse import urlsplit
   url=self._window.get_current_url() if self._window else None
   if not url:return False
   p=urlsplit(url);base=urlsplit(self._address)
   return (p.scheme,p.netloc)==(base.scheme,base.netloc) and p.path in ('/pos','/pos/','/office','/office/','/')
- def _redeem_remote(self,token):
-  req=Request(self._address+'/api/pos/kiosk-redeem',data=json.dumps({'token':token,'device':self._store.data['device'],'nonce':self._nonce}).encode(),headers={'Content-Type':'application/json','X-Dispatch':'1','User-Agent':USER_AGENT})
+ def _redeem_remote(self,token,path='kiosk-redeem'):
+  req=Request(self._address+'/api/pos/'+path,data=json.dumps({'token':token,'device':self._store.data['device'],'nonce':self._nonce}).encode(),headers={'Content-Type':'application/json','X-Dispatch':'1','User-Agent':USER_AGENT})
   try:
    with build_opener(ProxyHandler({}),NoRedirect()).open(req,timeout=15) as r:return json.loads(r.read(8192))
   except HTTPError as e:
@@ -110,7 +111,33 @@ class KioskBridge:
   try:result=json.loads((self._store.path.parent/'pos-update-result.json').read_text(encoding='utf-8'))
   except (OSError,ValueError):pass
   from computer_identity import computer_info
-  return {'computer':computer_info(self._address),'device':self._store.data['device'],'nonce':self._nonce,'configured':self._store.configured,'version':VERSION,'updater':True,'update_result':result}
+  return {'computer':computer_info(self._address),'device':self._store.data['device'],'nonce':self._nonce,'configured':self._store.configured,'version':VERSION,'updater':True,'update_result':result,'minimize_locked':self._store.data.get('minimize_locked',False)}
+ def set_minimize_lock(self,token):
+  try:
+   with self._lock:
+    from urllib.parse import urlsplit
+    def desk_page():return self._trusted() and urlsplit(self._window.get_current_url()).path in ('/pos','/pos/')
+    if not desk_page():raise ValueError('Open DESK on this computer to change its minimize lock.')
+    if not self._store.configured:raise ValueError('Complete admin exit-passcode setup first.')
+    if not isinstance(token,str) or not re.fullmatch('[0-9a-f]{64}',token):raise ValueError('Minimize lock permission approval is required.')
+    approval=self._redeem_remote(token,'window-lock-redeem')
+    if (not isinstance(approval,dict) or approval.get('purpose')!='desk-minimize-lock' or approval.get('device')!=self._store.data['device'] or approval.get('nonce')!=self._nonce or type(approval.get('enabled')) is not bool):raise ValueError('Minimize lock approval does not match this computer.')
+    if not desk_page():raise ValueError('The page changed. Reopen Minimize lock in DESK.')
+    # Re-read before saving so an OFFICE passcode or connection change is retained.
+    store=KioskStore(self._store.path)
+    if store.data['device']!=approval['device']:raise ValueError('Computer registration changed. Reopen DESK.')
+    layout=getattr(self._window,'_desktop_layout',None)
+    if not layout or not layout.ready:raise ValueError('Update DESK to use Minimize lock.')
+    previous=store.data.get('minimize_locked',False)
+    try:
+     layout.set_minimize_locked(approval['enabled'])
+     store.data['minimize_locked']=approval['enabled'];store.save()
+    except Exception:
+     layout.set_minimize_locked(previous)
+     raise
+    self._store=store;self._nonce=secrets.token_hex(32)
+    return {'ok':True,'minimize_locked':approval['enabled']}
+  except Exception as e:return {'error':str(e)}
  def receipt_printers(self):
   from receipt_printer import printers
   return printers(self)
@@ -167,7 +194,13 @@ class KioskBridge:
   except Exception as e:return {'error':str(e)}
  def _closing(self):
   if self._exiting:return True
-  if self._window:
-   try:self._window.run_js('window.showPosKioskExit && window.showPosKioskExit()')
-   except Exception:pass
+  if self._window and not self._exit_prompt_pending:
+   self._exit_prompt_pending=True
+   def prompt():
+    try:self._window.run_js('window.showPosKioskExit && window.showPosKioskExit()')
+    except Exception:pass
+    finally:self._exit_prompt_pending=False
+   # FormClosing runs on the Windows UI thread. Veto immediately, then ask the
+   # WebView to show Exit POS without blocking its own JavaScript completion.
+   threading.Thread(target=prompt,daemon=True).start()
   return False

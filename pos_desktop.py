@@ -12,7 +12,7 @@ def pos_window(address,store,setup=False,hidden=False):
  from pos_kiosk import KioskBridge
  address=server_url(address)
  bridge=KioskBridge(store,address)
- window=desktop_window('CoastYouth Retail DESK',address+'/pos?kiosk=1'+('&setup=1' if setup else ''),js_api=bridge,hidden=hidden,confirm_close=False)
+ window=desktop_window('CoastYouth Retail DESK',address+'/pos?kiosk=1'+('&setup=1' if setup else ''),js_api=bridge,hidden=hidden,confirm_close=False,minimize_locked=store.data.get('minimize_locked',False))
  bridge._window=window
  window._kiosk_bridge=bridge
  window.events.closing+=bridge._closing
