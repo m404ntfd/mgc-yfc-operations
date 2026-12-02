@@ -1,5 +1,5 @@
 {
-  "unsigned_version": "0.75.0",
+  "unsigned_version": "0.75.1",
   "authorized_on": "2026-12-02",
-  "reason": "Owner explicitly requested publication of the pending OFFICE settings, four-digit staff PIN and preset-only dispatch texting updates on December 2, 2026. This continues the previously authorized unsigned release approach while Microsoft publisher signing is pending. Preserve the existing Mobiz connection and automatic-send settings, keep onboarding separate, and retain all operational data."
+  "reason": "Owner approved the message-status and timestamp display change and explicitly requested publication with the all-in-one download on December 2, 2026. This continues the previously authorized unsigned release approach while Microsoft publisher signing is pending. Keep onboarding separate and retain all operational data, texting settings and message history."
 }

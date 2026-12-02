@@ -3,7 +3,7 @@ THRIFT MART DISPATCH RELEASES
 Repository: m404ntfd/mgc-yfc-operations
 Windows releases normally require a verified Microsoft Artifact Signing publisher.
 See installer/SIGNING-SETUP.md for initial Azure and GitHub setup. The owner has
-authorized v0.75.0 without signing while Azure support is pending; the exact
+authorized v0.75.1 without signing while Azure support is pending; the exact
 version is recorded in installer/release_policy.json. Later versions require
 signing unless separately authorized. There is no automatic unsigned fallback.
 Update VERSION and RELEASE-NOTES.md, then push main. GitHub Actions tests on
