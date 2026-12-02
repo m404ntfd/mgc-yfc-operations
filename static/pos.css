@@ -683,9 +683,16 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
 .opsAppUpdate button{min-height:46px}
 body.officeOpsSettingsEmbed>header,body.officeOpsSettingsEmbed .bottomActions,body.officeOpsSettingsEmbed #settingsCategories,body.officeOpsSettingsEmbed #settingsSubcategories,body.officeOpsSettingsEmbed .settingsBack,body.officeOpsSettingsEmbed #helpBubble,body.officeOpsSettingsEmbed #profileWelcome{display:none!important}
 body.officeOpsSettingsEmbed main{max-width:none;margin:0;padding:16px}body.officeOpsSettingsEmbed #settings{margin:0}
+body.officeOpsSettingsEmbed #settings>.settingsHeading{display:none}
 body.officeOpsSettingsEmbed{background:var(--rt-bg,#e8eff5);color:var(--rt-text,#19334a)}
 #officeOpsSettingsFrame{display:block;width:100%;border:0;min-height:420px;background:transparent}
 
 body:not(.officeReceiptsEmbed):not(.officeOpsSettingsEmbed) #receiptCategoriesOpen{display:none!important}
+#receiptSettings{overflow:visible;color:var(--rt-text,var(--text));background:var(--rt-surface,var(--panel))}
+#receiptCategoryForm .receiptCategoryActions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;position:sticky;top:0;z-index:2;padding:12px 0;background:var(--rt-surface,var(--panel));border-bottom:1px solid var(--rt-border,var(--border));margin-bottom:12px}
+#receiptCategoryForm .receiptCategoryActions button{min-height:46px;margin:0}
+#receiptSettingsResult{flex-basis:100%;margin:0;line-height:1.5;color:inherit}
+#receiptCodes{display:block;box-sizing:border-box;width:100%;height:clamp(160px,36dvh,320px);min-height:160px;resize:vertical}
+@media(max-width:600px){#receiptCategoryForm .receiptCategoryActions{gap:8px}#receiptCategoryForm .receiptCategoryActions button{flex:1;padding:10px 12px}#receiptCodes{height:220px}}
 
 /* END OPS MANAGEMENT */

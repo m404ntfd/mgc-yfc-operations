@@ -346,7 +346,7 @@ $('loginSecurityForm').onsubmit=async e=>{e.preventDefault();try{await api('admi
 $('refreshLockouts').onclick=loadLoginSecurity;
 $('lockedAccounts').onclick=async e=>{const b=e.target.closest('[data-unlock]');if(!b)return;b.disabled=true;try{await api('admin/unlock-user',{name:b.dataset.unlock});await loadLoginSecurity();$('loginSecurityMessage').textContent=b.dataset.unlock+' unlocked.';}catch(e){$('loginSecurityMessage').textContent=e.message;}finally{b.disabled=false;}};
 const receiptSettings=document.createElement('div');receiptSettings.className='panel';receiptSettings.id='receiptSettings';
-receiptSettings.innerHTML='<h2>Receipt categories / codes</h2><p>Multiple Categories is always available as the first choice for receipt uploads.</p><form id="receiptCategoryForm"><label>One category or code per line<textarea id="receiptCodes" rows="8" maxlength="20200"></textarea></label><button>Save receipt categories</button></form><p id="receiptSettingsResult" role="status"></p><h3>Submitted receipts</h3><button id="refreshReceipts" type="button">Refresh receipts</button><div id="receiptList"></div>';
+receiptSettings.innerHTML='<h2>Receipt categories / codes</h2><p>Multiple Categories is always available as the first choice for receipt uploads.</p><form id="receiptCategoryForm"><div class="receiptCategoryActions"><button id="saveReceiptCategories" type="submit" class="primary">Save changes</button><button id="discardReceiptCategories" type="button">Discard changes</button><p id="receiptSettingsResult" role="status" aria-live="polite"></p></div><label>One category or code per line<textarea id="receiptCodes" name="categories" rows="8" maxlength="20200"></textarea></label></form><h3>Submitted receipts</h3><button id="refreshReceipts" type="button">Refresh receipts</button><div id="receiptList"></div>';
 $('settings').append(receiptSettings);
 const appearancePanel=document.createElement('div');appearancePanel.className='panel';appearancePanel.id='appearanceSettings';
 appearancePanel.innerHTML='<h2>Appearance</h2><label for="appearanceMode">Color mode</label><select id="appearanceMode"><option value="light">Light mode</option><option value="dark">Dark mode</option><option value="system">Use system settings</option></select><p>Saved to your user account on the server and restored when you sign in on any device.</p><p id="appearanceStatus" role="status"></p>';
@@ -663,13 +663,24 @@ $('receiptForm').onsubmit=async e=>{
  }catch(err){$('receiptResult').textContent=err.message;}
  finally{receiptBusy=false;buttons.forEach(b=>b.disabled=false);}
 };
+let receiptCategorySaving=false;
+function receiptCategoryStatus(message){$('receiptSettingsResult').textContent=message;if(location.pathname==='/office-ops-settings'&&parent!==window)parent.posMessage?.(message);}
 async function loadReceiptSettings(){
  receiptSettings.hidden=!user?.admin;if(!user?.admin)return;
- try{const r=await api('receipt-categories');$('receiptCodes').value=(r.configured_categories||r.categories).join('\n');await loadReceipts();}catch(e){$('receiptSettingsResult').textContent=e.message;}
+ const form=$('receiptCategoryForm');if(receiptCategorySaving||changedForms.has(form))return;
+ try{const r=await api('receipt-categories');if(receiptCategorySaving||changedForms.has(form))return;$('receiptCodes').value=$('receiptCodes').defaultValue=(r.configured_categories||r.categories).join('\n');$('receiptSettingsResult').textContent='No unsaved changes.';await loadReceipts();}catch(e){$('receiptSettingsResult').textContent=e.message;}
 }
 async function loadReceipts(){try{const r=await api('admin/receipts');$('receiptList').innerHTML=r.receipts.map(x=>`<p>${esc(new Date(x.at*1000).toLocaleString())} · ${x.guest_assigned?'Assigned by guest to ':''}${esc(x.actor)} · ${esc(x.category)} · Total: ${esc(receiptTotalLabel(x.total_cents))} · Reimbursement: ${x.reimbursement_required?'Required':'Not required'} · <a href="/api/admin/receipt-file/${esc(x.id)}" data-filename="${esc(x.filename)}">${esc(x.filename)}</a>${receiptAllocationLink(x)} · Email pending</p>`).join('')||'<p>No receipts submitted.</p>';}catch(e){$('receiptSettingsResult').textContent=e.message;}}
 $('refreshReceipts').onclick=loadReceipts;
-$('receiptCategoryForm').onsubmit=async e=>{e.preventDefault();try{await api('admin/receipt-categories',{categories:$('receiptCodes').value.split('\n').map(x=>x.trim()).filter(Boolean)});$('receiptSettingsResult').textContent='Receipt categories saved.';}catch(err){$('receiptSettingsResult').textContent=err.message;}};
+for(const event of ['input','change'])$('receiptCodes').addEventListener(event,()=>{const same=$('receiptCodes').value===$('receiptCodes').defaultValue;if(same)changedForms.delete($('receiptCategoryForm'));$('receiptSettingsResult').textContent=same?'No unsaved changes.':'Unsaved changes — choose Save changes or Discard changes.';});
+$('discardReceiptCategories').onclick=()=>{if(receiptCategorySaving)return;$('receiptCodes').value=$('receiptCodes').defaultValue;changedForms.delete($('receiptCategoryForm'));receiptCategoryStatus('Changes discarded. Saved categories restored.');};
+$('receiptCategoryForm').onsubmit=async e=>{
+ e.preventDefault();if(receiptCategorySaving)return;const form=e.currentTarget,field=$('receiptCodes'),categories=[...new Set(field.value.split('\n').map(x=>x.trim()).filter(Boolean))];
+ receiptCategorySaving=true;form.querySelectorAll('button,textarea').forEach(control=>control.disabled=true);$('receiptSettingsResult').textContent='Saving categories…';
+ try{await api('admin/receipt-categories',{categories});field.value=field.defaultValue=categories.join('\n');changedForms.delete(form);receiptCategoryStatus('Receipt categories saved.');}
+ catch(err){receiptCategoryStatus('Not saved. '+err.message+' Your changes are still here.');}
+ finally{receiptCategorySaving=false;form.querySelectorAll('button,textarea').forEach(control=>control.disabled=false);}
+};
 
 boot();
 
