@@ -26,6 +26,10 @@ with sqlite3.connect(database) as c:
     c.execute("INSERT INTO work_time_card_audit VALUES(41,11,'Existing employee','Manager','2026-11-01T10:30:00-06:00','Keep audit history','{}','{}')")
     c.execute('INSERT INTO work_assignments VALUES(?,?)',('stable-employee-id',json.dumps(dict(jobs=['Driver','Host'],sites=[],primary_job='Driver',primary_site=None,require_location=False))))
     c.execute('INSERT INTO landing_preferences(name,section,chosen_on) VALUES(?,?,?)',('Existing employee','receipts','2026-11-30'))
+    c.execute('INSERT INTO receipt_categories VALUES(?)',('Original receipt category',))
+    c.execute('INSERT INTO receipts VALUES(?,?,?,?,?,?,?,?)',('d'*32,1700000000,'Existing employee','Original receipt category','original-receipt.pdf','application/pdf',b'%PDF-1.4 original attachment','synthetic-source'))
+    c.execute('INSERT INTO receipt_details VALUES(?,?,?)',('d'*32,1,0))
+    c.execute('INSERT INTO receipt_ownership VALUES(?,?)',('d'*32,'stable-employee-id'))
     for request_id,status in ((51,'pending'),(52,'approved'),(53,'withdrawn')):
         c.execute('INSERT INTO work_requests VALUES(?,?,?,?,?,?,?,?,?,?)',(
             request_id,'stable-employee-id','time-off',json.dumps(dict(start='2026-12-03',end='2026-12-03',from_time='12:00',until_time='14:00')),
@@ -66,6 +70,8 @@ assert snapshot(database)==before,'Updater changed database records before migra
 subprocess.run([sys.executable,'-c','import server; server.init()'],cwd=target,env=environment,check=True)
 after=snapshot(database)
 assert {name:after[name] for name in before}==before,'Migration changed existing operational data'
+for name in ('receipt_amounts','receipt_allocations','receipt_allocation_history'):
+    assert name in after and after[name]==[],f'Upgrade inferred or replaced historical receipt information: {name}'
 backup=Path(json.loads((target/'data/last-update.json').read_text())['backup'])
 assert snapshot(backup/'schedule.db')==before,'Backup did not preserve original records'
 assert (target/'VERSION').read_text().strip()==target_version

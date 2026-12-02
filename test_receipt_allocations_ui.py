@@ -14,7 +14,9 @@ def run():
   F.call('user',dict(name='Accounting',password='testpassword'))
   F.call('admin/permissions',dict(name='Accounting',grants={'view_all_receipts':True,'submit_receipts':True}))
   F.call('admin/receipt-categories',dict(categories=['Office','Ministry']))
-  img=Image.new('RGB',(520,640),'white');draw=ImageDraw.Draw(img);font=ImageFont.truetype('C:/Windows/Fonts/arial.ttf',22)
+  img=Image.new('RGB',(520,640),'white');draw=ImageDraw.Draw(img)
+  try:font=ImageFont.truetype('C:/Windows/Fonts/arial.ttf' if os.name=='nt' else 'DejaVuSans.ttf',22)
+  except OSError:font=ImageFont.load_default(size=22)
   for i,line in enumerate(['SAMPLE RECEIPT','Office & ministry supplies','--------------------------------','Paper                       $10.00','Copies                       $0.50','Donation                     $2.00','Tax (7.000%)                 $0.74','--------------------------------','TOTAL                       $13.24','','Sample data for preview only']):draw.text((30,35+i*45),line,font=font,fill='black')
   image=io.BytesIO();img.save(image,format='PNG');body=base64.b64encode(image.getvalue()).decode();ident='a'*32
   assert F.call('receipt-submit',dict(id=ident,category='Multiple Categories',filename='Sample receipt.png',body=body,total_cents=1324))[0]==200
