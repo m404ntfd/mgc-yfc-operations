@@ -70,8 +70,16 @@ class ServerWindow:
             if not python.exists():raise RuntimeError('The bundled runtime is missing. Run the latest installer again.')
             env={**os.environ,'DISPATCH_CONTROL_TOKEN':self.token,'PYTHONUNBUFFERED':'1'}
             # Do not let the frozen host's DLL directory override the external runtime.
-            ctypes.windll.kernel32.SetDllDirectoryW(None)
-            self.process=subprocess.Popen([str(python),str(ROOT/'launcher.py')],cwd=ROOT,env=env,stdout=subprocess.PIPE if self.console else self.log,stderr=subprocess.STDOUT if self.console else self.log,creationflags=subprocess.CREATE_NO_WINDOW)
+            kernel=ctypes.windll.kernel32
+            directory=ctypes.create_unicode_buffer(32768)
+            kernel.GetDllDirectoryW(len(directory),directory)
+            kernel.SetDllDirectoryW(None)
+            try:
+                # A windowed executable has no usable console input handle.
+                self.process=subprocess.Popen([str(python),str(ROOT/'launcher.py')],cwd=ROOT,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE if self.console else self.log,stderr=subprocess.STDOUT if self.console else self.log,creationflags=subprocess.CREATE_NO_WINDOW)
+            finally:
+                # The host still needs its bundled libraries after spawning Python.
+                kernel.SetDllDirectoryW(directory.value or None)
             if self.console:
                 def pump():
                     for line in iter(self.process.stdout.readline,b''):
@@ -79,7 +87,9 @@ class ServerWindow:
                         try:sys.stdout.write(line.decode('utf-8',errors='replace'));sys.stdout.flush()
                         except (OSError,UnicodeError):pass
                 self.pump=threading.Thread(target=pump,daemon=True);self.pump.start()
-        except Exception as e:self.status.set('Unable to start: '+str(e))
+        except Exception as e:
+            self.status.set('Unable to start: '+str(e))
+            if self.log:self.log.write(traceback.format_exc().encode('utf-8'))
     def on_minimize(self,event):
         if event.widget is self.root and self.root.state()=='iconic':self.root.after(0,self.hide)
     def hide(self):
@@ -238,7 +248,9 @@ class ServerWindow:
             except Exception as error:
                 if isinstance(error,AssertionError) or time.time()>self.deadline:
                     diagnostic=DATA/'tray-smoke-error.log'
-                    if not diagnostic.exists():diagnostic.write_text(traceback.format_exc(),encoding='utf-8')
+                    if not diagnostic.exists():
+                        detail=f'Host status: {self.status.get()}\nLauncher exit: {self.process.poll() if self.process else "not started"}\n'
+                        diagnostic.write_text(detail+traceback.format_exc(),encoding='utf-8')
                 if time.time()>self.deadline:
                     # Smoke tests own an isolated launcher tree; never leave it holding
                     # the sample database open when reporting a failed assertion.
