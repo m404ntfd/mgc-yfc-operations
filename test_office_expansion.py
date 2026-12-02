@@ -31,6 +31,39 @@ class ExpansionTests(unittest.TestCase):
   self.f.call('logout',{},other);self.assertIsNone(self.f.call('session',client=other)[1]['user'])
   for _ in range(8):self.assertEqual(self.f.call('pos-pin-login',{'pin':'111111'},other)[0],403)
   self.assertEqual(self.f.call('pos-pin-login',{'pin':'654321'},other)[0],429)
+ def test_four_digit_pin_shared_login_and_existing_six_digit_pin(self):
+  self.post('admin/clock-pin',name='Second',pin='004299')
+  with server.connect() as c:
+   legacy=tuple(c.execute('SELECT * FROM work_clock_pins').fetchone())
+   account=c.execute("SELECT profile_id FROM receipt_profiles WHERE name='Employee'").fetchone()[0]
+   c.execute('INSERT INTO work_periods VALUES(?,?,?,?,?,?)',(91,account,100,None,'Store',None))
+   c.execute('INSERT INTO work_breaks VALUES(?,?,?,?)',(92,91,110,None))
+   tables=['work_periods','work_breaks','jobs','pos_sales','receipt_profiles']
+   before={t:[tuple(r) for r in c.execute('SELECT * FROM '+t+' ORDER BY rowid')] for t in tables}
+  self.post('admin/clock-pin',name='Employee',pin='0042')
+  for pin,name in [('0042','Employee'),('004299','Second')]:
+   client=self.f.client(name)
+   self.assertEqual(self.f.call('pos-pin-login',{'pin':pin},client)[0],200)
+   self.assertEqual(self.f.call('session',client=client)[1]['user']['name'],name)
+   self.assertEqual(self.f.call('workforce/quick/login',{'pin':pin},client)[0],200)
+   self.assertEqual(self.f.call('workforce/quick',client=client)[0],200)
+  self.assertEqual(self.f.call('admin/clock-pin',dict(name='Second',pin='0042'))[0],409)
+  with server.connect() as c:
+   self.assertEqual(tuple(c.execute('SELECT * FROM work_clock_pins WHERE account=?',(legacy[0],)).fetchone()),legacy)
+   self.assertEqual(before,{t:[tuple(r) for r in c.execute('SELECT * FROM '+t+' ORDER BY rowid')] for t in tables})
+ def test_four_digit_pin_validation_permissions_and_lockout(self):
+  self.post('admin/clock-pin',name='Employee',pin='0042');client=self.f.client('short-pin')
+  for invalid in ['042','00421','0042991','04ab',' 0042','0042 ','１２３４',42,None]:
+   self.assertEqual(self.f.call('admin/clock-pin',dict(name='Employee',pin=invalid))[0],400)
+   self.assertEqual(self.f.call('pos-pin-login',dict(pin=invalid),client)[0],400)
+  self.assertEqual(self.f.call('pos-pin-login',dict(pin='0042'),client)[0],200)
+  self.assertEqual(self.f.call('admin/clock-pin',dict(name='Second',pin='1234'),client)[0],403)
+  self.f.call('logout',{},client)
+  for index in range(8):
+   path='pos-pin-login' if index%2 else 'workforce/quick/login'
+   self.assertEqual(self.f.call(path,dict(pin='1111'),client)[0],403)
+  self.assertEqual(self.f.call('pos-pin-login',dict(pin='0042'),client)[0],429)
+  self.assertEqual(self.f.call('workforce/quick/login',dict(pin='0042'),client)[0],429)
  def test_idle_list_and_shared_profile(self):
   other=self.f.client('idle');self.f.call('login',dict(name='Employee',password='testpassword'),other)
   for s in server.SESSIONS.values():

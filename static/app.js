@@ -2049,7 +2049,7 @@ loginClock.textContent='Time Clock';
 $('login').querySelector('button.primary').after(loginClock);
 loginClock.onkeydown=e=>{if(e.key===' '){e.preventDefault();loginClock.click();}};
 const quickClockDialog=document.createElement('dialog');
-quickClockDialog.innerHTML='<form id="quickClockForm"><h2>Time Clock</h2><label>Time Clock PIN<input name="pin" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required></label><p id="quickClockError" role="alert"></p><div class="actions"><button type="button" id="quickClockCancel">Cancel</button><button class="primary">Open Time Clock</button></div></form>';
+quickClockDialog.innerHTML='<form id="quickClockForm"><h2>Time Clock</h2><label>Time Clock PIN<input name="pin" type="password" inputmode="numeric" autocomplete="off" pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" required></label><p id="quickClockError" role="alert"></p><div class="actions"><button type="button" id="quickClockCancel">Cancel</button><button class="primary">Open Time Clock</button></div></form>';
 document.body.append(quickClockDialog);
 loginClock.onclick=e=>{
  e.preventDefault();
@@ -2088,7 +2088,7 @@ function workCloseQuick(message=''){
 $('workQuickBack').onclick=()=>workCloseQuick();
 
 const clockPinDialog=document.createElement('dialog');
-clockPinDialog.innerHTML='<form id="clockPinForm"><h2>Time Clock PIN</h2><p id="clockPinPerson"></p><label>New six-digit PIN<input name="pin" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required></label><p id="clockPinError" role="alert"></p><div class="actions"><button type="button" id="clockPinRemove">Remove PIN</button><button type="button" id="clockPinCancel">Cancel</button><button class="primary">Save PIN</button></div></form>';
+clockPinDialog.innerHTML='<form id="clockPinForm"><h2>Time Clock PIN</h2><p id="clockPinPerson"></p><label>New PIN (4 or 6 digits)<input name="pin" type="password" inputmode="numeric" autocomplete="off" pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" required></label><p id="clockPinError" role="alert"></p><div class="actions"><button type="button" id="clockPinRemove">Remove PIN</button><button type="button" id="clockPinCancel">Cancel</button><button class="primary">Save PIN</button></div></form>';
 document.body.append(clockPinDialog);
 let clockPinTarget;
 $('users').addEventListener('click',e=>{

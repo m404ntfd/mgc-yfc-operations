@@ -19,3 +19,7 @@ Requested December 2, 2026. Scope confirmed: the remaining Employee profiles & a
 - Previews: `output/preview/native-office-security/` (ignored by Git).
 
 This work and the preceding dispatch preset/custom-text refinement are local development changes; neither has been published yet. Complete populated release-upgrade/backup/rollback checks before publishing.
+
+## Four-digit staff PIN follow-up — unpublished
+
+DESK, OFFICE PIN management and the shared Time Clock now accept exactly four or six ASCII digits. Existing PIN hashes and account relationships are untouched; leading zeros are retained. Duplicate PIN prevention, reset permissions, secure-connection checks and the shared failed-attempt limit remain in place. Backend tests verify both lengths, matching-prefix PINs, malformed values, duplicates, lockout and unchanged open timecards/breaks. Browser checks cover saving a four-digit PIN in OFFICE and DESK keypad sign-in, with six-digit sign-in retained.

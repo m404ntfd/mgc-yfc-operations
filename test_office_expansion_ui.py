@@ -12,7 +12,7 @@ try:
  for name,category,price,qty in [('Happy Camper shirt','T-Shirts',1800,3),('Paperback book','Books',399,4),('Desk lamp','Home',1200,2)]:
   post('product',name=name,category=category,price=price,taxable=True)
   cart=post('new')['cart'];cart=post('add',cart=cart['id'],revision=cart['revision'],name=name,category=category,price=price,quantity=qty,taxable=True)['cart'];post('cash',cart=cart['id'],revision=cart['revision'],tender=10000)
- f.call('admin/clock-pin',dict(name='Employee',pin='654321'))
+ f.call('admin/clock-pin',dict(name='Employee',pin='0042'))
  f.call('admin/permissions',dict(name='Employee',grants={'use_pos':True},can_create=False,see_requests=False))
  with server.connect() as c:
   account=c.execute("SELECT profile_id FROM receipt_profiles WHERE name='Employee'").fetchone()[0]
@@ -31,7 +31,15 @@ try:
   if p.get_by_role('button',name='Skip for now',exact=True).is_visible():p.get_by_role('button',name='Skip for now',exact=True).click()
   p.evaluate("storeSection('print')");expect(p.locator('#printPurpose > .retailReport .rrResult > .rrMetrics')).to_be_visible();p.screenshot(path=str(out/'Next-Dashboard-Desktop.png'))
   p.set_viewport_size({'width':390,'height':844});p.locator('#printPurpose').scroll_into_view_if_needed();p.screenshot(path=str(out/'Next-Dashboard-Mobile.png'));assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
-  desk=b.new_context(viewport={'width':1280,'height':900}).new_page();desk.goto(url+'/pos');expect(desk.locator('#deskPinForm')).to_be_visible();desk.screenshot(path=str(out/'Next-DESK-PIN.png'));desk.locator('#deskPinForm [name=pin]').fill('654321');desk.locator('#deskPinForm button.primary').click();expect(desk.locator('#cashier')).to_have_text('Employee');desk.locator('#signOut').click();expect(desk.locator('#deskPinForm')).to_be_visible();expect(desk.locator('#posRoot')).to_be_hidden();expect(desk.locator('#deskPinForm [name=pin]')).to_have_value('');assert not errors,errors
+  desk=b.new_context(viewport={'width':1280,'height':900}).new_page();desk.goto(url+'/pos');expect(desk.locator('#deskPinForm')).to_be_visible();desk.screenshot(path=str(out/'Next-DESK-PIN.png'))
+  pin=desk.locator('#deskPinForm [name=pin]')
+  for invalid in ['123','12345','12ab']:
+   pin.fill(invalid);assert not pin.evaluate('(e)=>e.checkValidity()')
+  desk.locator('.deskKeypad').get_by_role('button',name='Clear',exact=True).click()
+  for digit in '0042':desk.locator('.deskKeypad').get_by_role('button',name=digit,exact=True).click()
+  expect(pin).to_have_value('0042');desk.locator('#deskPinForm button.primary').click();expect(desk.locator('#cashier')).to_have_text('Employee');desk.locator('#signOut').click();expect(desk.locator('#deskPinForm')).to_be_visible();expect(desk.locator('#posRoot')).to_be_hidden();expect(pin).to_have_value('')
+  assert f.call('admin/clock-pin',dict(name='Employee',pin='654321'))[0]==200
+  pin.fill('654321');desk.locator('#deskPinForm button.primary').click();expect(desk.locator('#cashier')).to_have_text('Employee');desk.locator('#signOut').click();expect(desk.locator('#deskPinForm')).to_be_visible();assert not errors,errors
   b.close()
  print('PASS dashboard, OFFICE reports and shared user editor, responsive layout, PIN sign-in and logout; screenshots saved.')
 finally:f.close()
