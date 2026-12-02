@@ -66,7 +66,9 @@ class CommunicationTests(unittest.TestCase):
         self.assertEqual(call('admin/user-role',dict(name='Alex',role_id=groups_role))[0],200)
         group=call('comms/create',group_data,alex)[1]['id']
         group_message=call('comms/send',dict(thread=group,text='Group update'),alex)[1]['id']
-        self.assertEqual(call('comms/delete-message',dict(id=group_message),blair)[0],403)
+        self.assertEqual(call('comms/delete-message',dict(id=group_message),blair)[0],200)
+        self.assertEqual(call(f'comms/messages?thread={group}',client=blair)[1]['messages'],[])
+        self.assertEqual(call(f'comms/messages?thread={group}',client=alex)[1]['messages'][0]['id'],group_message)
         self.assertEqual(call('comms/manage-group',dict(group_data,thread=group),blair)[0],403)
         self.assertEqual(call('comms/hide-group',dict(thread=group,hidden=True),casey)[0],200)
         casey_group=call('comms/inbox',client=casey)[1]['threads'][0]

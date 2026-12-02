@@ -907,12 +907,15 @@ async function officeEditUser(name){
 
 officeCards.push({section:'communications',title:'Review staff communications',description:'Review retained conversations, files and saved messages.',icon:'✉',action:'review-communications',permission:'review_staff_communications'});
 const beforeCommunicationReview=officeAction;
+function communicationHiddenSummary(message){
+ return (message.hidden_details?.map(p=>p.name+(p.at?' · '+new Date(p.at*1000).toLocaleString():''))||message.hidden_by||[]).join('; ')||'None';
+}
 officeAction=async function(action){
  if(action!=='review-communications')return beforeCommunicationReview(action);
  if(!navigationAllowed()||unfinished())return;
  const dialog=document.createElement('dialog');dialog.innerHTML='<h2>Staff communications</h2><p>Restricted staff review. Messages hidden by participants remain retained.</p><button type="button" data-close>Close</button><div data-content></div>';document.body.append(dialog);dialog.querySelector('[data-close]').onclick=()=>{dialog.close();dialog.remove();};dialog.showModal();const content=dialog.querySelector('[data-content]');
  try{const data=await api('comms/review');content.innerHTML=data.threads.map(t=>`<p><button data-thread="${t.id}">${esc(t.title||'Private conversation')} #${t.id} · ${t.messages} messages</button></p>`).join('')||'<p>No conversations.</p>';
- content.onclick=async e=>{const b=e.target.closest('[data-thread]');if(!b)return;try{const r=await api('comms/review-messages?thread='+b.dataset.thread+(b.dataset.before?'&before='+b.dataset.before:''));content.innerHTML=r.messages.map(m=>`<article><strong>${esc(m.author_name)}</strong><p>${esc(m.text)}</p>${m.filename?`<a href="/api/comms/review-file/${m.id}" download="${esc(m.filename)}">${esc(m.filename)}</a>`:''}<p>Saved by: ${esc(m.saved_by.join(', ')||'None')} · Hidden by: ${esc(m.hidden_by.join(', ')||'None')}</p></article>`).join('')||'<p>No messages.</p>';if(r.older)content.insertAdjacentHTML('beforeend',`<button data-thread="${b.dataset.thread}" data-before="${r.messages[r.messages.length-1].id}">Older messages</button>`);}catch(err){content.textContent=err.message;}};
+ content.onclick=async e=>{const b=e.target.closest('[data-thread]');if(!b)return;try{const r=await api('comms/review-messages?thread='+b.dataset.thread+(b.dataset.before?'&before='+b.dataset.before:''));content.innerHTML=r.messages.map(m=>`<article><strong>${esc(m.author_name)}</strong><p>${esc(m.text)}</p>${m.filename?`<a href="/api/comms/review-file/${m.id}" download="${esc(m.filename)}">${esc(m.filename)}</a>`:''}<p>Saved by: ${esc(m.saved_by.join(', ')||'None')} · Deleted from own view by: ${esc(communicationHiddenSummary(m))}</p></article>`).join('')||'<p>No messages.</p>';if(r.older)content.insertAdjacentHTML('beforeend',`<button data-thread="${b.dataset.thread}" data-before="${r.messages[r.messages.length-1].id}">Older messages</button>`);}catch(err){content.textContent=err.message;}};
  }catch(err){content.textContent=err.message;}
 };
 
