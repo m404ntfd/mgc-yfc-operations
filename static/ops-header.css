@@ -1,0 +1,27 @@
+body>header.opsHeader{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 24px;padding:20px max(24px,calc((100vw - 1600px)/2))}
+body>header.opsHeader .storeMenu{display:block;min-width:0}
+body>header.opsHeader .operationsTitle{margin:0;padding:0;min-height:0;gap:10px;font-size:24px;line-height:1.35}
+body>header.opsHeader .operationsTitle>span{font-size:inherit;max-width:none;min-width:0;white-space:normal}
+:root body>header.opsHeader .operationsTitle :is(.storeOpsWordmark,#currentSection,.opsPageSeparator){display:inline!important;color:var(--ops-heading-green,#5af542)!important;font-size:inherit;font-weight:750;margin:0;opacity:1;white-space:normal}
+body>header.opsHeader .opsNavigation{grid-column:1/-1;display:flex;align-items:flex-start;gap:12px;min-width:0}
+body>header.opsHeader #opsPanelNav{display:flex;flex:1;flex-wrap:nowrap;gap:8px;min-width:0;margin:0;padding:4px 3px 8px;border:0;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain}
+body>header.opsHeader #opsPanelNav button{flex:none;min-height:46px;white-space:nowrap;padding:10px 14px;border:1px solid #ffffff80;border-radius:10px;font-size:14px;color:inherit}
+body>header.opsHeader #opsPanelNav button[aria-current=page]{box-shadow:inset 0 -4px currentColor;font-weight:800}
+body>header.opsHeader .headerMenu{position:relative;flex:none;margin-top:4px}
+body>header.opsHeader .headerMenu summary{min-height:46px}
+body>header.opsHeader #headerMenuItems{left:auto;right:0;width:300px;min-width:0;max-width:calc(100vw - 32px);max-height:min(70dvh,600px);overflow:auto}
+body>header.opsHeader #commsSection.commHasUnread{font-weight:800}
+body[data-section=signin]>header.opsHeader :is(.opsNavigation,.storeMenu){display:none}
+@media(max-width:760px){
+ body>header.opsHeader{padding:14px 16px;gap:12px;grid-template-columns:minmax(0,1fr)}
+ body>header.opsHeader .storeMenu{grid-column:1/-1;display:block}
+ body>header.opsHeader .operationsTitle{font-size:20px;align-items:flex-start}
+ body>header.opsHeader .operationsTitle img{width:36px;height:36px}
+ body>header.opsHeader .connectionInfo{position:static!important;grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;border:0;padding:0;max-width:100%}
+ body>header.opsHeader #connectionLine{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+ body>header.opsHeader #headerShortcuts{display:flex;flex-wrap:nowrap;gap:6px}
+ body>header.opsHeader .opsNavigation{gap:8px}
+ body>header.opsHeader #opsPanelNav button{padding:10px 12px}
+ body>header.opsHeader #headerMenuItems{top:calc(100% + 8px)}
+ body>header.opsHeader .headerMenu summary{width:auto;min-height:46px;padding:10px 12px}
+}

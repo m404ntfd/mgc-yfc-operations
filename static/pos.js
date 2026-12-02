@@ -832,7 +832,7 @@ function retailReportCenter(root,mode='sales'){
  const labor=[['labor','Labor hours'],['time-entries','Time entries'],['schedule','Print employee schedule']];
  const choices=mode==='cash-advances'?[['cash-advances','Employee cash advances']]:mode==='labor'?labor:mode==='schedule'?[labor[2]]:sales;
  const today=new Date(),date=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
- root.innerHTML=`<section class="retailReport"><h1>${mode==='cash-advances'?'Employee cash advances':mode==='dashboard'?'Dashboard':mode==='labor'?'Labor & time reports':mode==='schedule'?'Print schedule':'Sales analysis'}</h1><form class="rrFilters"><label>Store<select name="store_id"><option value="thrift-mart">Thrift Mart</option><option value="binopoly">Binopoly</option><option value="">All stores</option></select></label><label>Report<select name="kind">${choices.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></label><label>From<input type="date" name="start" value="${date(today)}" required></label><label>Through<input type="date" name="end" value="${date(today)}" required></label>${mode==='cash-advances'?'<label>Employee name<input name="employee" type="search" placeholder="All employees"></label>':''}<button>Run report</button><button type="button" data-rr-print>Print</button><button type="button" data-rr-export>Export CSV</button></form><p class="rrStatus" role="status"></p><div class="rrResult"></div></section>`;
+ root.innerHTML=`<section class="retailReport"><h1>${mode==='cash-advances'?'Employee cash advances':mode==='dashboard'?'Dashboard':mode==='labor'?'Labor & time reports':mode==='schedule'?'Print schedule':'Sales analysis'}</h1><form class="rrFilters"><label>Store<select name="store_id"><option value="thrift-mart">Thrift Mart</option><option value="binopoly">Binopoly</option><option value="">All stores</option></select></label><label>Report<select name="kind">${choices.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></label><label>From<input type="date" name="start" value="${date(today)}" required></label><label>Through<input type="date" name="end" value="${date(today)}" required></label>${mode==='cash-advances'?'<label>Employee name<input name="employee" type="search" placeholder="All employees"></label>':''}<div class="rrActions"><button>Run report</button><button type="button" data-rr-print>Print</button><button type="button" data-rr-export>Export CSV</button></div></form><p class="rrStatus" role="status"></p><div class="rrResult"></div></section>`;
  let result=null;const form=root.querySelector('form'),status=root.querySelector('.rrStatus'),output=root.querySelector('.rrResult');
  root.querySelector('[data-rr-print]').onclick=async()=>{if(!result)return;let print=document.getElementById('retailPrintReport');if(print)print.remove();print=document.createElement('section');print.id='retailPrintReport';print.classList.toggle('rrWide',(result.columns?.length||0)>6);print.innerHTML=output.innerHTML;document.body.append(print);await Promise.all([...print.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));document.body.classList.add('retailPrinting');try{window.print();}finally{document.body.classList.remove('retailPrinting');print.remove();}};
  root.querySelector('[data-rr-export]').onclick=()=>{if(!result?.rows){status.textContent='Choose a detailed report to export rows.';return;}const cell=v=>'"'+String(v??'').replace(/^[=+@\-]/,"'$&").replace(/"/g,'""')+'"';const csv=[result.columns,...result.rows].map(r=>r.map(cell).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='CoastYouth-'+result.document.kind+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
@@ -1614,7 +1614,7 @@ async function givingOpen(){
 // BEGIN OFFICE STATUS BAR
 // Compact OFFICE application information; no extra server requests.
 if (officeMode) (() => {
- const webVersion = '0.70.0'; // replaced by prepare_web_assets.py
+ const webVersion = '0.71.0'; // replaced by prepare_web_assets.py
  const style = document.createElement('style');
  style.textContent = `
  .retailOffice{--office-status-height:26px}
@@ -1707,10 +1707,12 @@ const officeNavigationSections=[
  ['accounting','Accounting','▤','Employee receipts, reimbursement requests and saved documents.'],
  ['staff','Staff','♙','Users, permissions, onboarding and timekeeping.'],
  ['reports','Reports','▥','Sales, store activity and labor reports.'],
+ ['ops-settings','Store Ops Settings','⚙','Shared Operations settings, dispatch setup, backups and server updates.'],
  ['system','System','⚙','Shared catalog rules, checkout settings, printers and installed versions.']
 ];
 const officeStoreSections=new Set(['products','sales','store']);
 const officeNavigationGroups=[
+ {section:'ops-settings',id:'ops-administration',title:'Store Ops Settings',description:'These settings apply to the shared Operations server and all stores.',actions:['ops-page-colors','ops-backups','ops-updates','ops-recent-changes','ops-jobs','ops-vehicles','ops-receipts']},
  {section:'accounting',id:'receipts',title:'Receipts & Accounting',description:'Use the shared Operations receipt records and accounting tools.',actions:['receipt-all','receipt-accounting']},
  {section:"giving",id:"giving",title:"Donor management",description:"Keep ministry giving separate from store sales.",actions:["giving-workspace"]},
  {section:'products',id:'items',title:'Items & pricing',description:'Create products, manage prices and receive donated stock.',actions:['catalog','bundles','availability','bulk-catalog','thrift-intake']},
@@ -1734,7 +1736,7 @@ const officeNavigationGroups=[
  {section:'system',id:'checkout',title:'Checkout & printing',description:'Terminals, DESK layouts, customer displays and ticket printing.',actions:['terminals','layouts','customer-display','printing-categories','printing']},
  {section:'system',id:'computers',title:'Computers & versions',description:'Computer registration, installed versions and the shared server.',actions:['computer-register','computer-updates','connection-settings','server']}
 ];
-const officeNavigationAliases={'product-tools':'catalog',receipt:'stores-profiles',cards:'card-future-settings'};
+const officeNavigationAliases={'product-tools':'catalog',receipt:'stores-profiles',cards:'card-future-settings',server:'ops-updates'};
 function officeSettingsPath(entry){
  const action=officeNavigationAliases[entry.action]||entry.action;
  const group=officeNavigationGroups.find(g=>g.actions.includes(action));
@@ -1753,6 +1755,36 @@ function officeMenuCards(){
  return [...officeAvailableCards().filter(c=>!officeNavigationAliases[c.action]),{action:'office-appearance',title:'Appearance & themes',description:'Choose your color theme or the store default.',section:'system',icon:'◐',keywords:'color colour liquid glass aero dark light gray grey'}];
 }
 if(officeMode){
+ const opsCards=[
+  ['page-colors','Page colors','Header and background colors for Operations pages.',['admin']],
+  ['backups','Backups','Shared server backups, archive and recovery settings.',['backup_settings','create_backups']],
+  ['updates','Server updates','Check and coordinate updates to the Operations server.',['check_updates','configure_updates','install_updates']],
+  ['recent-changes','Recent changes','Review the retained Operations audit log.',['view_audit']],
+  ['jobs','Jobs','Jobs used in employee scheduling.',['manage_staff_schedule']],
+  ['vehicles','Vehicles','Vehicles available for dispatch scheduling.',['manage_vehicles']],
+  ['receipts','Receipt categories','Categories used for submitted employee receipts.',['admin']]
+ ].map(([key,title,description,grants])=>({action:'ops-'+key,title,description,grants,section:'ops-settings',icon:'⚙',keywords:'store ops operations global '+key}));
+ const priorAvailable=officeAvailableCards;
+ officeAvailableCards=function(){return [...priorAvailable(),...opsCards.filter(c=>user&&(user.admin||c.grants.some(can)))];};
+ let opsFrame=null;
+ const fitOps=()=>{if(opsFrame&&!opsFrame.hidden)opsFrame.style.height=Math.max(420,innerHeight-opsFrame.getBoundingClientRect().top-42)+'px';};
+ addEventListener('resize',fitOps);
+ const priorUnfinished=unfinished;unfinished=function(){return priorUnfinished()||!!opsFrame?.contentWindow?.hasUnfinishedWork?.();};
+ const priorAction=officeAction;officeAction=async function(action){
+  const card=opsCards.find(c=>c.action===action);
+  if(!navigationAllowed()||unfinished())return;
+  if(opsFrame)opsFrame.hidden=true;
+  if(!card)return priorAction(action);
+  if(!officeAvailableCards().some(c=>c.action===action)){posMessage('Your role does not have access to this setting.');return;}
+  $('officeTiles').hidden=true;$('officeWork').hidden=false;$('officeWorkTitle').textContent=card.title;
+  for(const child of $('officeWork').children)if(!['officeWorkTitle','officeBack'].includes(child.id)&&!child.contains($('officeWorkTitle')))child.hidden=true;
+  const src='/office-ops-settings#'+action.slice(4);
+  if(opsFrame&&opsFrame.getAttribute('src')!==src){opsFrame.remove();opsFrame=null;}
+  if(!opsFrame){opsFrame=document.createElement('iframe');opsFrame.id='officeOpsSettingsFrame';opsFrame.title='Store Ops Settings · '+card.title;opsFrame.src=src;$('officeWork').append(opsFrame);}
+  opsFrame.hidden=false;requestAnimationFrame(fitOps);
+ };
+ const priorHome=officeHome;officeHome=function(...args){if(unfinished()){posMessage('Save or discard your current changes first.');return;}if(opsFrame)opsFrame.hidden=true;return priorHome(...args);};
+ new MutationObserver(()=>{if(!$('auth').hidden&&opsFrame){opsFrame.remove();opsFrame=null;}}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});
  officeCards.push({section:'system',title:'Server connection',description:'Set the connection timeout shared by DESK, OFFICE and STORE OPS.',icon:'↔',action:'connection-settings',permission:'admin',keywords:'timeout connection seconds server retry network offline'});
  officeSections.splice(0,officeSections.length,...officeNavigationSections);
  const labels={

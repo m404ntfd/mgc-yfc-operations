@@ -30,15 +30,13 @@ def run():
                 page.locator('#login button').click()
                 page.locator('#sectionChooserForm button').click()
                 expect(page.locator('#sectionChooser')).not_to_be_visible()
-                page.locator('#settingsTab').click()
-                page.locator('#settingsCategories').get_by_role('button',name='Thrift Mart Dispatch',exact=True).click()
-                page.get_by_role('button',name='Vehicles',exact=True).click()
+                page.goto(base+'/office-ops-settings#vehicles')
                 page.locator('#vehicleForm input').fill('White truck')
                 with page.expect_response(lambda r:r.url.endswith('/api/vehicle')) as vehicle_response:
                     page.locator('#vehicleForm button').click()
                 assert vehicle_response.value.status==200, vehicle_response.value.text()
                 expect(page.locator('#vehicles')).to_contain_text('White truck')
-                page.locator('#settingsCategories').get_by_role('button',name='Application Settings',exact=True).click()
+                page.goto(base+'/mobile/');expect(page.locator('#app')).to_be_visible()
                 ops=page;page=phone.new_page();page.goto(base+'/office-security')
                 page.locator('#userForm [name=name]').fill('Alex')
                 page.locator('#userForm [name=password]').fill('testpassword')
@@ -47,7 +45,7 @@ def run():
                 page.locator('#addUserDone').click()
                 expect(page.locator('#users')).to_contain_text('Alex')
                 page.close();page=ops;page.evaluate('refresh()')
-                page.locator('#storeMenuButton').click();page.locator('#dispatchSection').click()
+                page.locator('#dispatchSection').click()
                 assert page.evaluate("weekStart('2026-10-31')") == '2026-10-25'
                 assert page.evaluate("weekStart('2026-11-01')") == '2026-11-01'
                 assert page.evaluate("shiftDate(weekStart('2026-12-31'),7)") == '2027-01-03'

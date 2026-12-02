@@ -19,12 +19,12 @@ def run():
    def login(page,name):
     page.goto(f'http://127.0.0.1:{f.port}/office');page.locator('#login [name=name]').fill(name);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();expect(page.locator('#officeTiles')).to_be_visible()
    login(p,'Admin')
-   expect(p.locator('#officeTiles [data-office-category]')).to_have_count(9)
+   expect(p.locator('#officeTiles [data-office-category]')).to_have_count(10)
    expect(p.locator('#officeTiles [data-office-action]')).to_have_count(0)
-   expected=['Products','Sales','Store setup','Customers','Giving','Accounting','Staff','Reports','System']
+   expected=['Products','Sales','Store setup','Customers','Giving','Accounting','Staff','Reports','Store Ops Settings','System']
    assert p.locator('#officeTiles strong').all_text_contents()==expected
    assert p.locator('#officeStoreScope [data-office-section]').evaluate_all('(xs)=>xs.map(x=>x.dataset.officeSection)')==['products','sales','store']
-   assert p.locator('#officeGlobalScope [data-office-section]').evaluate_all('(xs)=>xs.map(x=>x.dataset.officeSection)')==['home','accounts','giving','accounting','staff','reports','system']
+   assert p.locator('#officeGlobalScope [data-office-section]').evaluate_all('(xs)=>xs.map(x=>x.dataset.officeSection)')==['home','accounts','giving','accounting','staff','reports','ops-settings','system']
    expect(p.locator('#officeStoreScope #officeStoreChoice')).to_be_visible()
    expect(p.locator('#officeActiveStore')).to_have_text('Active store: Thrift Mart')
    expect(p.locator('#officeGlobalScope #officeSearchInput')).to_be_visible()
@@ -45,12 +45,12 @@ def run():
    # Every available tool has exactly one destination, including search aliases.
    coverage=p.evaluate('''()=>{const actions=officeMenuCards().map(c=>c.action);return actions.map(a=>[a,officeNavigationGroups.filter(g=>g.actions.includes(a)).length]);}''')
    assert all(n==1 for a,n in coverage),coverage
-   for section in ['products','sales','store','accounts','accounting','staff','reports','system']:
+   for section in ['products','sales','store','accounts','accounting','staff','reports','ops-settings','system']:
     p.locator('#officeNav [data-office-section='+section+']').click()
     groups=p.locator('#officeGroups [data-office-group]').evaluate_all('(xs)=>xs.map(x=>x.dataset.officeGroup)')
     for group in groups:
      p.locator('#officeGroups [data-office-group='+group+']').click()
-     assert 1<=p.locator('#officeTiles [data-office-action]').count()<=5
+     assert 1<=p.locator('#officeTiles [data-office-action]').count()<=(7 if section=='ops-settings' else 5)
      assert p.locator('#officeGroupHeading h2').inner_text()
    # New checkout configuration keeps the existing groups short and is searchable.
    p.locator('#officeNav [data-office-section=system]').click()
@@ -97,7 +97,7 @@ def run():
      for scope,footer in [('officeStoreScope','officeActiveStore'),('officeGlobalScope','officeGlobalFooter')]:
       gap=p.evaluate('([s,f])=>document.getElementById(s).getBoundingClientRect().bottom-document.getElementById(f).getBoundingClientRect().bottom',[scope,footer])
       assert 0<=gap<=20,(width,scope,gap)
-    for section in ['products','sales','store','accounts','accounting','staff','reports','system']:
+    for section in ['products','sales','store','accounts','accounting','staff','reports','ops-settings','system']:
      p.locator('#officeNav [data-office-section='+section+']').click()
      expect(p.locator('#officeNav [data-office-section='+section+']')).to_have_attribute('aria-current','page')
    p.locator('#officeNav [data-office-section=home]').click()

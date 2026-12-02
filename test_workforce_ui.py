@@ -37,7 +37,6 @@ def run():
                 page.locator('#login button').click()
                 expect(page.locator('#sectionChooser')).to_be_visible()
                 page.locator('#sectionChooserForm button').click()
-                page.locator('#storeMenuButton').click()
                 page.locator('#workforceSection').click()
                 expect(page.locator('#workClockState')).to_have_text('Clocked out')
                 return page

@@ -73,7 +73,13 @@ def check_release(app, current):
         raise ValueError('The update does not have verified download information.')
     if not asset.get('browser_download_url', '').startswith('https://github.com/' + REPO + '/releases/download/'):
         raise ValueError('Unexpected update download address.')
-    return {'app': app, 'current': current, 'version': target, 'name': APPS[app][0]}
+    offer = {'app': app, 'current': current, 'version': target, 'name': APPS[app][0]}
+    if app == 'ops':
+        # Desktop releases are tested with the server from the same suite release.
+        tag = release.get('tag_name') or asset['browser_download_url'].split('/download/',1)[1].split('/',1)[0]
+        version(tag.removeprefix('v'))
+        offer['minimum_server'] = tag.removeprefix('v')
+    return offer
 
 
 def stage_installer(offer, settings):

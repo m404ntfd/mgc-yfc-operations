@@ -1,0 +1,9 @@
+.opsAppUpdate{width:min(530px,calc(100vw - 32px));max-height:85dvh;overflow:auto}
+.opsAppUpdate p{line-height:1.6}.opsAppUpdate .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.opsAppUpdate button{min-height:46px}
+body.officeOpsSettingsEmbed>header,body.officeOpsSettingsEmbed .bottomActions,body.officeOpsSettingsEmbed #settingsCategories,body.officeOpsSettingsEmbed #settingsSubcategories,body.officeOpsSettingsEmbed .settingsBack,body.officeOpsSettingsEmbed #helpBubble,body.officeOpsSettingsEmbed #profileWelcome{display:none!important}
+body.officeOpsSettingsEmbed main{max-width:none;margin:0;padding:16px}body.officeOpsSettingsEmbed #settings{margin:0}
+body.officeOpsSettingsEmbed{background:var(--rt-bg,#e8eff5);color:var(--rt-text,#19334a)}
+#officeOpsSettingsFrame{display:block;width:100%;border:0;min-height:420px;background:transparent}
+
+body:not(.officeReceiptsEmbed):not(.officeOpsSettingsEmbed) #receiptCategoriesOpen{display:none!important}

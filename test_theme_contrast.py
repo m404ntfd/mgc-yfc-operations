@@ -39,7 +39,7 @@ def run():
     elif app=='office':p.locator('#officeTiles').wait_for()
     else:p.locator('#posPanel').wait_for()
     states = [('home','')]
-    if app=='ops':states += [('views',"document.querySelector('.headerMenu').open=false;document.querySelector('#storeMenuButton').click()"),('settings',"document.querySelector('#storeMenu').hidden=true;tab('settings')"),('time',"workOpen(false,'clock');document.querySelectorAll('.workDropdown').forEach(e=>e.open=true)"),('communications',"commOpen()")]
+    if app=='ops':states += [('views',"document.querySelector('.headerMenu').open=false;document.querySelector('#opsPanelNav button').focus()"),('settings',"document.querySelector('#storeMenu').hidden=true;tab('settings')"),('time',"workOpen(false,'clock');document.querySelectorAll('.workDropdown').forEach(e=>e.open=true)"),('communications',"commOpen()")]
     if app=='ops':states += [('request-review',"storeSection('dispatch');openJob(state.requests[0].id);document.querySelector('#employeeDropdown').open=true")]
     if app=='office':states += [('catalog',"officeAction('catalog')"),('users',"officeAction('users')")]
     if app=='pos':states += [('manual',"document.querySelectorAll('details').forEach(e=>{if(e.textContent.includes('Manual item'))e.open=true})")]

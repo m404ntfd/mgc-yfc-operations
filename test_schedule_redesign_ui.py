@@ -68,12 +68,11 @@ def run():
             # Top menus remain reachable by touch, without extending off screen.
             for width in (320,390):
                 staff.set_viewport_size({'width':width,'height':844})
-                staff.locator('#storeMenuButton').click()
-                expect(staff.locator('#storeMenu')).to_be_visible()
-                rect=staff.locator('#storeMenu').bounding_box()
+                expect(staff.locator('#opsPanelNav')).to_be_visible()
+                rect=staff.locator('#opsPanelNav').bounding_box()
                 assert rect['x']>=0 and rect['x']+rect['width']<=width
                 staff.locator('.headerMenu summary').click()
-                expect(staff.locator('#storeMenu')).to_be_hidden()
+                expect(staff.locator('#opsPanelNav')).to_be_visible()
                 expect(staff.locator('#headerMenuItems')).to_be_visible()
                 rect=staff.locator('#headerMenuItems').bounding_box()
                 assert rect['x']>=0 and rect['x']+rect['width']<=width
@@ -100,9 +99,7 @@ def run():
             choose(staff,'more',None)
             staff.locator('[data-work-settings]').click();expect(staff.locator('#settings')).to_be_visible()
             manager.set_viewport_size({'width':1500,'height':1000})
-            manager.locator('.headerMenu summary').click();manager.locator('#appearanceMenu').click()
-            manager.get_by_role('button',name='Application Settings',exact=True).click()
-            manager.locator('#settingsSubcategories').get_by_role('button',name='Jobs',exact=True).click()
+            manager.goto(origin+'/office-ops-settings#jobs')
             expect(manager.locator('#workJobsForm textarea')).to_contain_text('')
             expect(manager.locator('#workJobsForm textarea')).to_have_value('Driver\nHost\nTrainer')
             manager.locator('#workJobsForm textarea').fill('Driver\nHost\nTrainer\nCashier')

@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 TITLE = "CoastYouth Retail STORE OPS"
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 DEFAULT_SERVER = "https://operations.coastyfc.com"
 
 from desktop_connection import server_url, connect_before_open
@@ -16,6 +16,8 @@ class CloseGuard:
     def __init__(self, window, address=None):
         self.exiting, self.checking = False, False
         self._window=window;self._address=address
+        self._manual_update_lock=threading.Lock();self._manual_offer=None;self._manual_installing=False
+        self._connection_lock=threading.RLock()
     @property
     def _exiting(self): return self.exiting
     @_exiting.setter
@@ -34,8 +36,14 @@ class CloseGuard:
             self._updates=PosUpdater(self,app='ops',current=VERSION)
         return {'computer':computer_info(self._address),'device':self._store.data['device'],'version':VERSION,'app':'ops'}
     def desktop_update_status(self):
-        from desktop_updates import bridge_update_status
-        return bridge_update_status(self,'ops',VERSION)
+        # STORE OPS owns its login/update dialog, including server compatibility.
+        return {'available':False,'current':VERSION}
+    def ops_check_update(self):
+        from store_ops_updates import check_update
+        return check_update(self,VERSION)
+    def ops_restart_update(self,version):
+        from store_ops_updates import restart_update
+        return restart_update(self,version)
     def connection_preferences(self,value=None):
         from connection_preferences import bridge_preferences
         return bridge_preferences(self,'ops',value)
@@ -52,12 +60,15 @@ class CloseGuard:
         except Exception as exc:return {'error':str(exc)}
     def closing(self):
         if self.exiting: return True
+        if self._manual_installing:return False
         if not self.checking:
             self.checking = True
             threading.Thread(target=self.check, daemon=True).start()
         return False
     def check(self):
+        locked=self._connection_lock.acquire(False)
         try:
+            if not locked or self._manual_installing:return
             busy = self._window.evaluate_js('typeof hasUnfinishedWork === "function" && hasUnfinishedWork()')
             if busy:
                 self._window.evaluate_js('typeof toast === "function" ? toast("Save or discard your unfinished work before closing STORE OPS.") : alert("Save your work before closing STORE OPS.")')
@@ -68,6 +79,7 @@ class CloseGuard:
             # Never interpret an unsuccessful work-state check as permission to close.
             pass
         finally:
+            if locked:self._connection_lock.release()
             self.checking = False
 
 def ops_window(address, hidden=False):
@@ -117,10 +129,10 @@ def main():
             finally: window.destroy()
         webview.start(check, gui="edgechromium", private_mode=True)
         raise SystemExit(1 if errors else 0)
-    from desktop_startup import startup_update,claim_instance
+    from desktop_startup import claim_instance
     if not claim_instance("ops"):return
     directory = Path(os.environ.get("APPDATA", str(Path.home()))) / "CoastYouthRetailStoreOps"
-    if startup_update("ops",VERSION,directory/"settings.json"):return
+    # Check after successful login so the connected server can be checked first.
     config = directory / "connection.json"
     address = DEFAULT_SERVER
     try: address = server_url(json.loads(config.read_text(encoding="utf-8"))["server"])

@@ -62,6 +62,7 @@ def prepare(root=None):
   css.write_text(content.rstrip()+'\n/* BEGIN CHECKOUT ROUNDUP */\n'+(root/'static/checkout-roundup.css').read_text(encoding='utf-8')+'\n/* END CHECKOUT ROUNDUP */\n',encoding='utf-8')
  css=root/'static/pos.css';content=css.read_text(encoding='utf-8');content=re.sub(r'\n*/\* BEGIN CLOVER PILOT \*/.*?/\* END CLOVER PILOT \*/\n*','\n',content,flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN CLOVER PILOT */\n'+(root/'static/clover-pilot.css').read_text(encoding='utf-8')+'\n/* END CLOVER PILOT */\n',encoding='utf-8')
  css=root/'static/style.css';content=css.read_text(encoding='utf-8');content=re.sub(r'\n*/\* BEGIN RECEIPT WORKSPACE \*/.*?/\* END RECEIPT WORKSPACE \*/\n*','\n',content,flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN RECEIPT WORKSPACE */\n'+(root/'static/receipt-workspace.css').read_text(encoding='utf-8')+'\n/* END RECEIPT WORKSPACE */\n',encoding='utf-8')
+ css=root/'static/pos.css';content=re.sub(r'\n*/\* BEGIN OPS MANAGEMENT \*/.*?/\* END OPS MANAGEMENT \*/\n*','\n',css.read_text(encoding='utf-8'),flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN OPS MANAGEMENT */\n'+(root/'static/ops-management.css').read_text(encoding='utf-8')+'\n/* END OPS MANAGEMENT */\n',encoding='utf-8')
  pos={name:(root/'static'/name).read_text(encoding='utf-8') for name in ('pos.html','pos.js','pos.css','customer-display.html','customer-display.js','customer-display.css','hr.html','hr.js','hr.css')}
  source,count=re.subn(r'^POS_ASSETS=.* # prepared POS application assets$',lambda _: 'POS_ASSETS='+repr(pos)+' # prepared POS application assets',source,flags=re.M)
  if count!=1:raise ValueError('POS asset marker missing')
@@ -88,6 +89,14 @@ def prepare(root=None):
  for filename,module,begin,end in [('app.js','online-requests.js','// BEGIN ONLINE REQUESTS','// END ONLINE REQUESTS'),('style.css','online-requests.css','/* BEGIN ONLINE REQUESTS */','/* END ONLINE REQUESTS */')]:
   target=root/'static'/filename;content=target.read_text(encoding='utf-8')
   content=re.sub(re.escape(begin)+'.*?'+re.escape(end),'',content,flags=re.S)
+  target.write_text(content.rstrip()+'\n'+begin+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n'+end+'\n',encoding='utf-8')
+ for filename,module,begin,end in [('app.js','ops-header.js','// BEGIN OPS HEADER','// END OPS HEADER'),('style.css','ops-header.css','/* BEGIN OPS HEADER */','/* END OPS HEADER */')]:
+  target=root/'static'/filename;content=target.read_text(encoding='utf-8')
+  content=re.sub(r'\n*'+re.escape(begin)+'.*?'+re.escape(end)+r'\n*','\n',content,flags=re.S)
+  target.write_text(content.rstrip()+'\n'+begin+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n'+end+'\n',encoding='utf-8')
+ for filename,module,begin,end in [('app.js','ops-management.js','// BEGIN OPS MANAGEMENT','// END OPS MANAGEMENT'),('style.css','ops-management.css','/* BEGIN OPS MANAGEMENT */','/* END OPS MANAGEMENT */')]:
+  target=root/'static'/filename;content=target.read_text(encoding='utf-8')
+  content=re.sub(r'\n*'+re.escape(begin)+'.*?'+re.escape(end)+r'\n*','\n',content,flags=re.S)
   target.write_text(content.rstrip()+'\n'+begin+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n'+end+'\n',encoding='utf-8')
  path.write_text(source,encoding='utf-8')
 if __name__=='__main__':prepare()

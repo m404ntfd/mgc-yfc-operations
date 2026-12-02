@@ -47,9 +47,8 @@ def run():
     page.locator('#mobileViewMode').select_option('desktop');assert not page.evaluate('isMobileView()')
     assert page.locator('body').evaluate('(e)=>parseFloat(getComputedStyle(e).minWidth)')>=1000
     page.locator('#mobileViewMode').select_option('auto')
-    page.locator('#settingsCategories').get_by_role('button',name='Thrift Mart Dispatch',exact=True).click()
-    expect(page.locator('#settingsSubcategories')).to_contain_text('Vehicles');expect(page.locator('#mobileViewSettings')).to_be_hidden()
-    page.locator('#settingsCategories').get_by_role('button',name='Receipts & Accounting',exact=True).click();page.get_by_role('button',name='Receipts',exact=True).click();expect(page.locator('#receiptSettings')).to_be_visible()
+    expect(page.locator('#settingsCategories').get_by_role('button',name='Thrift Mart Dispatch',exact=True)).to_be_hidden()
+    page.goto(f'http://127.0.0.1:{F.port}/office-ops-settings#receipts');expect(page.locator('#receiptSettings')).to_be_visible()
     assert not errors,errors;page.close()
    browser.close()
  finally:F.tearDownClass()

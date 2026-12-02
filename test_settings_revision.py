@@ -1,3 +1,4 @@
+import os
 """Server approval, account preferences and dedicated settings navigation."""
 import http.cookiejar,urllib.request
 from test_server import Tests as F
@@ -23,7 +24,7 @@ def run():
   assert F.call('account/appearance',client=client)[1]['mode']=='dark'
   assert F.call('account/appearance')[1]['mode']=='system'
   with sync_playwright() as p:
-   b=p.chromium.launch()
+   b=p.chromium.launch(**({'executable_path':os.environ['TEST_CHROMIUM']} if os.environ.get('TEST_CHROMIUM') else {}))
    for width in (390,1280):
     page=b.new_page(viewport={'width':width,'height':900},reduced_motion='reduce');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(f'http://127.0.0.1:{F.port}')
@@ -35,10 +36,10 @@ def run():
      expect(page.locator('#sectionChooser')).to_be_visible();page.locator('#sectionChooserForm button').click()
     expect(page.locator('#sectionChooser')).to_be_hidden()
     page.locator('#settingsTab').click();page.get_by_role('button',name='Application Settings',exact=True).click();expect(page.locator('#overview')).to_be_hidden();expect(page.locator('.scheduleNav')).to_be_hidden();expect(page.locator('#currentSection')).to_have_text('Settings')
-    page.get_by_role('button',name='Updates',exact=True).click();expect(page.locator('#updateRepo')).to_be_disabled()
+    page.goto(f'http://127.0.0.1:{F.port}/office-ops-settings#updates');expect(page.locator('#updateRepo')).to_be_disabled()
     page.locator('#unlockRepository').click();page.locator('#repositoryUnlockForm [name=name]').fill('Admin');page.locator('#repositoryUnlockForm [name=password]').fill('testpassword');page.locator('#repositoryUnlockForm button[type=submit]').click();expect(page.locator('#updateRepo')).to_be_enabled()
     page.screenshot(path=f'/tmp/settings-revision-{width}.png')
-    page.locator('#storeMenuButton').click();page.locator('#dispatchSection').click();expect(page.locator('#settings')).to_be_hidden();expect(page.locator('#overview')).to_be_visible()
+    page.goto(f'http://127.0.0.1:{F.port}');expect(page.locator('#app')).to_be_visible();expect(page.locator('#settings')).to_be_hidden();expect(page.locator('#overview')).to_be_visible()
     assert page.locator('#date').input_value()==page.evaluate("localDate(new Date())")
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');assert not errors,errors
     page.close()

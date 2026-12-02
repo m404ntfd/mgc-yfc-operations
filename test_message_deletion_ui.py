@@ -43,7 +43,6 @@ def run():
                         landing_chosen.add(name)
                     if page.locator('#profileWelcomeSkip').is_visible():
                         page.locator('#profileWelcomeSkip').click()
-                    page.locator('#storeMenuButton').click()
                     page.locator('#commsSection').click()
                     page.locator(f'[data-comm-thread="{thread}"]').click()
                     expect(page.locator(f'[data-comm-message="{first}"]')).to_be_visible()

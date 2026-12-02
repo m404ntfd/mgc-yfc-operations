@@ -1,5 +1,6 @@
 """Staff messaging and incoming alerts across separate browser sessions."""
 import re
+import os
 
 from playwright.sync_api import expect, sync_playwright
 from test_server import Tests as Fixture
@@ -11,7 +12,7 @@ def run():
         Fixture.call('setup', {'name':'Admin', 'password':'testpassword'})
         Fixture.call('user', {'name':'Alex', 'password':'testpassword'})
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
+            browser = playwright.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'),args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
             base = f'http://127.0.0.1:{Fixture.port}'
             errors = []
 
@@ -68,7 +69,6 @@ def run():
             admin.locator('#closePhotoQueue').click()
             alex.locator('#closeProfilePhoto').click()
             expect(alex.locator('#headerProfile img')).to_have_attribute('src',re.compile(r'/api/profile/photo/'+photo_id+r'\?v='),timeout=10000)
-            admin.locator('#storeMenuButton').click()
             admin.locator('#commsSection').click()
             admin.locator('#commNew').click()
             admin.locator('#commSearch').fill('alex')
@@ -82,10 +82,10 @@ def run():
             admin.locator('#commComposer').get_by_role('button', name='Send').click()
             expect(admin.locator('#commContent')).to_contain_text('Volunteer team meets at 3.')
             expect(alex.locator('#commAlert')).to_be_visible(timeout=12000)
-            expect(alex.locator('#storeMenuButton')).to_have_class('commHasUnread')
+            expect(alex.locator('#commsSection')).to_have_class('commHasUnread')
             alex.locator('#commAlert').click()
             expect(alex.locator('#commContent')).to_contain_text('Volunteer team meets at 3.')
-            expect(alex.locator('#storeMenuButton')).not_to_have_class('commHasUnread')
+            expect(alex.locator('#commsSection')).not_to_have_class('commHasUnread')
             with alex.expect_download() as download:
                 alex.get_by_role('link', name='agenda.txt').click()
             assert download.value.suggested_filename == 'agenda.txt'
@@ -117,7 +117,6 @@ def run():
             expect(admin.locator('#commTitle')).to_have_text('Volunteer Team')
             expect(admin.locator('#commContent')).to_contain_text('Keep this group message.')
             assert alex.evaluate('document.documentElement.scrollWidth<=innerWidth')
-            alex.locator('#storeMenuButton').click()
             alex.locator('#dispatchSection').click()
             expect(alex.locator('#comms')).to_be_hidden()
             assert not errors, errors

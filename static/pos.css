@@ -300,6 +300,15 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
 /* END TERMINAL REGISTRATION */
 /* BEGIN REPORT DOCUMENT */
 /* Report documents use the same readable brand treatment on screen and paper. */
+.rrFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) max-content;align-items:start}.rrFilters>label{min-width:0}
+.rrFilters:has([name=employee]){grid-template-columns:repeat(5,minmax(0,1fr)) max-content}
+.rrFilters>label,.rrFilters .rrActions{font-size:14px;line-height:1.5}
+.rrFilters .rrActions{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-self:start;padding-top:calc(1lh + 6px)}
+.rrFilters .rrActions button{min-height:44px;margin:0;align-self:start}
+.rrFilters .rrActions [data-rr-export]{grid-column:1/-1;justify-self:center}
+.rrFilters input,.rrFilters select{min-width:0;width:100%;min-height:44px;box-sizing:border-box;margin:0}
+@media screen{.retailReport .rrStatus,.retailReport .rrDocumentFooter{color:inherit;font-size:14px;line-height:1.5;opacity:1}}
+@media(max-width:900px){.rrFilters,.rrFilters:has([name=employee]){grid-template-columns:repeat(2,minmax(0,1fr))}.rrFilters .rrActions{grid-column:1/-1;padding-top:0;justify-content:center;grid-template-columns:repeat(2,minmax(0,160px))}}
 .rrDocumentHeader{display:flex;align-items:center;gap:20px;padding:22px 24px;border-bottom:5px solid #168678;background:#16334d!important;color:#fff!important;margin:24px 0 0;border-radius:12px 12px 0 0}
 .rrDocumentHeader h2,.rrDocumentHeader strong{color:white!important}.rrDocumentHeader p{color:#cee0ec!important}
 .rrDocumentHeader img{width:88px;height:76px;object-fit:contain;background:#fff;padding:6px;border-radius:6px}.rrDocumentHeader .rrBrandMark{width:76px;height:76px;display:grid;place-items:center;border:2px solid #83b6ce;border-radius:10px;font-size:26px;font-weight:800;flex:none}
@@ -668,3 +677,15 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
 @media(max-width:780px){.cloverPilotColumns{grid-template-columns:1fr}.cloverPilotColumns button{width:100%}}
 
 /* END CLOVER PILOT */
+/* BEGIN OPS MANAGEMENT */
+.opsAppUpdate{width:min(530px,calc(100vw - 32px));max-height:85dvh;overflow:auto}
+.opsAppUpdate p{line-height:1.6}.opsAppUpdate .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.opsAppUpdate button{min-height:46px}
+body.officeOpsSettingsEmbed>header,body.officeOpsSettingsEmbed .bottomActions,body.officeOpsSettingsEmbed #settingsCategories,body.officeOpsSettingsEmbed #settingsSubcategories,body.officeOpsSettingsEmbed .settingsBack,body.officeOpsSettingsEmbed #helpBubble,body.officeOpsSettingsEmbed #profileWelcome{display:none!important}
+body.officeOpsSettingsEmbed main{max-width:none;margin:0;padding:16px}body.officeOpsSettingsEmbed #settings{margin:0}
+body.officeOpsSettingsEmbed{background:var(--rt-bg,#e8eff5);color:var(--rt-text,#19334a)}
+#officeOpsSettingsFrame{display:block;width:100%;border:0;min-height:420px;background:transparent}
+
+body:not(.officeReceiptsEmbed):not(.officeOpsSettingsEmbed) #receiptCategoriesOpen{display:none!important}
+
+/* END OPS MANAGEMENT */

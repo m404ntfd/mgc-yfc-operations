@@ -25,7 +25,7 @@ def run():
                 return page
             admin=login('Admin');staff=login('Staff')
             admin.route('**/api/update-check',lambda route:route.fulfill(json=dict(available=True,latest='0.39.1',current='0.39.0',notes='Test release')))
-            admin.locator('#serverUpdateButton').click()
+            admin.goto(origin+'/office-ops-settings#updates');admin.locator('#checkUpdate').click()
             expect(admin.locator('#updateConnectionsStatus')).to_contain_text('1 other active connection')
             expect(admin.locator('#updateConnectionsList')).to_contain_text('Staff')
             expect(admin.locator('#installUpdate')).to_be_disabled()

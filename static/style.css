@@ -716,7 +716,6 @@ body.employeeWorkspace main>.bottomActions {display:none!important}
 :root body[data-retail-theme^="glass-"] #workDock{background:#f8fbfd;color:#19334a;border-color:#7897af}
 :root body[data-retail-theme^="glass-"] #workDock button[aria-current=page]{background:#d7e6f2!important;color:#19334a!important}
 @media(prefers-reduced-motion:reduce){.workShiftStrip{scroll-behavior:auto}}
-
 /* BEGIN GLASS THEME */
 /* Readable report cards in every theme; printed pages remain white. */
 @media screen {
@@ -925,6 +924,15 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
 /* END TERMINAL REGISTRATION */
 /* BEGIN REPORT DOCUMENT */
 /* Report documents use the same readable brand treatment on screen and paper. */
+.rrFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) max-content;align-items:start}.rrFilters>label{min-width:0}
+.rrFilters:has([name=employee]){grid-template-columns:repeat(5,minmax(0,1fr)) max-content}
+.rrFilters>label,.rrFilters .rrActions{font-size:14px;line-height:1.5}
+.rrFilters .rrActions{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-self:start;padding-top:calc(1lh + 6px)}
+.rrFilters .rrActions button{min-height:44px;margin:0;align-self:start}
+.rrFilters .rrActions [data-rr-export]{grid-column:1/-1;justify-self:center}
+.rrFilters input,.rrFilters select{min-width:0;width:100%;min-height:44px;box-sizing:border-box;margin:0}
+@media screen{.retailReport .rrStatus,.retailReport .rrDocumentFooter{color:inherit;font-size:14px;line-height:1.5;opacity:1}}
+@media(max-width:900px){.rrFilters,.rrFilters:has([name=employee]){grid-template-columns:repeat(2,minmax(0,1fr))}.rrFilters .rrActions{grid-column:1/-1;padding-top:0;justify-content:center;grid-template-columns:repeat(2,minmax(0,160px))}}
 .rrDocumentHeader{display:flex;align-items:center;gap:20px;padding:22px 24px;border-bottom:5px solid #168678;background:#16334d!important;color:#fff!important;margin:24px 0 0;border-radius:12px 12px 0 0}
 .rrDocumentHeader h2,.rrDocumentHeader strong{color:white!important}.rrDocumentHeader p{color:#cee0ec!important}
 .rrDocumentHeader img{width:88px;height:76px;object-fit:contain;background:#fff;padding:6px;border-radius:6px}.rrDocumentHeader .rrBrandMark{width:76px;height:76px;display:grid;place-items:center;border:2px solid #83b6ce;border-radius:10px;font-size:26px;font-weight:800;flex:none}
@@ -1036,3 +1044,45 @@ body.officeReceiptsEmbed>header,body.officeReceiptsEmbed .bottomActions,body.off
 @media(max-width:500px){.onlineRequestsControl button{flex:1 1 auto}.onlinePauseChoices{gap:8px}}
 
 /* END ONLINE REQUESTS */
+/* BEGIN OPS HEADER */
+body>header.opsHeader{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 24px;padding:20px max(24px,calc((100vw - 1600px)/2))}
+body>header.opsHeader .storeMenu{display:block;min-width:0}
+body>header.opsHeader .operationsTitle{margin:0;padding:0;min-height:0;gap:10px;font-size:24px;line-height:1.35}
+body>header.opsHeader .operationsTitle>span{font-size:inherit;max-width:none;min-width:0;white-space:normal}
+:root body>header.opsHeader .operationsTitle :is(.storeOpsWordmark,#currentSection,.opsPageSeparator){display:inline!important;color:var(--ops-heading-green,#5af542)!important;font-size:inherit;font-weight:750;margin:0;opacity:1;white-space:normal}
+body>header.opsHeader .opsNavigation{grid-column:1/-1;display:flex;align-items:flex-start;gap:12px;min-width:0}
+body>header.opsHeader #opsPanelNav{display:flex;flex:1;flex-wrap:nowrap;gap:8px;min-width:0;margin:0;padding:4px 3px 8px;border:0;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain}
+body>header.opsHeader #opsPanelNav button{flex:none;min-height:46px;white-space:nowrap;padding:10px 14px;border:1px solid #ffffff80;border-radius:10px;font-size:14px;color:inherit}
+body>header.opsHeader #opsPanelNav button[aria-current=page]{box-shadow:inset 0 -4px currentColor;font-weight:800}
+body>header.opsHeader .headerMenu{position:relative;flex:none;margin-top:4px}
+body>header.opsHeader .headerMenu summary{min-height:46px}
+body>header.opsHeader #headerMenuItems{left:auto;right:0;width:300px;min-width:0;max-width:calc(100vw - 32px);max-height:min(70dvh,600px);overflow:auto}
+body>header.opsHeader #commsSection.commHasUnread{font-weight:800}
+body[data-section=signin]>header.opsHeader :is(.opsNavigation,.storeMenu){display:none}
+@media(max-width:760px){
+ body>header.opsHeader{padding:14px 16px;gap:12px;grid-template-columns:minmax(0,1fr)}
+ body>header.opsHeader .storeMenu{grid-column:1/-1;display:block}
+ body>header.opsHeader .operationsTitle{font-size:20px;align-items:flex-start}
+ body>header.opsHeader .operationsTitle img{width:36px;height:36px}
+ body>header.opsHeader .connectionInfo{position:static!important;grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;border:0;padding:0;max-width:100%}
+ body>header.opsHeader #connectionLine{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+ body>header.opsHeader #headerShortcuts{display:flex;flex-wrap:nowrap;gap:6px}
+ body>header.opsHeader .opsNavigation{gap:8px}
+ body>header.opsHeader #opsPanelNav button{padding:10px 12px}
+ body>header.opsHeader #headerMenuItems{top:calc(100% + 8px)}
+ body>header.opsHeader .headerMenu summary{width:auto;min-height:46px;padding:10px 12px}
+}
+
+/* END OPS HEADER */
+/* BEGIN OPS MANAGEMENT */
+.opsAppUpdate{width:min(530px,calc(100vw - 32px));max-height:85dvh;overflow:auto}
+.opsAppUpdate p{line-height:1.6}.opsAppUpdate .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.opsAppUpdate button{min-height:46px}
+body.officeOpsSettingsEmbed>header,body.officeOpsSettingsEmbed .bottomActions,body.officeOpsSettingsEmbed #settingsCategories,body.officeOpsSettingsEmbed #settingsSubcategories,body.officeOpsSettingsEmbed .settingsBack,body.officeOpsSettingsEmbed #helpBubble,body.officeOpsSettingsEmbed #profileWelcome{display:none!important}
+body.officeOpsSettingsEmbed main{max-width:none;margin:0;padding:16px}body.officeOpsSettingsEmbed #settings{margin:0}
+body.officeOpsSettingsEmbed{background:var(--rt-bg,#e8eff5);color:var(--rt-text,#19334a)}
+#officeOpsSettingsFrame{display:block;width:100%;border:0;min-height:420px;background:transparent}
+
+body:not(.officeReceiptsEmbed):not(.officeOpsSettingsEmbed) #receiptCategoriesOpen{display:none!important}
+
+/* END OPS MANAGEMENT */

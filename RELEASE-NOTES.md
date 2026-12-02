@@ -1,37 +1,23 @@
-# CoastYouth Retail Scheduling and Desktop Updates — v0.70.0
+# CoastYouth Retail STORE OPS Settings and App Updates — v0.71.0
 
-This release combines the completed scheduling, messaging, OFFICE navigation and receipt review, and desktop controls. The new employee-invitation and HR onboarding journey remain in preview; existing HR features remain available. Dispatch SMS and new online Giving card processing are not part of this release. Clover card payments remain disabled.
+STORE OPS now keeps day-to-day work separate from shared administration. Its page buttons appear across the header, and the current page follows STORE OPS in green. Run report and Print align with the report filters; Export CSV is centered beneath them. Dashboard notes and report footers remain readable in light, dark and glass themes.
 
-## Scheduling and messages
+- Dispatch Reports clearly identifies dispatch reporting. HR / Onboarding is available through OFFICE rather than the STORE OPS menu.
+- OFFICE has a global Store Ops Settings area for page colors, backups, server updates, recent changes, scheduling jobs, dispatch vehicles and receipt categories. Existing records and server-enforced permissions are reused.
+- Every signed-in STORE OPS desktop user can choose Check for App Update. The app checks automatically after login once initial dialogs are complete. A compatible update announces a five-second restart countdown, with a Later option; unfinished work prevents the restart.
+- Updates target only STORE OPS on the current computer. An older Operations server prompts the user to ask an administrator to update it first. Download verification, session and work checks run before installer handoff. A failed download leaves the app open.
+- Browser users receive server-update guidance; desktop installers are not launched from an ordinary web browser.
 
-- Managers can drag a shift to another employee assigned to the same job and an eligible work site. Its date, time, location, notes, and planned break stay attached to the shift.
-- **Hours after break** appears beside Hours. New shifts default to a 30-minute planned break, configurable in **OFFICE → Staff → Timekeeping → Scheduling settings** and adjustable per shift. Existing shifts keep their saved estimate; older shifts use 30 minutes. These estimates do not change recorded punches, breaks, timecards, or payroll.
-- Creating, editing, moving, or copying shifts checks approved time-off and availability requests. Conflicts offer **Continue anyway**, **Go back & make changes**, or **Delete shift**; copying offers cancellation. Overrides and deletions are audited.
-- **Delete for me** removes direct or group messages from the requesting user's view across devices. Other participants retain their messages, and authorized administrators retain access to message history and attachments.
+## Versions and installation
 
-## OFFICE and desktop controls
+Operations Server / Server Admin / Computer Setup: **0.71.0**. STORE OPS desktop: **1.10.0**. Compatible DESK **1.27.0** and OFFICE **1.23.0** installers are included; their desktop version numbers are unchanged because this release supplies their shared screens through the server.
 
-- OFFICE separates **Store tools** from **Global** functions, with a store selector and active-store status inside the store group. Layouts remain usable on smaller screens.
-- Authorized accounting users can browse submitted receipts in a searchable, sortable, paged table, preview their files, save copies, and print. Receipt files remain protected by permissions.
-- DESK, OFFICE, and STORE OPS open maximized and stay fitted to the desktop work area. Minimize and Close remain available; resizing to a smaller window is disabled.
-- DESK adds a permission-protected minimize lock. When locked, Minimize is unavailable. The window's Close control uses the same approval and unfinished-work checks as Exit POS.
-- OFFICE terminal setup adds **Check for Update**, followed by an explicit update-and-restart choice when a newer version is available. Unsaved work blocks the restart.
+Update the actual Operations server first, then install STORE OPS 1.10.0 on each computer that uses it. This one-time desktop installation enables the new login and manual update flow. OFFICE and DESK receive the shared interface changes when reopened after the server update. Use the existing installation and data folders.
 
-## Installation
+Publishing does not install or restart the live server. This update changes no business-data schema and does not replace sales, timecards, breaks, reservations, reports, employee records, receipt attachments or registrations. The new onboarding journey remains in its separate preview.
 
-- Operations Server / Server Admin / Computer Setup: **0.70.0**
-- DESK: **1.27.0**
-- OFFICE: **1.23.0**
-- STORE OPS desktop: **1.9.0**
+## Verification
 
-**Update the server first.** Install Computer Setup over the existing installation using the same data folder, server address, and registrations. Select the applications already used on that computer. Updating the server delivers scheduling, messaging, navigation, and receipt changes to connected clients after reopening. Install the new desktop versions on each DESK, OFFICE, or STORE OPS computer to receive native window and update controls; their startup update checks can also offer these versions.
+Release checks cover current-device update compatibility, failed downloads, unsaved work, authenticated sessions, permissions, report alignment, desktop/mobile navigation, theme readability, Windows installation and the populated 0.70.0 to 0.71.0 upgrade with backup and rollback preservation.
 
-The public Operations web app remains available and uses the same server data. Server installation involves a brief restart; signing out of the server control panel does not stop Operations. Preview users, sample requests, test databases, and credentials are not included in the release.
-
-**Publisher signing:** This release continues the owner's instruction to publish without Microsoft signing while Azure support is pending. Applications and installers remain unsigned, so Windows Smart App Control may still block them. No Windows protection settings are changed. This exception applies only to v0.70.0.
-
-## Data preservation and validation
-
-Existing sales, reports, timecards, open punches and breaks, audit history, reservations, attachments, users, credit accounts, and terminal registrations are preserved. Changes use additive, backward-compatible tables. No production database or credentials are included in the release.
-
-Validation covers a populated **v0.69.0 → v0.70.0** upgrade, backup, repeated startup, and code rollback, plus scheduling conflicts, per-user message deletion, receipt permissions, and desktop controls. Automated Windows, Linux, browser, and installed-application checks must pass before publication.
+Microsoft publisher signing is still pending. This version follows the owner's authorization to publish without signing; Windows protection settings should remain enabled.
