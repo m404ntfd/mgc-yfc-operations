@@ -1,5 +1,5 @@
 {
-  "unsigned_version": "0.72.0",
+  "unsigned_version": "0.73.0",
   "authorized_on": "2026-12-01",
-  "reason": "Owner requested publication of receipt totals, category allocations and Save/Discard fixes, continuing authorization to publish without Microsoft signing while Azure support is pending. Onboarding preview remains separate."
+  "reason": "Owner approved and requested publication of the native OFFICE Store Ops Settings redesign, continuing authorization to publish without Microsoft signing while Azure support is pending. Onboarding remains separate; operational data must be preserved."
 }

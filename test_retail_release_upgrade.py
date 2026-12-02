@@ -30,6 +30,11 @@ with sqlite3.connect(database) as c:
     c.execute('INSERT INTO receipts VALUES(?,?,?,?,?,?,?,?)',('d'*32,1700000000,'Existing employee','Original receipt category','original-receipt.pdf','application/pdf',b'%PDF-1.4 original attachment','synthetic-source'))
     c.execute('INSERT INTO receipt_details VALUES(?,?,?)',('d'*32,1,0))
     c.execute('INSERT INTO receipt_ownership VALUES(?,?)',('d'*32,'stable-employee-id'))
+    if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='receipt_amounts'").fetchone():
+        c.execute('INSERT INTO receipt_amounts VALUES(?,?)',('d'*32,1070))
+        allocation=json.dumps([dict(category='Original receipt category',amount_cents=1000,taxable=True,tax_cents=70,total_cents=1070)])
+        for table in ('receipt_allocations','receipt_allocation_history'):
+            c.execute('INSERT INTO '+table+' VALUES(?,?,?,?,?,?)',('d'*32,1,7000,allocation,'2026-12-01T10:30:00-06:00','Existing employee'))
     for request_id,status in ((51,'pending'),(52,'approved'),(53,'withdrawn')):
         c.execute('INSERT INTO work_requests VALUES(?,?,?,?,?,?,?,?,?,?)',(
             request_id,'stable-employee-id','time-off',json.dumps(dict(start='2026-12-03',end='2026-12-03',from_time='12:00',until_time='14:00')),
@@ -71,7 +76,7 @@ subprocess.run([sys.executable,'-c','import server; server.init()'],cwd=target,e
 after=snapshot(database)
 assert {name:after[name] for name in before}==before,'Migration changed existing operational data'
 for name in ('receipt_amounts','receipt_allocations','receipt_allocation_history'):
-    assert name in after and after[name]==[],f'Upgrade inferred or replaced historical receipt information: {name}'
+    assert name in after and after[name]==before.get(name,[]),f'Upgrade inferred or replaced historical receipt information: {name}'
 backup=Path(json.loads((target/'data/last-update.json').read_text())['backup'])
 assert snapshot(backup/'schedule.db')==before,'Backup did not preserve original records'
 assert (target/'VERSION').read_text().strip()==target_version
