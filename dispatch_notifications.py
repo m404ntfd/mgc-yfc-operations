@@ -10,6 +10,7 @@ DISPATCH_SMS_DEFAULTS = {
     'completed_message': 'Hi {customer}, thank you for choosing Thrift Mart! Your {type} is complete. Thank you for supporting the ministry of Youth for Christ.',
 }
 DISPATCH_SMS_ACTIVE = ('queued', 'sending', 'accepted', 'delivered', 'unknown')
+DISPATCH_SMS_CONTACT_NOTE = 'To contact your driver, please call the store. Drivers cannot see replies to this text.'
 
 
 def dispatch_sms_init(c):
@@ -69,7 +70,7 @@ def dispatch_sms_config(c, u, data=None):
                   (current['revision'] + 1, json.dumps(settings)))
         dispatch_sms_audit(c, u['name'], 'Dispatch text settings saved', '')
         current = dispatch_sms_settings(c)
-    return dict(settings=current, service_ready=dispatch_sms_service(c) is not None, connection=mobiz_public(c),
+    return dict(settings=current, contact_note=DISPATCH_SMS_CONTACT_NOTE, service_ready=dispatch_sms_service(c) is not None, connection=mobiz_public(c),
                 service_message='Texting service connected.' if dispatch_sms_service(c) is not None else 'Texting service not connected. Message wording can be saved; automatic sending stays off.')
 
 
@@ -110,7 +111,7 @@ def dispatch_sms_presets(c, u, data=None):
             else:
                 c.execute('UPDATE dispatch_sms_presets SET name=?,message=?,revision=revision+1 WHERE id=?', (name, message, ident))
         dispatch_sms_audit(c, u['name'], 'Dispatch message preset '+action, ident)
-    return dict(presets=[dict(x) for x in c.execute('SELECT id,revision,name,message FROM dispatch_sms_presets WHERE deleted=0 ORDER BY name COLLATE NOCASE,id')])
+    return dict(contact_note=DISPATCH_SMS_CONTACT_NOTE, presets=[dict(x) for x in c.execute('SELECT id,revision,name,message FROM dispatch_sms_presets WHERE deleted=0 ORDER BY name COLLATE NOCASE,id')])
 
 
 def dispatch_sms_validate_text(message, template=False):
@@ -135,8 +136,14 @@ def dispatch_sms_phone(raw):
     return value if re.fullmatch(r'\+[1-9][0-9]{7,14}', value) else ''
 
 
+def dispatch_sms_with_contact_note(message):
+    message = message.strip()
+    return message if message.endswith(DISPATCH_SMS_CONTACT_NOTE) else message+'\n\n'+DISPATCH_SMS_CONTACT_NOTE
+
+
 def dispatch_sms_text(settings, event, job):
-    return settings[event + '_message'].replace('{customer}', str(job.get('customer', ''))[:120]).replace('{type}', str(job.get('type', '')).lower())
+    message = settings[event + '_message'].replace('{customer}', str(job.get('customer', ''))[:120]).replace('{type}', str(job.get('type', '')).lower())
+    return dispatch_sms_with_contact_note(message)
 
 
 def dispatch_sms_history(c, job_id, event='on_way'):
@@ -173,19 +180,16 @@ def dispatch_sms_snapshot(c, u, job_id, choice=None):
         message = dispatch_sms_text(settings, event, job)
         title = 'Text Thank You' if event == 'completed' else 'Text On Our Way'
     elif event == 'custom':
-        message = dispatch_sms_validate_text(choice.get('custom_message'))
-        title = 'Custom message'
+        raise Problem('Custom texting is unavailable. Choose a preset message configured in OFFICE.')
     elif event.startswith('preset:'):
         preset = c.execute('SELECT * FROM dispatch_sms_presets WHERE id=? AND deleted=0', (event[7:],)).fetchone()
         if not preset:
             raise Problem('This message preset is no longer available. Reopen the message list.', 409)
-        message = preset['message'].replace('{customer}', str(job.get('customer', ''))[:120]).replace('{type}', str(job.get('type', '')).lower())
+        message = dispatch_sms_with_contact_note(preset['message'].replace('{customer}', str(job.get('customer', ''))[:120]).replace('{type}', str(job.get('type', '')).lower()))
         title = preset['name']
     else:
         raise Problem('Choose a message to send.')
     history = dispatch_sms_history(c, job_id, event)
-    if event == 'custom':
-        history = [x for x in history if x['message'] == message]
     relevant = [x for x in history if x['status'] in DISPATCH_SMS_ACTIVE]
     pending = any(x['status'] in ('queued', 'sending') for x in relevant)
     latest = relevant[0] if relevant else None
@@ -238,6 +242,8 @@ def dispatch_sms_transition(c, u, job_id, revision, previous, job):
 def dispatch_sms_manual(c, u, data):
     job_id = str(data.get('job_id', ''))
     _, job = dispatch_sms_job(c, u, job_id)
+    if data.get('event') == 'custom':
+        raise Problem('Custom texting is unavailable. Choose a preset message configured in OFFICE.')
     key = data.get('request_id')
     if not isinstance(key, str) or not re.fullmatch(r'[a-zA-Z0-9-]{16,80}', key):
         raise Problem('Reopen the text message and try again.')
@@ -245,8 +251,7 @@ def dispatch_sms_manual(c, u, data):
     old = c.execute('SELECT * FROM dispatch_sms_messages WHERE request_key=?', (key,)).fetchone()
     if old:
         if (old['job_id'] != job_id or old['actor'] != u['name']
-                or (data.get('event') and old['event'] != data['event'])
-                or (old['event'] == 'custom' and old['message'] != dispatch_sms_validate_text(data.get('custom_message')))):
+                or (data.get('event') and old['event'] != data['event'])):
             raise Problem('This send request was already used.', 409)
         return dict(message=dict(old), already_queued=True)
     snapshot = dispatch_sms_snapshot(c, u, job_id, data)
@@ -278,7 +283,12 @@ def dispatch_sms_process_one():
         job = json.loads(job_row['body']) if job_row else None
         desired = {'on_way': 'In Route / In Progress', 'completed': 'Completed'}.get(entry['event'])
         reason = ''
-        if not job or (desired and job.get('status') == 'Canceled') or (entry['event'] == 'on_way' and job.get('status') == 'Completed'):
+        if entry['event'] not in ('on_way', 'completed') and not entry['event'].startswith('preset:'):
+            reason = 'Custom texting is unavailable. Choose an OFFICE preset instead. No message was sent.'
+        elif not entry['message'].endswith(DISPATCH_SMS_CONTACT_NOTE):
+            # Retain the reviewed/stored content; never silently rewrite it at send time.
+            reason = 'Message wording now includes store contact instructions. Review the text and send it again.'
+        elif not job or (desired and job.get('status') == 'Canceled') or (entry['event'] == 'on_way' and job.get('status') == 'Completed'):
             reason = 'Appointment was removed, canceled or completed before this text was sent.'
         elif entry['event'] == 'completed' and job.get('status') != 'Completed':
             reason = 'Appointment is no longer completed. Check it before sending a thank-you text.'

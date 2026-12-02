@@ -26,7 +26,7 @@ def run():
             page=browser.new_page(viewport={'width':1920,'height':1400},reduced_motion='reduce');errors=[]
             page.on('pageerror',lambda e:errors.append(str(e)))
             def contrast(root,themes):
-                audit=AUDIT.replace("document.querySelectorAll('button,", "document.querySelectorAll('"+root+" :is(button,").replace("span,time,a,th,td')", "span,time,a,th,td)')")
+                audit=AUDIT.replace("document.querySelectorAll('button,", "document.querySelectorAll('"+root+" :is(blockquote,button,").replace("span,time,a,th,td')", "span,time,a,th,td)')")
                 for theme in themes:
                     for mode in ['light','dark']:
                         page.evaluate('([t,m])=>{document.body.dataset.retailTheme=t;document.documentElement.dataset.theme=m}',[theme,mode])
@@ -36,12 +36,15 @@ def run():
             form.locator('[name=on_way_enabled]').check();form.locator('[name=completed_enabled]').check()
             form.locator('[name=on_way_message]').fill('Hi {customer}, our Thrift Mart team is on the way for your {type}. Thank you!')
             expect(form.locator('[data-preview=on_way]')).to_contain_text('Hi Jordan,')
+            expect(form.locator('[data-preview=on_way]')).to_contain_text(server.DISPATCH_SMS_CONTACT_NOTE)
+            expect(form.locator('[data-preview=completed]')).to_contain_text(server.DISPATCH_SMS_CONTACT_NOTE)
             form.locator('[data-ops-save]').click();expect(form.locator('[data-ops-status]')).to_have_text('Dispatch text settings saved.')
             saved=f.call('dispatch-notifications/settings')[1]['settings'];assert saved['on_way_enabled'] and saved['completed_enabled']
             presets=page.locator('#officeDispatchPresets');preset_form=presets.locator('form');expect(preset_form).to_be_visible()
             preset_form.locator('[name=preset_name]').fill('Arrival delayed')
             preset_form.locator('[name=preset_message]').fill('Hi {customer}, our team is running a little behind for your {type}. We will keep you updated.')
             expect(presets.locator('[data-preset-preview]')).to_contain_text('Hi Jordan,')
+            expect(presets.locator('[data-preset-preview]')).to_contain_text(server.DISPATCH_SMS_CONTACT_NOTE)
             preset_form.locator('[data-ops-save]').click();expect(preset_form.locator('[data-ops-status]')).to_have_text('Message preset saved.')
             expect(presets.locator('[data-preset]')).to_have_count(1)
             presets.locator('[data-preset-edit]').click();preset_form.locator('[name=preset_message]').fill('Unsaved edit')
@@ -88,21 +91,24 @@ def run():
             page.locator('.dispatchChooseText').click();expect(dialog.locator('[data-review]')).to_be_disabled()
             preset=f.call('dispatch-notifications/presets')[1]['presets'][0]
             dialog.locator('select').select_option('preset:'+preset['id']);dialog.locator('[data-review]').click();expect(dialog.locator('blockquote')).to_contain_text('Hi Jordan (preview),')
-            dialog.locator('[data-back]').click();dialog.locator('select').select_option('custom');expect(dialog.locator('textarea')).to_be_focused()
-            expect(dialog.locator('[data-review]')).to_be_disabled();dialog.locator('textarea').fill('Hi Jordan! We are at the side entrance. Please call us when you are ready.')
+            expect(dialog.locator('blockquote')).to_contain_text(server.DISPATCH_SMS_CONTACT_NOTE)
+            dialog.locator('[data-back]').click();expect(dialog.locator('option[value=custom]')).to_have_count(0);expect(dialog.locator('textarea')).to_have_count(0)
+            expect(dialog.locator('select')).to_have_value('preset:'+preset['id'])
             contrast('#dispatchTextDialog',['default','glass-blue','glass-rose','glass-graphite'])
             page.evaluate("document.body.dataset.retailTheme='default';document.documentElement.dataset.theme='dark'")
-            page.screenshot(path=str(out/'dispatch-custom-message-mobile.png'))
+            page.screenshot(path=str(out/'dispatch-preset-message-mobile.png'))
             assert dialog.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
-            dialog.locator('[data-review]').click();expect(dialog.locator('blockquote')).to_have_text('Hi Jordan! We are at the side entrance. Please call us when you are ready.')
+            dialog.locator('[data-review]').click();expect(dialog.locator('blockquote')).to_contain_text('Hi Jordan (preview),');expect(dialog.locator('blockquote')).to_contain_text(server.DISPATCH_SMS_CONTACT_NOTE)
             assert sender.send.call_count==3
-            page.set_viewport_size({'width':1440,'height':1000});page.screenshot(path=str(out/'dispatch-custom-message-review.png'))
+            page.set_viewport_size({'width':1440,'height':1000});page.screenshot(path=str(out/'dispatch-preset-message-review.png'))
             dialog.locator('[data-send]').click();expect(dialog.locator('[data-result]')).to_contain_text('Message queued');expect(dialog.locator('[data-back]')).to_be_disabled()
             dialog.locator('[data-close]').click();server.dispatch_sms_process_one();assert sender.send.call_count==4
             for status in ['Scheduled','In Route / In Progress','Completed']:
                 current=f.call('state')[1]['jobs'][0];assert f.call('status',dict(id=job['id'],revision=current['revision'],status=status))[0]==200
                 assert not server.dispatch_sms_process_one()
             assert sender.send.call_count==4
+            assert f.call('dispatch-notifications/presets',dict(action='delete',id=preset['id'],revision=preset['revision']))[0]==200
+            page.locator('.dispatchChooseText').click();expect(dialog).to_contain_text('No presets have been added');expect(dialog.locator('[data-review]')).to_be_disabled();expect(dialog.locator('option[value=custom]')).to_have_count(0);dialog.locator('[data-close]').click()
             # Ordinary phone calls remain available and do not trigger an automated call.
             expect(page.locator('[data-appointment] a[href^="tel:"]')).to_have_attribute('href','tel:2285550100')
             assert not errors,errors

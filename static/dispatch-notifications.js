@@ -9,17 +9,17 @@ async function dispatchTextMessage(jobId,pickMessage=false){
  document.body.append(dialog);dialog.showModal();
  const close=()=>{dialog.close();dialog.remove();};dialog.querySelector('[data-close]').onclick=close;dialog.addEventListener('close',()=>dialog.remove());
  const alive=()=>dialog.isConnected&&user?.name===account;
- let choices=[],draft='',selected='';
+ let choices=[],selected='';
  function picker(){
-  dialog.innerHTML=`<h2 id="dispatchTextTitle">Text customer</h2><p>Choose an OFFICE preset or write a custom message. You’ll review the recipient and message before sending.</p><label for="dispatchTextChoice">Message</label><select id="dispatchTextChoice"><option value="">Choose a message…</option>${choices.map(p=>`<option value="preset:${esc(p.id)}">${esc(p.name)}</option>`).join('')}<option value="custom">Custom message — write your own</option></select><div data-custom hidden><label for="dispatchCustomText">Your message</label><textarea id="dispatchCustomText" rows="5" maxlength="1000" placeholder="Type your message to the customer"></textarea><p class="dispatchTextHint"><span data-count>0</span> / 1,000 characters. Sent exactly as typed.</p></div>${choices.length?'':'<p class="dispatchTextHint">No presets have been added in OFFICE yet. You can still write a custom message.</p>'}<p role="status" data-result></p><div class="dispatchTextActions"><button class="primary" type="button" data-review>Review message</button><button type="button" data-close>Cancel</button></div>`;
-  const select=dialog.querySelector('select'),custom=dialog.querySelector('textarea'),review=dialog.querySelector('[data-review]');select.value=selected;custom.value=draft;
-  const changed=()=>{selected=select.value;draft=custom.value;dialog.querySelector('[data-custom]').hidden=selected!=='custom';dialog.querySelector('[data-count]').textContent=String(custom.value.length);review.disabled=!selected||(selected==='custom'&&!draft.trim());};
-  select.onchange=()=>{changed();if(selected==='custom')custom.focus();};custom.oninput=changed;changed();
+  dialog.innerHTML=`<h2 id="dispatchTextTitle">Text customer</h2><p>Choose a message configured in OFFICE. Each text tells the customer to call the store to contact their driver. You’ll review the recipient and message before sending.</p><label for="dispatchTextChoice">Message</label><select id="dispatchTextChoice"><option value="">Choose a message…</option>${choices.map(p=>`<option value="preset:${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>${choices.length?'':'<p class="dispatchTextHint">No presets have been added in OFFICE yet. Ask an administrator to add a message preset.</p>'}<p role="status" data-result></p><div class="dispatchTextActions"><button class="primary" type="button" data-review>Review message</button><button type="button" data-close>Cancel</button></div>`;
+  const select=dialog.querySelector('select'),review=dialog.querySelector('[data-review]');select.value=selected;
+  const changed=()=>{selected=select.value;review.disabled=!selected;};
+  select.onchange=changed;changed();
   dialog.querySelector('[data-close]').onclick=close;
   review.onclick=async()=>{
-   review.disabled=select.disabled=custom.disabled=true;dialog.querySelector('[data-result]').textContent='Checking message history…';
-   try{const info=await api('dispatch-notifications/preview',{job_id:jobId,event:selected,...(selected==='custom'?{custom_message:draft}:{})});if(alive())confirmation(info);}
-   catch(error){if(alive()){select.disabled=custom.disabled=false;changed();dialog.querySelector('[data-result]').textContent=error.message;}}
+   review.disabled=select.disabled=true;dialog.querySelector('[data-result]').textContent='Checking message history…';
+   try{const info=await api('dispatch-notifications/preview',{job_id:jobId,event:selected});if(alive())confirmation(info);}
+   catch(error){if(alive()){select.disabled=false;changed();dialog.querySelector('[data-result]').textContent=error.message;}}
   };
   select.focus();
  }
@@ -34,7 +34,7 @@ async function dispatchTextMessage(jobId,pickMessage=false){
   const send=dialog.querySelector('[data-send]');
   // Keep this key AND the reviewed content through a lost response/retry.
   const requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
-  const payload={job_id:jobId,revision:info.revision,event:info.event,message_version:info.message_version,request_id:requestId,resend:info.confirmation_required,confirm_id:info.confirm_id,...(info.event==='custom'?{custom_message:info.message}:{})};
+  const payload={job_id:jobId,revision:info.revision,event:info.event,message_version:info.message_version,request_id:requestId,resend:info.confirmation_required,confirm_id:info.confirm_id};
   if(send)send.onclick=async()=>{
    send.disabled=true;if(back)back.disabled=true;const result=dialog.querySelector('[data-result]');result.textContent='Submitting message…';
    try{const sent=await api('dispatch-notifications/send',payload);if(!alive())return;

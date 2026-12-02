@@ -4,14 +4,16 @@ The initial dispatch texting integration was published in v0.74.0 on December 2,
 
 ## Current unpublished refinement
 
-The owner requested one automatic on-way and one automatic thank-you text per reservation, manual sends thereafter, a completed-status **Text Thank You** button, OFFICE-managed presets and a driver-written custom message option.
+The owner requested one automatic on-way and one automatic thank-you text per reservation, manual sends thereafter, a completed-status **Text Thank You** button and OFFICE-managed presets. Their latest instruction limits texting to those automatic messages and prewritten choices; driver-written custom messages are disabled while incoming replies are unavailable in STORE OPS.
 
-- Automatic milestone IDs and existing send history remain permanent. Status toggles, settings edits, restart and failed/uncertain attempts do not create another automatic attempt. Manual preset/custom messages do not consume either automatic milestone.
+- Automatic milestone IDs and existing send history remain permanent. Status toggles, settings edits, restart and failed/uncertain attempts do not create another automatic attempt. Manual preset messages do not consume either automatic milestone.
 - Completed reservations show Text Thank You; its preview and resend warning use completion history. Other reservations show Text On Our Way.
-- Text customer… offers OFFICE presets and Custom message. Staff need the existing schedule/text permissions. A custom message supports up to 1,000 characters and is reviewed with the customer/number before explicit sending. It is not interpreted as a template or saved as a shared preset.
+- Text customer… offers only OFFICE presets. Staff need the existing schedule/text permissions and review the customer, number and full message before sending. With no presets, the page directs staff to ask an administrator to configure them. The API also rejects custom messages from older clients.
+- Every new automatic or preset message ends with: “To contact your driver, please call the store. Drivers cannot see replies to this text.” The closing line appears in OFFICE sample previews and the driver’s review. It is appended without changing saved templates, is not duplicated when already present, and is included in the reviewed message version.
+- Existing sent-message records, including historical custom texts, remain intact. A previously queued custom text is marked not sent; an older queued text missing the contact instructions requires review and manual resending. The worker never silently rewrites previously reviewed wording or resends an automatic milestone.
 - OFFICE dispatch notifications includes Add/Edit/Copy/Delete presets under the existing settings permission. Presets use a new additive table and stable IDs; deletion hides a choice without deleting sent-message records. Automatic switches, credentials and existing templates are independent.
 - The server rejects stale recipient revisions and changed/deleted message presets before queuing. Identical pending texts cannot be duplicated, and accepted/uncertain repeats require confirmation. Lost-response retries retain the same reviewed content and request ID.
-- Validation: 26 dispatch/Mobiz/asset unit checks, dispatch desktop/mobile checks including 48 theme/mode combinations, Mobiz setup UI checks and native OFFICE settings regression checks passed with isolated data and fake transport. No live messages or production data were touched. Full release upgrade/rollback checks remain required when this refinement is authorized for publication.
+- Validation covers dispatch/Mobiz/asset checks, preset-only desktop/mobile controls, 48 theme/mode combinations, closing-line previews, automatic milestones, repeated-send protection, API permissions, retained history and private Mobiz setup. All tests use isolated data and fake transport. No live messages or production data are touched. Full release upgrade/rollback checks remain required when this refinement is authorized for publication.
 
 ## Implemented and tested with a fake transport
 
