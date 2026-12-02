@@ -1,5 +1,5 @@
 {
-  "unsigned_version": "0.73.0",
-  "authorized_on": "2026-12-01",
-  "reason": "Owner approved and requested publication of the native OFFICE Store Ops Settings redesign, continuing authorization to publish without Microsoft signing while Azure support is pending. Onboarding remains separate; operational data must be preserved."
+  "unsigned_version": "0.74.0",
+  "authorized_on": "2026-12-02",
+  "reason": "Owner approved the dispatch texting setup screen, requested the application updates needed for texting, and explicitly requested release and publication after being informed this continues the recent unsigned release approach while Microsoft signing is pending. Automatic texts remain off pending private live setup and an authorized test. Onboarding remains separate and operational data must be preserved."
 }

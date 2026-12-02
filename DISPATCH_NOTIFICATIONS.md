@@ -1,6 +1,6 @@
 # Dispatch text notifications — development checkpoint
 
-This work is based on published v0.73.0. It has not been released. Onboarding remains separate.
+This work is based on published v0.73.0. The owner approved the screen and authorized publication as v0.74.0 on December 2, 2026, continuing the unsigned release process while Microsoft signing is pending. Publication checks are in progress. Onboarding remains separate.
 
 ## Implemented and tested with a fake transport
 
@@ -43,6 +43,7 @@ Recorded automatic phone calls are deferred by the user's request to finish text
 - `python test_mobiz_setup_ui.py`: passed; authorization-only checks, private inputs, dirty-form protection, failed refresh after successful save, disconnect resets and mobile layout.
 - `python test_dispatch_notifications_ui.py`: passed; fake sender only, desktop/mobile, Save/Discard, both automatic milestones, Yes/No resend, waiting guard, normal call link, and 32 theme/mode combinations.
 - The migration/backup test preserves existing synthetic jobs, photos and audit entries and verifies SMS history survives initialization and backup. Complete the full populated release-upgrade/rollback suite before publishing.
+- The populated v0.73.0 to v0.74.0 release-upgrade test passed locally, preserving every existing row and attachment through upgrade, backup, repeated startup and rollback, including sales, timecards, open breaks and terminal registrations. The CI installer check is still required before publication.
 - Previews and logs are ignored under `output/preview/dispatch-messages` and `output/dispatch-*.log`.
 
 Before release: review previews and run the full populated upgrade/rollback release checks. After installing on the actual server, verify credentials and sender/opt-out behavior and arrange an explicitly approved test to an owner's number. Recorded calls and onboarding remain separate. No live operational database has been modified.
