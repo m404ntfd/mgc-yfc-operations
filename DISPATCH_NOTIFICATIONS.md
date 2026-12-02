@@ -2,7 +2,7 @@
 
 The initial dispatch texting integration was published in v0.74.0 on December 2, 2026. The release build and populated upgrade/rollback checks passed; the all-in-one installer was downloaded and its published SHA-256 verified. The owner installed it, enabled Mobiz and confirmed both automatic messages work. Onboarding remains separate.
 
-## Current unpublished refinement
+## v0.75.0 release candidate
 
 The owner requested one automatic on-way and one automatic thank-you text per reservation, manual sends thereafter, a completed-status **Text Thank You** button and OFFICE-managed presets. Their latest instruction limits texting to those automatic messages and prewritten choices; driver-written custom messages are disabled while incoming replies are unavailable in STORE OPS.
 
@@ -13,7 +13,7 @@ The owner requested one automatic on-way and one automatic thank-you text per re
 - Existing sent-message records, including historical custom texts, remain intact. A previously queued custom text is marked not sent; an older queued text missing the contact instructions requires review and manual resending. The worker never silently rewrites previously reviewed wording or resends an automatic milestone.
 - OFFICE dispatch notifications includes Add/Edit/Copy/Delete presets under the existing settings permission. Presets use a new additive table and stable IDs; deletion hides a choice without deleting sent-message records. Automatic switches, credentials and existing templates are independent.
 - The server rejects stale recipient revisions and changed/deleted message presets before queuing. Identical pending texts cannot be duplicated, and accepted/uncertain repeats require confirmation. Lost-response retries retain the same reviewed content and request ID.
-- Validation covers dispatch/Mobiz/asset checks, preset-only desktop/mobile controls, 48 theme/mode combinations, closing-line previews, automatic milestones, repeated-send protection, API permissions, retained history and private Mobiz setup. All tests use isolated data and fake transport. No live messages or production data are touched. Full release upgrade/rollback checks remain required when this refinement is authorized for publication.
+- Validation covers dispatch/Mobiz/asset checks, preset-only desktop/mobile controls, 48 theme/mode combinations, closing-line previews, automatic milestones, repeated-send protection, API permissions, retained history and private Mobiz setup. All tests use isolated data and fake transport. No live messages or production data are touched. The owner authorized publication; the populated v0.74.0 to v0.75.0 upgrade/backup/rollback check passed locally, preserving the encrypted Mobiz connection and key, enabled automatic switches, saved wording and message history. The release workflow must pass before publication.
 
 ## Implemented and tested with a fake transport
 

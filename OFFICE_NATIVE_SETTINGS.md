@@ -1,4 +1,4 @@
-# Native OFFICE employee and role settings — unpublished
+# Native OFFICE employee and role settings — v0.75.0 release candidate
 
 Requested December 2, 2026. Scope confirmed: the remaining Employee profiles & access and Roles & permissions pages should match OFFICE. The existing native Store Ops Settings pages were audited. Full timekeeping, receipt workspaces and separate onboarding work remain outside this redesign.
 
@@ -18,8 +18,8 @@ Requested December 2, 2026. Scope confirmed: the remaining Employee profiles & a
 - Existing OFFICE security/report, user-editor/report/PIN, native Store Ops Settings and role API/asset tests cover integration regressions. All tests use isolated data. No live employee records or credentials are accessed.
 - Previews: `output/preview/native-office-security/` (ignored by Git).
 
-This work and the preceding dispatch preset/custom-text refinement are local development changes; neither has been published yet. Complete populated release-upgrade/backup/rollback checks before publishing.
+The owner authorized publication with the preset-only dispatch refinement in v0.75.0. The populated v0.74.0 upgrade, backup, repeated startup and rollback checks passed locally, including existing PINs, role assignments and employee details. The release workflow must pass before publication. Onboarding remains separate.
 
-## Four-digit staff PIN follow-up — unpublished
+## Four-digit staff PIN follow-up
 
 DESK, OFFICE PIN management and the shared Time Clock now accept exactly four or six ASCII digits. Existing PIN hashes and account relationships are untouched; leading zeros are retained. Duplicate PIN prevention, reset permissions, secure-connection checks and the shared failed-attempt limit remain in place. Backend tests verify both lengths, matching-prefix PINs, malformed values, duplicates, lockout and unchanged open timecards/breaks. Browser checks cover saving a four-digit PIN in OFFICE and DESK keypad sign-in, with six-digit sign-in retained.

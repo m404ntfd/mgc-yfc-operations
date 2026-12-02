@@ -56,6 +56,25 @@ with sqlite3.connect(database) as c:
         c.execute("INSERT INTO retail_removed_terminals VALUES('fixture-removed','2026-11-01T10:00:00-06:00','Existing employee',1)")
         c.execute("INSERT INTO audit VALUES('2026-11-01T10:00:00-06:00','Existing employee','Removed terminal Removed historical checkout','fixture-removed')")
 c.close()
+# Seed the prior release through its own helpers. No sender or HTTP service runs.
+subprocess.run([sys.executable,'-c',"""
+import server,json
+with server.connect() as c:
+ c.execute('INSERT INTO work_clock_pins VALUES(?,?)',('stable-employee-id',server.clock_pin_hash(c,'004299')))
+ c.execute('INSERT INTO permission_roles VALUES(?,?,?)',(55,'Existing driver role',json.dumps({'text_contacts':True,'view_schedule':True,'use_pos':True})))
+ c.execute('INSERT INTO user_roles VALUES(?,?)',('Existing employee',55))
+ c.execute('INSERT INTO office_user_details VALUES(?,?,?)',('stable-employee-id',4,json.dumps({'phone':'2285550100','email':'fixture@example.test','city':'Original city'})))
+ if hasattr(server,'mobiz_cipher'):
+  encrypted=server.mobiz_cipher(c,create=True).encrypt(json.dumps({'client_id':'FIXTURE_ONLY_CLIENT','client_secret':'FIXTURE_ONLY_SECRET'}).encode())
+  c.execute('INSERT INTO dispatch_mobiz_connection VALUES(1,3,?,1234)',(encrypted,))
+  settings=dict(server.DISPATCH_SMS_DEFAULTS,on_way_enabled=True,completed_enabled=True,on_way_message='Original on-way message',completed_message='Original thank-you message')
+  c.execute('INSERT INTO dispatch_sms_settings VALUES(1,4,?)',(json.dumps(settings),))
+  for ident,event,status in [('old-on-way','on_way','accepted'),('old-thank-you','completed','unknown')]:
+   c.execute('INSERT INTO dispatch_sms_messages VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(ident,'Pickup',event,'automatic','auto:Pickup:'+event,8,'+12285550100','Original sent wording',status,100,101,'Existing employee','','Original delivery detail'))
+"""],cwd=target,env=environment,check=True)
+texting_key=target/'data/dispatch-sms-encryption.key'
+original_texting_key=texting_key.read_bytes() if texting_key.exists() else None
+
 def snapshot(path):
     with sqlite3.connect(path) as c:
         tables=[r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")]
@@ -79,10 +98,16 @@ for name in ('receipt_amounts','receipt_allocations','receipt_allocation_history
     assert name in after and after[name]==before.get(name,[]),f'Upgrade inferred or replaced historical receipt information: {name}'
 backup=Path(json.loads((target/'data/last-update.json').read_text())['backup'])
 assert snapshot(backup/'schedule.db')==before,'Backup did not preserve original records'
+if original_texting_key is not None:
+    assert texting_key.read_bytes()==original_texting_key,'Upgrade changed the texting encryption key'
+    assert (backup/'dispatch-sms-encryption.key').read_bytes()==original_texting_key,'Backup omitted the matching texting key'
+    subprocess.run([sys.executable,'-c',"import server\nwith server.connect() as c:\n assert server.mobiz_credentials(c)['client_id']=='FIXTURE_ONLY_CLIENT'\n settings=server.dispatch_sms_settings(c)\n assert settings['on_way_enabled'] and settings['completed_enabled']"],cwd=target,env=environment,check=True)
 assert (target/'VERSION').read_text().strip()==target_version
 subprocess.run([sys.executable,'-c',"import server; server.init()\nwith server.connect() as c:\n assert server.work_hours(c,'stable-employee-id',(0,2000),1500)==(1200,900)\nprint('Timecard totals and open break retained')"],cwd=target,env=environment,check=True)
 assert {name:snapshot(database)[name] for name in before}==before,'Repeated startup changed records'
 subprocess.run([sys.executable,'-c',f"import updater,json; from pathlib import Path; updater.rollback_code(Path(json.loads((updater.DATA/'last-update.json').read_text())['backup'])); assert updater.current()=={baseline_version!r}"],cwd=target,env=environment,check=True)
 subprocess.run([sys.executable,'-c','import server; server.init()'],cwd=target,env=environment,check=True)
 assert {name:snapshot(database)[name] for name in before}==before,'Rollback changed original records'
+if original_texting_key is not None:
+    assert texting_key.read_bytes()==original_texting_key,'Rollback changed the texting encryption key'
 print(f'PASS populated {baseline_version} to {target_version} preview upgrade, backup, repeated startup and rollback; all existing rows and attachments preserved.')
