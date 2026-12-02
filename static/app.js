@@ -4471,7 +4471,12 @@ async function dispatchTextMessage(jobId,pickMessage=false){
 const dispatchOriginalJobCard=jobCard;
 jobCard=function(job){
  const messages=state.dispatchTexts?.[job.id]||{};
- const details=Object.entries(messages).map(([event,entry])=>`<p class="dispatchTextSummary">${event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${entry.detail?`<br>${esc(entry.detail)}`:''}</p>`).join('');
+ const details=Object.entries(messages).map(([event,entry])=>{
+  const updated=new Date(entry.updated_at*1000);
+  const timestamp=entry.updated_at>0&&Number.isFinite(updated.getTime())?` · <time datetime="${updated.toISOString()}">${esc(updated.toLocaleString())}</time>`:'';
+  const issue=['failed','unknown'].includes(entry.status)&&entry.detail?`<br>${esc(entry.detail)}`:'';
+  return `<p class="dispatchTextSummary">${event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
+ }).join('');
  return dispatchOriginalJobCard(job).replace('</article>',details+'</article>');
 };
 document.addEventListener('click',event=>{
