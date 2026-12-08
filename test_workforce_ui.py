@@ -84,10 +84,12 @@ def run():
             employee_profile.get_by_role('button',name='Edit display name').click()
             expect(manager.locator('#renameUserName')).to_have_value('Staff')
             manager.locator('#renameUserCancel').click()
+            assert Fixture.call('workforce/jobs',dict(jobs=['Host','Trainer']))[0]==200
             manager.locator('[data-work-assignment=Staff]').click()
             assignments=manager.locator('#workAssignmentForm')
             expect(assignments.get_by_role('checkbox',name='Main Office')).to_be_visible()
-            assignments.locator('[name=jobs]').fill('Host\nTrainer')
+            assignments.locator('.workJobPicker summary').click()
+            assignments.locator('[data-work-job][value=Host]').check();assignments.locator('[data-work-job][value=Trainer]').check()
             assignments.locator('[name=primary_job]').select_option('Trainer')
             assignments.get_by_role('checkbox',name='Main Office').check()
             assignments.locator('[name=require_location]').check()

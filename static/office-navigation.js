@@ -63,7 +63,7 @@ if(officeMode){
   ['backups','Backups','Shared server backups, archive and recovery settings.',['backup_settings','create_backups']],
   ['updates','Server updates','Check and coordinate updates to the Operations server.',['check_updates','configure_updates','install_updates']],
   ['recent-changes','Recent changes','Review the retained Operations audit log.',['view_audit']],
-  ['jobs','Jobs','Jobs used in employee scheduling.',['manage_staff_schedule']],
+  ['jobs','Jobs','Create, edit and remove the job choices used for employee assignments and scheduling.',['manage_staff_schedule']],
   ['vehicles','Vehicles','Vehicles available for dispatch scheduling.',['manage_vehicles']],
   ['notifications','Dispatch notifications','Automatic on-our-way and thank-you text messages for pickups and deliveries.',['manage_dispatch_notifications']],
   ['receipts','Receipt categories','Categories used for submitted employee receipts.',['admin']]

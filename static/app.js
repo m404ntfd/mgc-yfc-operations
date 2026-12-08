@@ -2005,7 +2005,7 @@ function workShiftOptions(defaults){
  const person=workTeam.people.find(p=>p.id===fields.account.value);
  $('workShiftJobs').replaceChildren(...(person?.jobs||[]).map(job=>new Option(job)));
  $('workShiftSites').replaceChildren(...(person?.locations||[]).map(site=>new Option(site)));
- if(defaults){fields.job.value=workEditingShift&&person?.jobs.includes(workEditingShift.job)?workEditingShift.job:person?.primary_job||'';fields.location.value=person?.primary_location||'';}
+ if(defaults){fields.job.value=workEditingShift&&person?.jobs.includes(workCurrentJob(workEditingShift.job))?workCurrentJob(workEditingShift.job):person?.primary_job||'';fields.location.value=person?.primary_location||'';}
 }
 $('workShiftForm').elements.account.onchange=()=>workShiftOptions(true);
 $('workAddShift').onclick=()=>workEditShift(null);
@@ -2584,7 +2584,9 @@ function workShiftOverlapsAbsence(shift,absence){
  const end=absence.end?absence.day+'T'+absence.end:workDateOffset(absence.day,1)+'T00:00';
  return shift.account===absence.account&&shift.start<end&&shift.end>start;
 }
+function workCurrentJob(name){return workTeam?.job_aliases?.[name]||name;}
 function workRenderGrid(team,week){
+ team={...team,shifts:team.shifts.map(s=>({...s,job:team.job_aliases?.[s.job]||s.job}))};
  const days=[6,0,1,2,3,4,5].map((weekday,i)=>({label:workWeekdays[weekday],day:workDateOffset(week,i),next:workDateOffset(week,i+1)}));
  let jobs=[...new Set([...(team.jobs||[]),...team.people.flatMap(p=>p.jobs),...team.shifts.map(s=>s.job)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
  if(team.people.some(p=>!p.jobs.length)||team.shifts.some(s=>!s.job))jobs.push('');
@@ -2645,7 +2647,7 @@ function workAskConflict(error,{copy=false}={}){
 let workDraggingShift=null,workMoveBusy=false;
 function workDropAllowed(row,shift){
  const target=workTeam.people.find(p=>p.id===row?.dataset.shiftTarget),source=workTeam.people.find(p=>p.id===shift?.account);
- return !!(shift?.job&&target&&source&&target.id!==shift.account&&row.dataset.targetJob===shift.job&&target.jobs.includes(shift.job)&&source.jobs.includes(shift.job)&&(!target.locations?.length||target.locations.includes(shift.location)));
+ return !!(shift?.job&&target&&source&&target.id!==shift.account&&row.dataset.targetJob===workCurrentJob(shift.job)&&target.jobs.includes(workCurrentJob(shift.job))&&source.jobs.includes(workCurrentJob(shift.job))&&(!target.locations?.length||target.locations.includes(shift.location)));
 }
 function workClearDrag(){workDraggingShift=null;$('workTeamShifts').querySelectorAll('.workDropReady,.workDropOver').forEach(row=>row.classList.remove('workDropReady','workDropOver'));}
 $('workTeamShifts').addEventListener('dragstart',e=>{
@@ -2889,8 +2891,7 @@ for(const id of ['workMyRequests','workReviewRequests','workOwnAvailability']){
 const workAssignmentDialog=document.createElement('dialog');
 workAssignmentDialog.innerHTML=`<form id="workAssignmentForm">
  <h2>Work assignments</h2><p id="workAssignmentName"></p>
- <label>Assigned jobs (one per line)<textarea name="jobs" rows="4" maxlength="2430"></textarea></label>
- <label>Primary job<select name="primary_job"></select></label>
+ <div data-work-job-choices></div>
  <fieldset><legend>Assigned work sites</legend><div id="workAssignmentSites"></div></fieldset>
  <label>Primary work site<select name="primary_site"></select></label>
  <label class="workAssignmentCheck"><input type="checkbox" name="require_location"> Require location checks when clocking in and out</label>
@@ -2901,19 +2902,17 @@ document.body.append(workAssignmentDialog);
 const workAssignmentForm=$('workAssignmentForm');
 let workAssignmentName='',workAssignmentVersion=0;
 function workAssignmentJobs(){
- return [...new Set(workAssignmentForm.elements.jobs.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean))];
+ return workSelectedJobs(workAssignmentForm);
 }
 function workAssignmentUpdateChoices(){
- const fields=workAssignmentForm.elements,jobs=workAssignmentJobs();
+ const fields=workAssignmentForm.elements;
  const sites=[...$('workAssignmentSites').querySelectorAll('input:checked')];
- for(const [field,choices,empty] of [[fields.primary_job,jobs.map(job=>[job,job]),'No jobs assigned'],
-     [fields.primary_site,sites.map(input=>[input.dataset.name,input.value]),'No sites assigned']]){
+ for(const [field,choices,empty] of [[fields.primary_site,sites.map(input=>[input.dataset.name,input.value]),'No sites assigned']]){
   const current=field.value;
   field.replaceChildren(...(choices.length?choices:[[empty,'']]).map(([label,value])=>new Option(label,value)));
   if(choices.some(([,value])=>value===current))field.value=current;
  }
 }
-workAssignmentForm.elements.jobs.addEventListener('input',workAssignmentUpdateChoices);
 $('workAssignmentSites').addEventListener('change',workAssignmentUpdateChoices);
 $('workAssignmentClose').onclick=()=>workAssignmentDialog.close();
 $('users').addEventListener('click',async e=>{
@@ -2930,9 +2929,10 @@ $('users').addEventListener('click',async e=>{
  submit.disabled=true;
  workAssignmentDialog.showModal();
  try{
-  const {assignment,sites}=await workApi('assignment?name='+encodeURIComponent(name));
+  const data=await workApi('assignment?name='+encodeURIComponent(name)),{assignment,sites}=data;
   if(user!==signedIn||version!==workAssignmentVersion||!workAssignmentDialog.open)return;
-  fields.jobs.value=assignment.jobs.join('\n');
+  workAssignmentForm.querySelector('[data-work-job-choices]').innerHTML=workJobAssignmentFields(data);
+  workJobAssignmentBind(workAssignmentForm,data);
   fields.require_location.checked=assignment.require_location;
   $('workAssignmentSites').replaceChildren(...sites.map(site=>{
    const label=document.createElement('label'),input=document.createElement('input');
@@ -2958,7 +2958,7 @@ workAssignmentForm.onsubmit=async e=>{
  const sites=[...$('workAssignmentSites').querySelectorAll('input:checked')].map(input=>Number(input.value));
  button.disabled=true;
  try{
-  await workApi('assignment',{name:workAssignmentName,jobs:workAssignmentJobs(),sites,
+  await workApi('assignment',{name:workAssignmentName,job_catalog:true,jobs:workAssignmentJobs(),sites,
    primary_job:fields.primary_job.value,primary_site:fields.primary_site.value?Number(fields.primary_site.value):null,
    require_location:fields.require_location.checked});
   if(user===signedIn&&version===workAssignmentVersion){workAssignmentDialog.close();toast('Work assignments saved.');}
@@ -3845,6 +3845,28 @@ const hrOpsButton=document.createElement('button');hrOpsButton.textContent='HR �
 
 api('account/retail-theme').then(pref=>{document.body.dataset.retailTheme=pref.theme==='default'?pref.default:pref.theme;}).catch(()=>{});
 api('session').then(s=>{hrOpsButton.hidden=!s.user||!(s.user.admin||s.user.grants?.manage_hr);}).catch(()=>{});
+// BEGIN JOB ASSIGNMENTS
+// Shared dropdown controls for OFFICE and the Operations employee editor.
+function workJobAssignmentFields(data){
+ const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const assigned=new Set(data.assignment.jobs),options=data.job_options||data.assignment.jobs.map(name=>({name,active:true}));
+ return `<fieldset class="workJobPicker"><legend>Assigned jobs</legend><details><summary>Select jobs <span data-job-count></span></summary><div class="workJobOptions">${options.map((job,i)=>`<label><input type="checkbox" name="assigned_job_${i}" data-work-job value="${escape(job.name)}" ${assigned.has(job.name)?'checked':''}><span>${escape(job.name)}${job.active?'':' (removed — existing assignment)'}</span></label>`).join('')||'<p>No jobs are configured. Add a job in OFFICE → Store Ops Settings → Jobs.</p>'}</div></details><p class="opsHint" data-job-selection></p></fieldset><label>Primary job<select name="primary_job"><option value="">No jobs assigned</option>${options.map(job=>`<option value="${escape(job.name)}">${escape(job.name)}${job.active?'':' (removed)'}</option>`).join('')}</select></label>`;
+}
+function workSelectedJobs(form){return [...form.querySelectorAll('[data-work-job]:checked')].map(e=>e.value);}
+function workJobAssignmentBind(form,data){
+ form.elements.primary_job.value=data.assignment.primary_job;
+ function sync(){
+  const jobs=workSelectedJobs(form),primary=form.elements.primary_job;
+  for(const option of primary.options)option.disabled=option.value?!jobs.includes(option.value):!!jobs.length;
+  if(!jobs.includes(primary.value))primary.value=jobs[0]||'';
+  form.querySelector('[data-job-count]').textContent=`· ${jobs.length} selected`;
+  form.querySelector('[data-job-selection]').textContent=jobs.length?jobs.join(', '):'No jobs assigned.';
+ }
+ if(form.workJobSync){form.removeEventListener('input',form.workJobSync);form.removeEventListener('change',form.workJobSync);}
+ form.workJobSync=sync;form.addEventListener('input',sync);form.addEventListener('change',sync);sync();
+}
+
+// END JOB ASSIGNMENTS
 // BEGIN TERMINAL REGISTRATION
 // Shared native desktop registration; ordinary web browsers keep their current login flow.
 (()=>{

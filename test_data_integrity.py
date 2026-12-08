@@ -13,6 +13,8 @@ class DataIntegrityTests(unittest.TestCase):
         connection.row_factory=sqlite3.Row
         server.init_workforce(connection)
         # v0.38.5 has the same workforce tables, without the new job catalogue.
+        connection.execute('DROP TABLE work_job_aliases')
+        connection.execute('DROP TABLE work_job_catalog')
         connection.execute('DROP TABLE work_job_definitions')
         connection.execute('DROP TABLE work_shift_save_receipts')
         connection.execute('DROP TABLE work_schedule_settings')

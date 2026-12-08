@@ -298,6 +298,17 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
 }
 
 /* END TERMINAL REGISTRATION */
+/* BEGIN JOB ASSIGNMENTS */
+/* Job dropdowns share the application's colors and touch sizing. */
+.workJobPicker{min-width:0;border:1px solid var(--rt-border,var(--border,#acbbcc));border-radius:10px;padding:12px 16px;margin:16px 0}
+.workJobPicker details{background:var(--rt-surface,var(--panel,transparent));color:inherit;border:1px solid var(--rt-border,var(--border,#acbbcc));border-radius:8px}
+.workJobPicker summary{cursor:pointer;min-height:46px;padding:10px 14px;font-weight:600}
+.workJobOptions{max-height:280px;overflow:auto;padding:8px 12px;border-top:1px solid var(--rt-border,var(--border,#acbbcc))}
+.workJobOptions label{display:flex!important;flex-direction:row!important;align-items:center;gap:12px;min-height:44px;margin:0;padding:8px 4px;font-weight:400!important}
+.workJobOptions input[type=checkbox]{width:20px!important;height:20px;min-height:20px!important;flex:none;margin:0}
+.workJobPicker [data-job-selection]{margin:10px 0 0;overflow-wrap:anywhere}
+
+/* END JOB ASSIGNMENTS */
 /* BEGIN REPORT DOCUMENT */
 /* Report documents use the same readable brand treatment on screen and paper. */
 .rrFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) max-content;align-items:start}.rrFilters>label{min-width:0}

@@ -69,7 +69,7 @@ async function officeOpsSettingsOpen(card){
   form.onsubmit=async event=>{
    event.preventDefault();if(busy||!form.reportValidity())return;
    busy=true;const controls=[...form.querySelectorAll('input,select,textarea,button')].map(e=>[e,e.disabled]);controls.forEach(([e])=>e.disabled=true);status.textContent='Saving changes…';
-   try{await save();if(!alive())return;controls.forEach(([e,disabled])=>e.disabled=disabled);capture();changedForms.delete(form);saveButton.disabled=discard.disabled=true;status.textContent=message;posMessage(message);const employeeStatus=root.querySelector('[data-employee-status]');if(employeeStatus&&![...root.querySelectorAll('form')].some(f=>changedForms.has(f)))employeeStatus.textContent='';}
+   try{await save();if(!alive())return;controls.forEach(([e,disabled])=>e.disabled=disabled);capture();changedForms.delete(form);saveButton.disabled=discard.disabled=true;form.dispatchEvent(new Event('ops-saved'));status.textContent=message;posMessage(message);const employeeStatus=root.querySelector('[data-employee-status]');if(employeeStatus&&![...root.querySelectorAll('form')].some(f=>changedForms.has(f)))employeeStatus.textContent='';}
    catch(error){if(alive()){controls.forEach(([e,disabled])=>e.disabled=disabled);changedForms.set(form,snapshot(form));saveButton.disabled=discard.disabled=false;status.textContent='Not saved. '+error.message;}}
    finally{busy=false;}
   };
@@ -143,7 +143,8 @@ async function officeOpsSettingsOpen(card){
     }
     break;
    }
-   case 'ops-receipts':case 'ops-jobs':{
+   case 'ops-jobs':await officeJobSettings(view,show,note,alive,editor,actions);break;
+   case 'ops-receipts':{
     const receipts=card.action==='ops-receipts',path=receipts?'receipt-categories':'workforce/jobs';
     const data=await api(path);if(!alive())return;
     const values=receipts?(data.configured_categories||data.categories.filter(x=>x!=='Multiple Categories')):data.jobs;
@@ -204,6 +205,37 @@ async function officeOpsSettingsOpen(card){
  finally{if(alive())content.setAttribute('aria-busy','false');}
 }
 
+async function officeJobSettings(view,show,note,alive,editor,actions){
+ let data=await api('workforce/jobs');if(!alive())return;
+ show(`<div class="officeRoleWorkspace"><aside class="officeRoleDirectory"><h3>Jobs</h3><label>Find a job<input type="search" data-job-search placeholder="Search job names"></label><label class="opsCheck"><input type="checkbox" data-job-show-removed> Show removed jobs</label><div class="officeRoleList" data-job-list></div><div class="opsButtons"><button type="button" data-job-new>New job</button><button type="button" data-job-refresh>Refresh</button></div></aside><section class="officeEmployeeEditor"><form id="officeJobForm">${actions}<div class="opsFormBody"><h3 data-job-heading>New job</h3><label>Job name<input name="job_name" maxlength="80" required placeholder="For example, Cashier or Driver"></label><p data-job-usage class="opsHint"></p><p class="opsHint">Job assignments do not grant permissions. Use Roles & permissions to control access.</p><div class="opsButtons"><button type="button" data-job-remove>Remove job</button><button type="button" data-job-restore>Restore job</button></div></div></form><p class="opsFormBody" data-job-status role="status"></p></section></div>`,note('One shared job list','Choose these jobs in Employee profiles & access → Work assignments. An employee can have multiple jobs and one primary job.')+note('Permission-controlled','Administrators and users with Manage staff schedules can create, edit, remove and restore jobs.')+note('History stays intact','Renaming a job updates its current assignment choices. Saved shifts keep their recorded job names. Removing a job keeps existing assignments and history, but prevents new assignments and new shifts for that job.'));
+ const root=view.root,form=root.querySelector('#officeJobForm'),name=form.elements.job_name,list=root.querySelector('[data-job-list]'),search=root.querySelector('[data-job-search]'),removed=root.querySelector('[data-job-show-removed]'),status=root.querySelector('[data-job-status]');
+ let selected=null,busy=false;
+ const current=()=>data.catalog.find(job=>job.id===selected);
+ function render(){
+  list.innerHTML=data.catalog.filter(job=>(job.active||removed.checked)&&job.name.toLowerCase().includes(search.value.trim().toLowerCase())).map(job=>`<button type="button" data-job-id="${job.id}" aria-pressed="${selected===job.id}"><strong>${esc(job.name)}</strong><span>${job.active?'Active':'Removed'} · ${job.assigned} assigned employees</span></button>`).join('')||'<p>No matching jobs. Select New job to add one.</p>';
+  for(const button of list.querySelectorAll('button'))button.onclick=()=>{if(clean())choose(Number(button.dataset.jobId));};
+  root.querySelector('[data-job-remove]').disabled=busy||!current()?.active;
+  root.querySelector('[data-job-restore]').disabled=busy||!current()||current().active;
+ }
+ function fields(){const job=current();name.value=job?.name||'';root.querySelector('[data-job-heading]').textContent=job?'Edit job':'New job';form.querySelector('[data-ops-save]').textContent=job?'Save job':'Add job';root.querySelector('[data-job-usage]').textContent=job?`${job.active?'Active':'Removed'} · ${job.assigned} assigned employees · ${job.shifts} saved shifts. Existing records remain linked.`:'Create a job to make it available in employee assignment dropdowns.';}
+ const edit=editor(form,async()=>{const job=current(),result=await api('workforce/jobs',job?{action:'edit',id:job.id,revision:job.revision,name:name.value}:{action:'add',name:name.value});if(!alive())return;selected=job?.id||result.catalog.find(j=>j.name===name.value.trim())?.id;data=result;fields();render();},'Job saved. Existing history was preserved.');
+ form.addEventListener('ops-saved',render);
+ function clean(){if(busy||edit.isBusy())return false;if(changedForms.has(form)){status.textContent='Save or discard your job changes first.';return false;}status.textContent='';return true;}
+ function choose(id){selected=id;fields();edit.reset();render();}
+ search.oninput=render;removed.onchange=render;
+ root.querySelector('[data-job-new]').onclick=()=>{if(clean()){choose(null);name.focus();}};
+ root.querySelector('[data-job-refresh]').onclick=async()=>{if(!clean())return;busy=true;try{const result=await api('workforce/jobs');if(!alive())return;data=result;choose(data.catalog.some(j=>j.id===selected)?selected:null);status.textContent='Job list refreshed.';}catch(error){if(alive())status.textContent=error.message;}finally{busy=false;if(alive())render();}};
+ async function change(action){
+  if(!clean())return;const job=current();if(!job)return;
+  if(action==='remove'&&!confirm('Remove “'+job.name+'” from new job choices? Existing employee assignments, saved shifts, timecards and reports will be kept.'))return;
+  busy=true;const controls=[...form.querySelectorAll('input,button')].map(e=>[e,e.disabled]);controls.forEach(([e])=>e.disabled=true);render();
+  try{const result=await api('workforce/jobs',{action,id:job.id,revision:job.revision});if(!alive())return;data=result;controls.forEach(([e,disabled])=>e.disabled=disabled);choose(action==='remove'?null:job.id);status.textContent=action==='remove'?'Job removed from new choices. All existing records were kept.':'Job restored to active choices.';}
+  catch(error){if(alive()){controls.forEach(([e,disabled])=>e.disabled=disabled);status.textContent=error.message;}}
+  finally{busy=false;if(alive())render();}
+ }
+ root.querySelector('[data-job-remove]').onclick=()=>change('remove');root.querySelector('[data-job-restore]').onclick=()=>change('restore');choose(null);
+}
+
 async function officeEmployeeSettings(view,show,note,alive,editor,actions){
  const directory=await api('admin/users');if(!alive())return;
  const root=view.root;root.classList.add('officeEmployeeSettings');
@@ -251,9 +283,10 @@ async function officeEmployeeSettings(view,show,note,alive,editor,actions){
      editor(form,async()=>{data=await api('admin/ops-start',{name:person.name,section:form.elements.section.value,allow_choice:form.elements.allow_choice.checked,revision:data.revision});},'STORE OPS starting page saved. Applies at the next sign-in.');
     }else if(key==='work'){
     const data=await api('workforce/assignment?name='+encodeURIComponent(person.name));if(!current())return;const a=data.assignment;
-    pane.innerHTML=formMarkup('officeEmployeeWork','Work assignments',`<label>Assigned jobs (one per line)<textarea name="jobs" rows="4" maxlength="2430">${esc(a.jobs.join('\n'))}</textarea></label><label>Primary job<input name="primary_job" list="officeEmployeeJobs" value="${esc(a.primary_job)}"><datalist id="officeEmployeeJobs"></datalist></label><fieldset><legend>Assigned work sites</legend>${data.sites.map(site=>`<label class="opsCheck"><input type="checkbox" name="site_${site.id}" data-employee-site="${site.id}" ${a.sites.includes(site.id)?'checked':''}> ${esc(site.name)}</label>`).join('')||'<p>No work sites have been configured.</p>'}</fieldset><label>Primary work site<select name="primary_site"><option value="">No primary site</option>${data.sites.map(site=>`<option value="${site.id}">${esc(site.name)}</option>`).join('')}</select></label><label class="opsCheck"><input name="require_location" type="checkbox" ${a.require_location?'checked':''}> Require location checks when clocking in and out</label><p class="opsHint">Choose a primary job and site from the assignments above. Existing shifts, punches and timecards are preserved.</p>`,'Save assignments');
-    const form=pane.querySelector('form');form.elements.primary_site.value=a.primary_site??'';const jobs=()=>[...new Set(form.elements.jobs.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];const choices=()=>{pane.querySelector('#officeEmployeeJobs').innerHTML=jobs().map(job=>`<option value="${esc(job)}"></option>`).join('');};form.addEventListener('input',choices);choices();
-    editor(form,async()=>{await api('workforce/assignment',{name:person.name,jobs:jobs(),primary_job:form.elements.primary_job.value,sites:[...form.querySelectorAll('[data-employee-site]:checked')].map(e=>Number(e.dataset.employeeSite)),primary_site:form.elements.primary_site.value?Number(form.elements.primary_site.value):null,require_location:form.elements.require_location.checked});},'Work assignments saved.');
+    pane.innerHTML=formMarkup('officeEmployeeWork','Work assignments',`${workJobAssignmentFields(data)}<fieldset><legend>Assigned work sites</legend>${data.sites.map(site=>`<label class="opsCheck"><input type="checkbox" name="site_${site.id}" data-employee-site="${site.id}" ${a.sites.includes(site.id)?'checked':''}> ${esc(site.name)}</label>`).join('')||'<p>No work sites have been configured.</p>'}</fieldset><label>Primary work site<select name="primary_site"><option value="">No primary site</option>${data.sites.map(site=>`<option value="${site.id}">${esc(site.name)}</option>`).join('')}</select></label><label class="opsCheck"><input name="require_location" type="checkbox" ${a.require_location?'checked':''}> Require location checks when clocking in and out</label><p class="opsHint">Choose a primary job and site from the assignments above. Existing shifts, punches and timecards are preserved.</p><button type="button" data-employee-manage-jobs>Manage job choices</button>`,'Save assignments');
+    const form=pane.querySelector('form');form.elements.primary_site.value=a.primary_site??'';const jobs=()=>workSelectedJobs(form);workJobAssignmentBind(form,data);
+    form.querySelector('[data-employee-manage-jobs]').onclick=()=>{if(clean())officeAction('ops-jobs');};
+    editor(form,async()=>{await api('workforce/assignment',{name:person.name,job_catalog:true,jobs:jobs(),primary_job:form.elements.primary_job.value,sites:[...form.querySelectorAll('[data-employee-site]:checked')].map(e=>Number(e.dataset.employeeSite)),primary_site:form.elements.primary_site.value?Number(form.elements.primary_site.value):null,require_location:form.elements.require_location.checked});},'Work assignments saved.');
    }else if(key==='security'){
     pane.innerHTML=formMarkup('officeEmployeePassword','Reset password',field('password','New password or 4-digit passcode','','password','required minlength="4" maxlength="256" autocomplete="new-password"')+field('confirm','Confirm password','','password','required minlength="4" maxlength="256" autocomplete="new-password"')+'<p class="opsHint">Use 8–256 characters, or exactly four digits. The employee will need to sign in again.</p>','Save password')+formMarkup('officeEmployeePin','Staff PIN - Time Clock, DESK & STORE OPS',field('pin','New PIN (4 or 6 digits)','','password','required pattern="(?:[0-9]{4}|[0-9]{6})" minlength="4" maxlength="6" inputmode="numeric" autocomplete="new-password"')+'<p class="opsHint">The PIN is shared with Time Clock, DESK and STORE OPS. Existing PINs are never displayed.</p>','Save PIN')+'<div class="opsFormBody"><button type="button" data-clear-employee-pin>Clear existing PIN</button><p data-pin-status role="status"></p></div>';
     const password=pane.querySelector('#officeEmployeePassword'),pin=pane.querySelector('#officeEmployeePin');

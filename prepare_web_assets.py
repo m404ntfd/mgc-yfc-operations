@@ -25,6 +25,7 @@ def prepare(root=None):
   if filename=='app.js':content=re.sub(r'// BEGIN DELIVERY WORKSPACE.*?// END DELIVERY WORKSPACE',lambda _: '// BEGIN DELIVERY WORKSPACE\n'+(root/'static/delivery-workspace.js').read_text(encoding='utf-8')+'\n// END DELIVERY WORKSPACE',content,flags=re.S)
   if filename=='app.js':content=re.sub(r'// BEGIN OFFICE SECURITY.*?// END OFFICE SECURITY',lambda _: '// BEGIN OFFICE SECURITY\n'+(root/'static/office-security.js').read_text(encoding='utf-8')+'\n// END OFFICE SECURITY',content,flags=re.S)
   content=re.sub(r'// BEGIN REPORT CENTER.*?// END REPORT CENTER',lambda _: '// BEGIN REPORT CENTER\n'+(root/'static/report-center.js').read_text(encoding='utf-8')+'\n// END REPORT CENTER',content,flags=re.S)
+  content=re.sub(r'\n*// BEGIN JOB ASSIGNMENTS.*?// END JOB ASSIGNMENTS\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN JOB ASSIGNMENTS\n'+(root/'static/job-assignment.js').read_text(encoding='utf-8')+'\n// END JOB ASSIGNMENTS\n'
   if filename=='pos.js':content=re.sub(r'// BEGIN STORE UI.*?// END STORE UI',lambda _: '// BEGIN STORE UI\n'+(root/'static/retail-stores.js').read_text(encoding='utf-8')+'\n// END STORE UI',content,flags=re.S)
   if filename=='pos.js':content=re.sub(r'// BEGIN THRIFT UI.*?// END THRIFT UI',lambda _: '// BEGIN THRIFT UI\n'+(root/'static/thrift-retail.js').read_text(encoding='utf-8')+'\n// END THRIFT UI',content,flags=re.S)
   if filename=='pos.js':content=re.sub(r'// BEGIN OFFICE EXPANSION.*?// END OFFICE EXPANSION',lambda _: '// BEGIN OFFICE EXPANSION\n'+(root/'static/office-expansion.js').read_text(encoding='utf-8')+'\n// END OFFICE EXPANSION',content,flags=re.S)
@@ -51,6 +52,7 @@ def prepare(root=None):
  for name in ('pos.css','style.css'):
   css=root/'static'/name;content=css.read_text(encoding='utf-8-sig');content=re.sub(r'\n*/\* BEGIN GLASS THEME \*/.*?/\* END GLASS THEME \*/\n*','\n',content,flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN GLASS THEME */\n'+(root/'static/glass-theme.css').read_text(encoding='utf-8')+'\n/* END GLASS THEME */\n',encoding='utf-8')
   css=root/'static'/name;content=css.read_text(encoding='utf-8-sig');content=re.sub(r'\n*/\* BEGIN TERMINAL REGISTRATION \*/.*?/\* END TERMINAL REGISTRATION \*/\n*','\n',content,flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN TERMINAL REGISTRATION */\n'+(root/'static/terminal-registration.css').read_text()+'\n/* END TERMINAL REGISTRATION */\n',encoding='utf-8')
+  css=root/'static'/name;content=css.read_text(encoding='utf-8');content=re.sub(r'\n*/\* BEGIN JOB ASSIGNMENTS \*/.*?/\* END JOB ASSIGNMENTS \*/\n*','\n',content,flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN JOB ASSIGNMENTS */\n'+(root/'static/job-assignment.css').read_text(encoding='utf-8')+'\n/* END JOB ASSIGNMENTS */\n',encoding='utf-8')
   css=root/'static'/name;content=css.read_text(encoding='utf-8-sig');content=re.sub(r'\n*/\* BEGIN REPORT DOCUMENT \*/.*?/\* END REPORT DOCUMENT \*/\n*','\n',content,flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN REPORT DOCUMENT */\n'+(root/'static/report-document.css').read_text(encoding='utf-8')+'\n/* END REPORT DOCUMENT */\n',encoding='utf-8')
  css=root/'static/pos.css';content=css.read_text(encoding='utf-8');content=re.sub(r'\n*/\* BEGIN OFFICE NAVIGATION \*/.*?/\* END OFFICE NAVIGATION \*/\n*','\n',content,flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN OFFICE NAVIGATION */\n'+(root/'static/office-navigation.css').read_text(encoding='utf-8')+'\n/* END OFFICE NAVIGATION */\n',encoding='utf-8')
  css=root/'static/pos.css';content=css.read_text(encoding='utf-8');content=re.sub(r'\n*/\* BEGIN OFFICE OPS SETTINGS \*/.*?/\* END OFFICE OPS SETTINGS \*/\n*','\n',content,flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN OFFICE OPS SETTINGS */\n'+(root/'static/office-ops-settings.css').read_text(encoding='utf-8')+'\n/* END OFFICE OPS SETTINGS */\n',encoding='utf-8')
@@ -108,5 +110,7 @@ def prepare(root=None):
   target=root/'static'/filename;content=target.read_text(encoding='utf-8')
   content=re.sub(r'\n*'+re.escape(begin)+'.*?'+re.escape(end)+r'\n*','\n',content,flags=re.S)
   target.write_text(content.rstrip()+'\n'+begin+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n'+end+'\n',encoding='utf-8')
+ source=re.sub(r'\n*# BEGIN EMPLOYEE JOB CATALOG.*?# END EMPLOYEE JOB CATALOG\n*','\n',source,flags=re.S)
+ source=source.replace('def work_assignment(c,account):','# BEGIN EMPLOYEE JOB CATALOG\n'+(root/'job_catalog.py').read_text(encoding='utf-8')+'\n# END EMPLOYEE JOB CATALOG\n\ndef work_assignment(c,account):',1)
  path.write_text(source,encoding='utf-8')
 if __name__=='__main__':prepare()
