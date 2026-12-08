@@ -188,6 +188,14 @@ body{background:var(--page-background,#faf6f5);min-height:100vh;color:var(--page
 .commWorkspace {display:flex;flex-direction:column;min-width:0}
 .commHeading {border-bottom:1px solid var(--comm-border);padding:17px 22px}
 .commHeading h2 {margin:0;overflow-wrap:anywhere}
+.commTitleRow {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.commTitleRow h2 {flex:1;min-width:140px}
+.commConversationRow {display:flex;gap:4px;align-items:center}
+#comms .commConversationRow [data-comm-thread] {flex:1;min-height:44px}
+#comms .commConversationRow .commConversationDelete {width:auto;flex:none;font-size:.85rem}
+#comms :is(.commDeleteMessage,.commConversationDelete,#commDeleteConversation) {min-height:44px;padding:8px 12px;border:1px solid var(--comm-border);background:var(--comm-surface);color:var(--comm-text);font-weight:650}
+#comms :is(.commDeleteMessage,.commConversationDelete,#commDeleteConversation):hover {background:var(--comm-selected);color:var(--comm-accent)}
+.commDeleteMessage {margin-left:auto}
 #comms .muted,.commEmpty {color:var(--comm-muted)}
 #commMembers {margin:5px 0 0;overflow-wrap:anywhere}
 #commMembers:empty {display:none}

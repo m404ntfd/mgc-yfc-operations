@@ -51,6 +51,15 @@ with sqlite3.connect(database) as c:
     c.execute("INSERT INTO retail_terminals VALUES('fixture-terminal','Original checkout','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',NULL,1,7,'Original PC')")
     c.execute("INSERT INTO retail_computers VALUES('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','Original PC','[]','Windows','Original registered name','pos',1,4,1000)")
     c.execute("INSERT INTO retail_computer_apps VALUES('pos','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','1.12.1','Connected',1000,'192.0.2.1')")
+    c.execute("INSERT INTO comm_threads(id,kind,title) VALUES(451,'group','Original staff conversation')")
+    c.execute("INSERT INTO comm_members VALUES(451,'stable-employee-id',501)")
+    c.execute("INSERT INTO comm_members VALUES(451,'fixture-colleague',0)")
+    c.execute("INSERT INTO comm_messages VALUES(501,451,'fixture-colleague','Fixture colleague',100,'Already hidden for one employee',NULL)")
+    c.execute("INSERT INTO comm_messages VALUES(502,451,'stable-employee-id','Existing employee',110,'Retain original message and attachment','original.txt')")
+    c.execute("INSERT INTO comm_files VALUES(502,?)",(b'Original staff attachment',))
+    c.execute("INSERT INTO comm_saved VALUES('stable-employee-id',502)")
+    c.execute("INSERT INTO comm_hidden_messages VALUES('stable-employee-id',501)")
+    c.execute("INSERT INTO comm_message_deletions VALUES('stable-employee-id',501,115)")
     if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='retail_removed_terminals'").fetchone():
         c.execute("INSERT INTO retail_terminals VALUES('fixture-removed','Removed historical checkout','cccccccccccccccccccccccccccccccc',NULL,0,6,'Retired PC')")
         c.execute("INSERT INTO retail_removed_terminals VALUES('fixture-removed','2026-11-01T10:00:00-06:00','Existing employee',1)")
@@ -94,6 +103,7 @@ assert snapshot(database)==before,'Updater changed database records before migra
 subprocess.run([sys.executable,'-c','import server; server.init()'],cwd=target,env=environment,check=True)
 after=snapshot(database)
 assert {name:after[name] for name in before}==before,'Migration changed existing operational data'
+assert after['comm_conversation_deletions']==[], 'Upgrade must not delete or hide any existing conversations'
 for name in ('receipt_amounts','receipt_allocations','receipt_allocation_history'):
     assert name in after and after[name]==before.get(name,[]),f'Upgrade inferred or replaced historical receipt information: {name}'
 backup=Path(json.loads((target/'data/last-update.json').read_text())['backup'])

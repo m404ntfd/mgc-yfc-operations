@@ -897,6 +897,7 @@ const commPanel = document.createElement('section');
 commPanel.id = 'comms';
 commPanel.hidden = true;
 commPanel.innerHTML = `
+ <p id="commError" role="status" hidden></p>
  <div class="commLayout">
   <aside class="commSidebar" aria-label="Communications">
    <div class="commSidebarHead"><h2>ComHub</h2><button type="button" id="commPreferences" aria-label="Preferences" title="Preferences">⚙</button><button class="primary" type="button" id="commNew" aria-label="New message" title="New message">✎</button></div>
@@ -909,8 +910,7 @@ commPanel.innerHTML = `
    <h3>Direct messages</h3><div id="commDirect"></div></div>
   </aside>
   <div class="commWorkspace">
-   <div class="commHeading"><button type="button" id="commBack">‹ Conversations</button><h2 id="commTitle">Communications Hub</h2><p id="commMembers" class="muted"></p><p class="commRetention">Delete for me removes a message only from your view. Message history stays available to authorized administrators.</p></div>
-   <p id="commError" role="status" hidden></p>
+   <div class="commHeading"><button type="button" id="commBack">‹ Conversations</button><div class="commTitleRow"><h2 id="commTitle">Communications Hub</h2><button type="button" id="commDeleteConversation" hidden>Delete conversation</button></div><p id="commMembers" class="muted"></p><p class="commRetention">Delete a message or conversation only from your view. Other people keep their copies, and authorized administrators retain the history.</p></div>
    <div id="commContent"></div>
    <form id="commComposer" hidden>
     <label class="commComposeLabel" for="commText">Message</label>
@@ -944,6 +944,7 @@ const commEmpty = () => ({threads: [], team: [], preferences: {}, account: ''});
 let commInbox = commEmpty(), commUnread = new Map(), commView = '', commThread = 0;
 let commRows = [], commOlder = false, commVersion = 0, commPollBusy = false;
 let commHiddenCount = null, commDeletedIds = new Set();
+let commConversationRevision = 0, commLatestMessage = 0;
 let commSession = null, commHighWater = null, commAlertThread = 0, commAlertTimer;
 
 function commError(message = '') {
@@ -954,6 +955,7 @@ function commReset() {
  commVersion++;
  commView = ''; commThread = 0; commRows = []; commInbox = commEmpty(); commUnread = new Map();
  commHiddenCount = null; commDeletedIds = new Set();
+ commConversationRevision = 0; commLatestMessage = 0;
  commHighWater = null; commAlertThread = 0; clearTimeout(commAlertTimer);
  commPushRevision++;
  commPushRegistration = commPushConfig = commPushDevice = null;
@@ -974,11 +976,13 @@ function commSidebar() {
  $('commGroup').hidden = !commInbox.manage_groups;
  $('commHiddenGroups').hidden = !threads.some(t=>t.kind==='group'&&t.hidden);
  for (const [kind, list] of [['dm', 'commDirect'], ['group', 'commGroups']]) {
-  const items = threads.filter(t => !t.hidden && t.kind === kind && (preferences[kind] !== 'unread' || commUnread.has(t.id) || t.id === commThread));
+  const items = threads.filter(t => !t.hidden && !t.deleted && t.kind === kind && (preferences[kind] !== 'unread' || commUnread.has(t.id) || t.id === commThread));
   if (preferences.order === 'unread') items.sort((a,b) => Number(commUnread.has(b.id)) - Number(commUnread.has(a.id)));
   const focused = document.activeElement?.dataset.commThread;
-  $(list).innerHTML = items.map(t => `<button type="button" data-comm-thread="${t.id}" aria-pressed="${t.id===commThread}"><span>${esc(t.title)}</span>${commUnread.has(t.id) ? `<strong class="commBadge" aria-label="Unread messages">${commUnread.get(t.id).unread}</strong>` : ''}</button>`).join('') || '<p class="muted">No conversations to show.</p>';
+  const focusedDelete = $(list).contains(document.activeElement) ? document.activeElement?.dataset.commDeleteConversation : null;
+  $(list).innerHTML = items.map(t => `<div class="commConversationRow"><button type="button" data-comm-thread="${t.id}" aria-pressed="${t.id===commThread}"><span>${esc(t.title)}</span>${commUnread.has(t.id) ? `<strong class="commBadge" aria-label="Unread messages">${commUnread.get(t.id).unread}</strong>` : ''}</button><button type="button" class="commConversationDelete" data-comm-delete-conversation="${t.id}" aria-label="Delete conversation with ${esc(t.title)}" title="Delete only from your view">Delete</button></div>`).join('') || '<p class="muted">No conversations to show.</p>';
   if (focused) $(list).querySelector(`[data-comm-thread="${Number(focused)}"]`)?.focus({preventScroll:true});
+  if (focusedDelete) $(list).querySelector(`[data-comm-delete-conversation="${Number(focusedDelete)}"]`)?.focus({preventScroll:true});
  }
  for (const b of commPanel.querySelectorAll('[data-comm-view]')) b.setAttribute('aria-pressed', String(b.dataset.commView === commView));
 }
@@ -988,6 +992,8 @@ function commScreen(view, title, id = 0) {
  $('commTitle').textContent = title; $('commMembers').textContent = '';
  $('commContent').replaceChildren(); $('commComposer').reset();
  $('commComposer').hidden = view !== 'thread';
+ $('commDeleteConversation').hidden = view !== 'thread';
+ $('commDeleteConversation').dataset.commDeleteConversation = id || '';
  commError(); commSidebar();
  return commVersion;
 }
@@ -1001,12 +1007,11 @@ function commMessage(m, list = false) {
  const thread = commInbox.threads.find(t => t.id === m.thread);
  const title = thread?.hidden ? '' : thread?.title;
  return `<article class="commMessage${m.author === commInbox.account ? ' mine' : ''}" data-comm-message="${m.id}">
-  <div class="commMessageHead">${commAvatar(m.author,m.sender,m.photo)}<strong>${esc(m.sender)}</strong><time datetime="${new Date(m.sent*1000).toISOString()}">${esc(new Date(m.sent*1000).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</time></div>
+  <div class="commMessageHead">${commAvatar(m.author,m.sender,m.photo)}<strong>${esc(m.sender)}</strong><time datetime="${new Date(m.sent*1000).toISOString()}">${esc(new Date(m.sent*1000).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</time><button type="button" class="commDeleteMessage" data-comm-delete="${m.id}" title="Delete only from your view">Delete message</button></div>
   ${list && title ? `<button type="button" class="commJump" data-comm-thread="${m.thread}">${esc(title)}</button>` : ''}
   ${m.text ? `<p>${esc(m.text)}</p>` : ''}
   ${m.filename ? `<a href="/api/comms/file/${m.id}" download="${esc(m.filename)}">${esc(m.filename)}</a>` : ''}
-  <div class="commMessageActions"><button type="button" data-comm-save="${m.id}" aria-pressed="${!!m.saved}">${m.saved ? 'Unsave' : 'Save'}</button>
-  <button type="button" data-comm-delete="${m.id}" title="Remove only from your view"><span aria-hidden="true">⌫</span> Delete for me</button></div></article>`;
+  <div class="commMessageActions"><button type="button" data-comm-save="${m.id}" aria-pressed="${!!m.saved}">${m.saved ? 'Unsave' : 'Save'}</button></div></article>`;
 }
 function commRenderThread(scroll = false) {
  const body = $('commContent'), y = body.scrollTop, h = body.scrollHeight;
@@ -1027,6 +1032,8 @@ async function commLoadMessages(version, before = 0) {
  const thread = commThread;
  const data = await commApi('messages?thread=' + thread + (before ? '&before=' + before : '') + (commRows.length ? '&loaded_from=' + commRows[0].id : ''));
  if (version !== commVersion) return;
+ const conversation = commInbox.threads.find(t => t.id === thread);
+ if (conversation) conversation.latest = Math.max(conversation.latest, ...data.messages.map(m => m.id));
  for (const id of data.hidden || []) commDeletedIds.add(id);
  data.messages = data.messages.filter(m => !commDeletedIds.has(m.id));
  commRows = commRows.filter(m => !commDeletedIds.has(m.id));
@@ -1046,7 +1053,7 @@ async function commLoadMessages(version, before = 0) {
 }
 async function commOpenThread(id) {
  const thread = commInbox.threads.find(t => t.id === id);
- if (!thread || thread.hidden) return;
+ if (!thread || thread.hidden || thread.deleted) return;
  const version = commScreen('thread', thread.title, id);
  $('commMembers').textContent = thread.kind === 'group' ? ['You', ...thread.members].join(', ') : 'Direct message';
  if(thread.kind==='group'){
@@ -1136,10 +1143,36 @@ function commShowHiddenGroups(){
   .join('')||'<p class="commEmpty">No hidden groups.</p>';
 }
 $('commHiddenGroups').onclick=commShowHiddenGroups;
+function commHasDraft() {
+ return !!($('commText').value.trim() || $('commFile').files.length);
+}
+async function commDeleteThread(button) {
+ const id = Number(button.dataset.commDeleteConversation);
+ const thread = commInbox.threads.find(t => t.id === id);
+ if (!thread) return;
+ const through = thread.latest, signedIn = user, version = commVersion;
+ const draftNote = id === commThread && commHasDraft() ? '\n\nYour unsent message and selected attachment on this device will also be cleared.' : '';
+ if (!confirm(`Delete the conversation with ${thread.title} from your view?\n\nOther participants keep their messages and attachments. The complete history stays in the admin logs. New messages will bring this conversation back without the old messages.${draftNote}`)) return;
+ button.disabled = true;
+ try {
+  await commApi('delete-conversation', {thread: id, through});
+  if (signedIn !== user) return;
+  if (version === commVersion && id === commThread) commScreen('home', 'Communications Hub');
+  if (commAlertThread === id) { commAlert.hidden = true; commAlertThread = 0; }
+  commUnread.delete(id); commBadge();
+  await commLoadInbox();
+  if (signedIn !== user || commPanel.hidden) return;
+  if (['saved','files'].includes(commView)) await commLoadCollection(commView,commVersion);
+  commError('Conversation deleted from your view. Other participants and admin history are unchanged.');
+  if (commView === 'home') $('commNew').focus({preventScroll:true});
+ } catch (err) { if (signedIn === user) commError(err.message); }
+ finally { button.disabled = false; }
+}
 commPanel.addEventListener('click', async e => {
  const button = e.target.closest('button');
  if (!button) return;
  const {commView: view, commThread: thread, commSave: save} = button.dataset, version = commVersion, signedIn = user;
+ if (button.dataset.commDeleteConversation) return commDeleteThread(button);
  if (thread) return commOpenThread(Number(thread));
  if (view) return view === 'team' ? commTeam(view) : commCollection(view);
  try {
@@ -1448,6 +1481,10 @@ async function commPoll() {
   const result = await commApi('status');
   if (signedIn !== user) return;
   const hiddenChanged = commHiddenCount !== null && commHiddenCount !== (result.hidden_messages ?? 0);
+  const conversationsChanged = commConversationRevision !== (result.conversation_revision ?? 0);
+  commConversationRevision = result.conversation_revision ?? 0;
+  const messagesChanged = commLatestMessage !== (result.latest_message ?? 0);
+  commLatestMessage = result.latest_message ?? 0;
   commHiddenCount = result.hidden_messages ?? 0;
   profileReviewStatus(result);
   const fresh = result.unread.filter(r => commHighWater !== null && r.latest > commHighWater);
@@ -1456,9 +1493,17 @@ async function commPoll() {
   commUnread = new Map(result.unread.map(r => [r.id, r]));
   if (result.alerts && alert) commNotify(alert.id);
   if (!commPanel.hidden) {
-   if (result.unread.some(r => r.latest > (commInbox.threads.find(t => t.id === r.id)?.latest ?? 0))) await commLoadInbox();
-   if (hiddenChanged && commThread) await commLoadMessages(commVersion);
-   else if (hiddenChanged && ['saved','files'].includes(commView)) await commLoadCollection(commView,commVersion);
+   if (conversationsChanged || messagesChanged || result.unread.some(r => r.latest > (commInbox.threads.find(t => t.id === r.id)?.latest ?? 0))) await commLoadInbox();
+   if (conversationsChanged && commThread && commInbox.threads.find(t => t.id === commThread)?.deleted) {
+    if (commHasDraft()) {
+     await commLoadMessages(commVersion);
+     commError('Conversation deleted on another device. Your unsent message is still here.');
+    } else {
+     commScreen('home', 'Communications Hub');
+     commError('Conversation deleted from your view on another device.');
+    }
+   } else if ((hiddenChanged || conversationsChanged || messagesChanged) && commThread) await commLoadMessages(commVersion);
+   else if ((hiddenChanged || conversationsChanged || messagesChanged) && ['saved','files'].includes(commView)) await commLoadCollection(commView,commVersion);
    else if (commThread && !document.hidden && commUnread.has(commThread)) {
     if (commUnread.get(commThread).latest > (commRows.at(-1)?.id ?? 0)) await commLoadMessages(commVersion);
     else await commRead(commVersion);

@@ -96,7 +96,7 @@ def run():
             alex.get_by_role('button', name='Saved messages', exact=True).click()
             expect(alex.locator('#commContent')).to_contain_text('Volunteer team meets at 3.')
             alex.once('dialog',lambda dialog:dialog.accept())
-            alex.locator('#commContent').get_by_role('button', name='Delete for me').click()
+            alex.locator('#commContent').get_by_role('button', name='Delete message').click()
             expect(alex.locator('#commContent')).not_to_contain_text('Volunteer team meets at 3.')
             expect(admin.locator('#commContent')).to_contain_text('Volunteer team meets at 3.')
             admin.locator('#commGroup').click()

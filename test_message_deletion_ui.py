@@ -44,14 +44,20 @@ def run():
                         landing_chosen.add(name)
                     if page.locator('#profileWelcomeSkip').is_visible():
                         page.locator('#profileWelcomeSkip').click()
-                    page.locator('#commsSection').click()
+                    if width < 720:
+                        page.locator('#workforceSection').click()
+                        page.locator('#workDock [data-work-message]').click()
+                    else:
+                        page.locator('#commsSection').click()
                     page.locator(f'[data-comm-thread="{thread}"]').click()
                     expect(page.locator(f'[data-comm-message="{first}"]')).to_be_visible()
                 return page
             desktop = login(1440)
             mobile = login(390)
             first_message = mobile.locator(f'[data-comm-message="{first}"]')
-            expect(first_message.get_by_role('button', name='Delete for me')).to_be_visible()
+            expect(first_message.get_by_role('button', name='Delete message')).to_be_visible()
+            expect(mobile.get_by_role('button', name='Delete conversation', exact=True)).to_be_visible()
+            expect(desktop.get_by_role('button', name='Delete conversation with Sample dispatch team')).to_be_visible()
             desktop.screenshot(path=str(output / 'Communications-Delete-Desktop.png'))
             mobile.screenshot(path=str(output / 'Communications-Delete-Mobile.png'))
             assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -60,10 +66,10 @@ def run():
             # Cancel keeps the message and composer draft exactly as they were.
             mobile.locator('#commText').fill('Unsent sample reply')
             mobile.once('dialog', lambda dialog: dialog.dismiss())
-            first_message.get_by_role('button', name='Delete for me').click()
+            first_message.get_by_role('button', name='Delete message').click()
             expect(first_message).to_be_visible()
             mobile.once('dialog', lambda dialog: dialog.accept())
-            first_message.get_by_role('button', name='Delete for me').click()
+            first_message.get_by_role('button', name='Delete message').click()
             expect(first_message).to_have_count(0)
             expect(mobile.locator('#commText')).to_have_value('Unsent sample reply')
             expect(desktop.locator(f'[data-comm-message="{first}"]')).to_have_count(0, timeout=15000)
@@ -92,9 +98,56 @@ def run():
             expect(office.locator('dialog [data-content]')).to_contain_text('Deleted from own view by: Employee')
             expect(office.get_by_role('link', name='sample-notes.txt')).to_be_visible()
             office.screenshot(path=str(output / 'Communications-Admin-Retained.png'))
+            # A regular employee can cancel/delete a whole group without leaving it.
+            mobile.locator('#commBack').click()
+            mobile.locator(f'[data-comm-thread="{thread}"]').click()
+            mobile.locator('#commText').fill('Keep this draft if canceled')
+            mobile.once('dialog', lambda dialog: dialog.dismiss())
+            mobile.get_by_role('button', name='Delete conversation', exact=True).click()
+            expect(mobile.locator('#commText')).to_have_value('Keep this draft if canceled')
+            desktop.locator('#commText').fill('Keep this draft on my other device')
+            mobile.once('dialog', lambda dialog: dialog.accept())
+            mobile.get_by_role('button', name='Delete conversation', exact=True).click()
+            expect(mobile.locator(f'[data-comm-thread="{thread}"]')).to_have_count(0)
+            expect(mobile.locator('#commError')).to_contain_text('Conversation deleted from your view')
+            expect(mobile.locator('#commText')).to_have_value('')
+            expect(desktop.locator(f'[data-comm-message]')).to_have_count(0, timeout=15000)
+            expect(desktop.locator(f'[data-comm-thread="{thread}"]')).to_have_count(0)
+            expect(desktop.locator('#commText')).to_have_value('Keep this draft on my other device')
+            expect(desktop.locator('#commError')).to_contain_text('unsent message is still here')
+            assert len(f.call(f'comms/review-messages?thread={thread}')[1]['messages']) == 100
+            newer = send('Sample: New message brings the conversation back.')
+            expect(mobile.locator(f'[data-comm-thread="{thread}"]')).to_be_visible(timeout=15000)
+            mobile.locator(f'[data-comm-thread="{thread}"]').click()
+            expect(mobile.locator('[data-comm-message]')).to_have_count(1)
+            expect(mobile.locator(f'[data-comm-message="{newer}"]')).to_be_visible()
+            # The employee navigation entry uses these same visible actions.
+            mobile.evaluate("document.documentElement.dataset.theme='dark'")
+            expect(mobile.get_by_role('button', name='Delete message', exact=True)).to_be_visible()
+            mobile.screenshot(path=str(output / 'Communications-Delete-Mobile-Dark.png'))
+            assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            # Sidebar deletion is available even for an empty direct conversation.
+            admin_id = next(p['id'] for p in mobile.request.get(base + '/api/comms/inbox').json()['team'] if p['name'] == 'Admin')
+            direct = mobile.request.post(base + '/api/comms/create', headers={'X-Dispatch': '1'},
+                data={'kind': 'dm', 'members': [admin_id]}).json()['id']
+            desktop.locator('#commText').fill('')
+            desktop.locator('#commsSection').click()
+            delete_direct = desktop.locator(f'[data-comm-delete-conversation="{direct}"]')
+            expect(delete_direct).to_be_visible()
+            desktop.once('dialog', lambda dialog: dialog.accept())
+            delete_direct.click()
+            expect(desktop.locator(f'[data-comm-thread="{direct}"]')).to_have_count(0)
+            # A new message already read elsewhere still revives the list on this device.
+            new_direct = f.call('comms/send', dict(thread=direct, text='Already read on another device'))[1]['id']
+            response = mobile.request.post(base + '/api/comms/read', headers={'X-Dispatch': '1'},
+                data={'thread': direct, 'id': new_direct})
+            assert response.ok, response.text()
+            expect(desktop.locator(f'[data-comm-thread="{direct}"]')).to_be_visible(timeout=15000)
+            desktop.locator(f'[data-comm-thread="{direct}"]').click()
+            expect(desktop.locator(f'[data-comm-message="{new_direct}"]')).to_be_visible()
             assert not errors, errors
             browser.close()
-        print('PASS: mobile/desktop deletion, cancel, drafts, cross-device history and retained admin review')
+        print('PASS: mobile/desktop message and conversation deletion, cancel, drafts, new messages, cross-device history and retained admin review')
     finally:
         f.close()
 

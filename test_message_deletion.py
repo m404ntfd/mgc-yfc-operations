@@ -9,6 +9,86 @@ from test_update_coordination import CoordinatorFixture
 
 
 class MessageDeletionTests(unittest.TestCase):
+    def test_conversation_deletion_is_personal_durable_and_preserves_new_messages(self):
+        f = CoordinatorFixture()
+        self.addCleanup(f.close)
+        employee, second = f.client('employee'), f.client('second')
+        f.call('login', dict(name='Employee', password='testpassword'), employee)
+        f.call('login', dict(name='Second', password='testpassword'), second)
+        people = {p['name']: p['id'] for p in f.call('comms/inbox')[1]['team']}
+        for kind in ('dm', 'group'):
+            with self.subTest(kind=kind):
+                thread = f.call('comms/create', dict(kind=kind, title='Dispatch team', members=[people['Employee']]))[1]['id']
+                first = f.call('comms/send', dict(thread=thread, text='Retain this message', filename='sample.txt',
+                    file=base64.b64encode(b'Retain this attachment').decode()))[1]['id']
+                last = f.call('comms/send', dict(thread=thread, text='Last message before confirmation'))[1]['id']
+                f.call('comms/save', dict(id=first, save=True), employee)
+                with server.connect() as c:
+                    snapshots = {table: [tuple(r) for r in c.execute('SELECT * FROM ' + table)]
+                                 for table in ('comm_threads', 'comm_members', 'comm_messages', 'comm_files', 'comm_saved')}
+                before = f.call('comms/status', client=employee)[1]['conversation_revision']
+                data = dict(thread=thread, through=last)
+                self.assertEqual(f.call('comms/delete-conversation', data, second)[0], 404)
+                self.assertEqual(f.call('comms/delete-conversation', data, employee)[0], 200)
+                self.assertEqual(f.call('comms/delete-conversation', data, employee)[0], 200)
+                self.assertEqual(f.call('comms/status', client=employee)[1]['conversation_revision'], before + 1)
+                inbox = f.call('comms/inbox', client=employee)[1]['threads']
+                self.assertTrue(next(t for t in inbox if t['id'] == thread)['deleted'])
+                self.assertEqual(f.call('comms/status', client=employee)[1]['unread'], [])
+                self.assertEqual(f.call(f'comms/messages?thread={thread}', client=employee)[1]['messages'], [])
+                for view in ('files', 'saved'):
+                    self.assertNotIn(first, [m['id'] for m in f.call('comms/' + view, client=employee)[1]['messages']])
+                self.assertEqual(f.call(f'comms/file/{first}', client=employee)[0], 404)
+                self.assertEqual(len(f.call(f'comms/messages?thread={thread}')[1]['messages']), 2)
+                history = f.call(f'comms/review-messages?thread={thread}')[1]['messages']
+                self.assertEqual(len(history), 2)
+                self.assertTrue(all(m['hidden_by'] == ['Employee'] for m in history))
+                self.assertEqual(f.call(f'comms/review-messages?thread={thread}', client=employee)[0], 403)
+                with server.connect() as c:
+                    for table, rows in snapshots.items():
+                        self.assertEqual([tuple(r) for r in c.execute('SELECT * FROM ' + table)], rows, table)
+                    self.assertEqual(c.execute("SELECT COUNT(*) FROM audit WHERE action='Conversation deleted from own view' AND job LIKE ?",
+                                               (f'Thread {thread};%',)).fetchone()[0], 1)
+                    server.init_comms(c)  # Re-running upgrade/initialization preserves personal deletion.
+                    c.commit()
+                device = f.client('newdevice')
+                f.call('login', dict(name='Employee', password='testpassword'), device)
+                self.assertTrue(next(t for t in f.call('comms/inbox', client=device)[1]['threads'] if t['id'] == thread)['deleted'])
+                new = f.call('comms/send', dict(thread=thread, text='New message after deletion'))[1]['id']
+                # Retrying an old delete never removes messages that arrived after confirmation.
+                self.assertEqual(f.call('comms/delete-conversation', data, employee)[0], 200)
+                self.assertFalse(next(t for t in f.call('comms/inbox', client=device)[1]['threads'] if t['id'] == thread)['deleted'])
+                self.assertEqual([m['id'] for m in f.call(f'comms/messages?thread={thread}', client=device)[1]['messages']], [new])
+                self.assertEqual(f.call('comms/status', client=employee)[1]['unread'], [dict(id=thread, unread=1, latest=new)])
+                f.call('comms/read', dict(thread=thread, id=new), employee)
+
+    def test_empty_conversation_reopening_invalid_cutoffs_and_upgrade_backup(self):
+        f = CoordinatorFixture()
+        self.addCleanup(f.close)
+        employee = f.client('employee')
+        f.call('login', dict(name='Employee', password='testpassword'), employee)
+        people = {p['name']: p['id'] for p in f.call('comms/inbox')[1]['team']}
+        thread = f.call('comms/create', dict(kind='dm', members=[people['Employee']]))[1]['id']
+        for through in (None, True, -1, '0', 2**63, 99999):
+            self.assertEqual(f.call('comms/delete-conversation', dict(thread=thread, through=through), employee)[0], 400)
+        self.assertEqual(f.call('comms/delete-conversation', dict(thread=99999, through=0), employee)[0], 404)
+        self.assertEqual(f.call('comms/delete-conversation', dict(thread=thread, through=0), employee)[0], 200)
+        self.assertTrue(f.call('comms/inbox', client=employee)[1]['threads'][0]['deleted'])
+        admin = next(p['id'] for p in f.call('comms/inbox', client=employee)[1]['team'] if p['name'] == 'Admin')
+        reopened = f.call('comms/create', dict(kind='dm', members=[admin]), employee)
+        self.assertEqual(reopened[1]['id'], thread)
+        self.assertFalse(f.call('comms/inbox', client=employee)[1]['threads'][0]['deleted'])
+        self.assertEqual(f.call('comms/status', client=employee)[1]['conversation_revision'], 2)
+        f.call('comms/delete-conversation', dict(thread=thread, through=0), employee)
+        with server.connect() as c, closing(sqlite3.connect(':memory:')) as backup:
+            c.backup(backup)
+            before = backup.execute('SELECT * FROM comm_conversation_deletions').fetchall()
+            server.init_comms(backup)
+            self.assertEqual(backup.execute('SELECT * FROM comm_conversation_deletions').fetchall(), before)
+            # Existing server schemas and two-column hide inserts still work after rollback.
+            backup.execute("INSERT INTO comm_hidden_messages VALUES('legacy-user',123)")
+            self.assertEqual(backup.execute('SELECT COUNT(*) FROM comm_threads').fetchone()[0], 1)
+
     def test_direct_and_group_deletions_preserve_other_users_and_admin_history(self):
         f = CoordinatorFixture()
         self.addCleanup(f.close)
