@@ -1,26 +1,25 @@
-# CoastYouth Retail Communications Hub — v0.78.0
+# CoastYouth Retail Employee Jobs and Time & Schedule — v0.79.0
 
-Employees can clearly find message deletion and remove entire conversations from their own view. This update includes the previously published STORE OPS login, page permissions, appointment confirmation texts, and other application fixes.
+Employee work assignments now use managed job choices, and STORE OPS calls Employee Home **Time & Schedule** throughout its navigation and related OFFICE settings.
 
-## Communications Hub
+## Employee job management
 
-- **Delete message** is visible beside each message on desktop and mobile, including when opening Messages from Employee Home.
-- **Delete** beside a conversation in the list, and **Delete conversation** in its header, remove the current conversation history only from the signed-in employee's view. Both direct and group conversations are supported; group membership is retained.
-- Confirmation explains that other participants keep their copies and authorized administrators retain the complete original messages and attachments. Deletions are recorded in the audit history.
-- Canceling leaves messages and drafts unchanged. Confirming deletion of the open conversation also clears its local draft after an explicit warning. Drafts on another signed-in device are preserved when deletion synchronizes there.
-- Deletions follow the employee across devices and remove the deleted content from their Saved messages and Files views. They do not delete anyone else's copies or the underlying saved-message history.
-- A new message brings the conversation back without restoring deleted messages. Messages received while confirmation is open are preserved. New messages already read on another device still appear in the conversation list.
+- Assigned jobs use a dropdown with multiple selections. Primary job is a dropdown limited to the employee's assigned jobs.
+- In **OFFICE → Store Ops Settings → Jobs**, administrators and users with scheduling-management permission can create, rename, remove, and restore jobs.
+- Removing a job retires it from new selections. Existing assignments, shifts, timecards, reports, and audit history remain available. Renaming retains the prior job names as aliases so existing records still match the correct job.
+- Save and Discard work for job choices and employee assignments. Existing removed assignments remain visible and can be retained.
+- Existing STORE OPS page permissions and saved starting pages continue to work with the new Time & Schedule label.
 
 ## Installation and data preservation
 
-Operations Server / Server Admin / Computer Setup: **0.78.0**. The all-in-one includes DESK **1.27.0**, OFFICE **1.23.0**, and STORE OPS **1.10.0**; their desktop launcher versions are unchanged because these functions are supplied by the Operations server.
+Operations Server / Server Admin / Computer Setup: **0.79.0**. The all-in-one includes DESK **1.27.0**, OFFICE **1.23.0**, and STORE OPS **1.10.0**. Desktop launcher versions are unchanged because these functions are supplied by the Operations server.
 
-Update the actual Operations server using its existing installation and data folders, then fully close and reopen the applications. Existing clients at the listed desktop versions do not need a separate launcher reinstall for these changes. Publishing does not install or restart the live server.
+Update the actual Operations server in its existing installation and data folders, then fully close and reopen OFFICE and STORE OPS. Clients already running the listed desktop versions do not require a separate launcher reinstall for these changes. Publishing does not install or restart the live server.
 
-The migration adds only personal conversation-deletion metadata. Installing the update does not hide any existing conversations. Existing sales, reports, timecards, open punches and breaks, reservations, attachments, receipts, allocations, employee identities, permissions, terminal registrations, Mobiz settings, and communication history are retained.
+The upgrade adds a job catalog and aliases without replacing existing operational records. Existing sales, reports, timecards, open punches and breaks, reservations, attachments, receipts, allocations, employee identities, permissions, terminal registrations, Mobiz settings, and communication history are retained.
 
-Release checks include desktop/mobile messaging, authorization, cross-device deletion, cancellation and draft handling, attachment retention, and a populated v0.77.0 upgrade with backup, repeated startup, and rollback.
+Release verification covers job permissions and lifecycle, assignment dropdowns, desktop/mobile screens, and a populated v0.78.0 upgrade with backup, repeated startup, and rollback.
 
-Clover card payments remain disabled and further integration work is deferred. Onboarding remains separate. The customer survey remains an unpublished review preview and is not connected to live texts or email.
+The customer survey remains an unpublished preview. Onboarding remains separate, and Clover card payments remain disabled.
 
-This release continues the authorized unsigned approach while Microsoft publisher signing is pending. The exact-version exception is limited to v0.78.0; Windows protection settings remain enabled.
+This release continues the authorized unsigned approach while Microsoft publisher signing is pending. The version-specific exception is limited to v0.79.0; Windows protection settings remain enabled.

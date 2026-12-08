@@ -22,6 +22,8 @@ def run():
    page.locator('#opsLoginSwitch').click();expect(page.locator('#login')).to_be_visible();page.locator('#opsLoginSwitch').click()
    for key in '0123':page.locator('.opsPinKeys').get_by_role('button',name=key,exact=True).click()
    page.locator('#opsPinLogin [type=submit]').click();expect(page.locator('#workforce')).to_be_visible();expect(page.locator('#sectionChooser')).to_be_hidden()
+   expect(page.locator('#workforceSection')).to_have_text('Time & Schedule')
+   expect(page.locator('#currentSection')).to_have_text('Time & Schedule')
    expect(page.locator('#dispatchSection')).to_be_hidden();expect(page.locator('#receiptsSection')).to_be_hidden();expect(page.locator('#commsSection')).to_be_hidden();expect(page.locator('#chooseStartSection')).to_be_hidden()
    page.evaluate("storeSection('dispatch')");expect(page.locator('#workforce')).to_be_visible();expect(page.locator('#app')).to_be_hidden()
    page.goto(url+'/#settings');expect(page.locator('#workforce')).to_be_visible();expect(page.locator('#settings')).to_be_hidden()

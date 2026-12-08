@@ -1,5 +1,5 @@
 {
-  "unsigned_version": "0.78.0",
+  "unsigned_version": "0.79.0",
   "authorized_on": "2026-12-08",
-  "reason": "Owner requested all other application updates be released and published on December 8, 2026 while deferring Clover. This releases Communications Hub personal message and conversation deletion and continues the previously authorized unsigned approach while Microsoft publisher signing is pending. Keep Clover card payments disabled, onboarding separate, and the survey review-only. Preserve all operational data, employee access, original messages and attachments, receipts, allocation history and texting settings."
+  "reason": "Owner requested publication of employee job management and Time & Schedule updates on December 8, 2026, continuing the previously authorized unsigned releases while Microsoft publisher signing is pending. Limit this exception to v0.79.0. Preserve all existing operational data and job history. Keep survey work as an unpublished preview, onboarding separate, and Clover card payments disabled."
 }
