@@ -36,6 +36,94 @@ class DispatchNotificationsTests(unittest.TestCase):
         job = self.job()
         return self.f.call('status', dict(id=job['id'], revision=job['revision'] if revision is None else revision, status=status))
 
+    def pending_request(self):
+        self.assertEqual(self.f.call('admin/permissions', dict(name='Employee', can_create=False, see_requests=True))[0], 200)
+        requester = self.f.client('r')
+        self.f.call('login', dict(name='Employee', password='testpassword'), requester)
+        self.assertEqual(self.f.call('save', dict(self.job_data, status='Requested', start='2099-06-02T09:00'), requester)[0], 200)
+        return self.f.call('state')[1]['requests'][0], requester
+
+    def approve_request(self, request, **extra):
+        data = dict(self.job_data, id=request['id'], revision=request['revision'], start='2099-06-02T09:00', end='2099-06-02T10:00')
+        data.update(extra)
+        return self.f.call('save', data)
+
+    def test_request_confirmation_once_after_approval_and_manual_resend(self):
+        self.enable(scheduled_enabled=True)
+        request, requester = self.pending_request()
+        self.assertEqual(self.entries(), [])
+        payload = dict(self.job_data, id=request['id'], revision=request['revision'])
+        self.assertEqual(self.f.call('save', payload, requester)[0], 403)
+        self.assertEqual(self.approve_request(request)[0], 200)
+        self.assertEqual(self.approve_request(request)[0], 409)
+        self.assertEqual(len(self.entries()), 1)
+        entry = self.entries()[0]
+        self.assertEqual((entry['event'], entry['status']), ('scheduled', 'queued'))
+        self.assertIn('06/02/2099, 9:00 AM–10:00 AM', entry['message'])
+        self.sender.send.assert_not_called()
+        self.assertTrue(server.dispatch_sms_process_one())
+        server.init()
+        current = next(j for j in self.f.call('state')[1]['jobs'] if j['id'] == request['id'])
+        self.assertEqual(self.f.call('save', dict(current, notes='New note', status='Confirmed'))[0], 200)
+        self.assertFalse(server.dispatch_sms_process_one())
+        self.assertEqual(self.sender.send.call_count, 1)
+        self.job_id = request['id']
+        info = self.preview('scheduled')
+        self.assertTrue(info['confirmation_required'])
+        data = dict(job_id=request['id'], event='scheduled', revision=info['revision'], message_version=info['message_version'], request_id='resend-confirmation-0001')
+        self.assertEqual(self.f.call('dispatch-notifications/send', data)[0], 409)
+        data.update(resend=True, confirm_id=info['confirm_id'])
+        self.assertEqual(self.f.call('dispatch-notifications/send', data)[0], 200)
+        self.assertEqual(self.f.call('dispatch-notifications/send', data)[0], 200)
+        self.assertTrue(server.dispatch_sms_process_one())
+        self.assertEqual(self.sender.send.call_count, 2)
+
+    def test_confirmation_skips_existing_jobs_and_old_clients_preserve_settings(self):
+        config = self.f.call('dispatch-notifications/settings')[1]['settings']
+        self.assertFalse(config['scheduled_enabled'])
+        self.enable(scheduled_enabled=True, scheduled_message='{customer}: {date} {time} to {end_time}')
+        settings = self.f.call('dispatch-notifications/settings')[1]['settings']
+        old_client = {k:v for k,v in settings.items() if not k.startswith('scheduled_')}
+        code, saved = self.f.call('dispatch-notifications/settings', old_client)
+        self.assertEqual(code, 200)
+        self.assertTrue(saved['settings']['scheduled_enabled'])
+        self.assertEqual(saved['settings']['scheduled_message'], settings['scheduled_message'])
+        self.assertEqual(self.f.call('save', dict(self.job(), notes='No confirmation for an ordinary edit'))[0], 200)
+        self.assertEqual(self.status('Scheduled')[0], 200)
+        server.init()
+        self.assertEqual(self.entries(), [])
+
+    def test_confirmation_does_not_send_old_schedule_and_allows_manual_correction(self):
+        self.enable(scheduled_enabled=True)
+        request, _ = self.pending_request()
+        self.assertEqual(self.approve_request(request, status='Confirmed')[0], 200)
+        current = next(j for j in self.f.call('state')[1]['jobs'] if j['id'] == request['id'])
+        self.assertEqual(self.f.call('save', dict(current, start='2099-06-02T11:00', end='2099-06-02T12:00'))[0], 200)
+        self.assertTrue(server.dispatch_sms_process_one())
+        self.assertEqual(self.entries()[0]['status'], 'failed')
+        self.assertIn('schedule changed', self.entries()[0]['detail'])
+        self.sender.send.assert_not_called()
+        self.job_id = request['id']
+        info = self.preview('scheduled')
+        self.assertIn('11:00 AM–12:00 PM', info['message'])
+        payload = dict(job_id=request['id'], event='scheduled', revision=info['revision'], message_version=info['message_version'], request_id='corrected-confirmation-0001')
+        self.assertEqual(self.f.call('dispatch-notifications/send', payload)[0], 200)
+        self.assertTrue(server.dispatch_sms_process_one())
+        self.assertEqual(self.sender.send.call_count, 1)
+
+    def test_confirmation_failure_keeps_approved_reservation_and_disabled_skips(self):
+        request, _ = self.pending_request()
+        self.assertEqual(self.approve_request(request)[0], 200)
+        self.assertEqual(self.entries(), [])
+        self.enable(scheduled_enabled=True)
+        request, _ = self.pending_request()
+        self.assertEqual(self.approve_request(request, phone='invalid', start='2099-06-02T11:00', end='2099-06-02T12:00')[0], 200)
+        self.assertEqual(self.entries()[0]['status'], 'failed')
+        self.assertFalse(server.dispatch_sms_process_one())
+        self.assertEqual(len(self.f.call('state')[1]['requests']), 0)
+        self.assertEqual(len(self.f.call('state')[1]['jobs']), 3)
+        self.sender.send.assert_not_called()
+
     def entries(self):
         with server.connect() as c:
             return [dict(x) for x in c.execute('SELECT * FROM dispatch_sms_messages ORDER BY rowid')]

@@ -1,4 +1,5 @@
 """Check saved appearance, live system changes and ordinary employee access."""
+from test_ui_helpers import password_login_page
 from test_server import Tests as F
 import tempfile
 from pathlib import Path
@@ -16,7 +17,7 @@ def run():
     page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(f'http://127.0.0.1:{F.port}')
     expect(page.locator('html')).to_have_attribute('data-theme','dark')
-    page.locator('#login [name=name]').fill('Employee');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
+    password_login_page(page).locator('#login [name=name]').fill('Employee');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
     expect(page.locator('#app')).to_be_visible()
     if width==390:
      expect(page.locator('#sectionChooser')).to_be_visible()

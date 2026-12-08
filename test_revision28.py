@@ -1,4 +1,5 @@
 """Two-level settings, automatic/manual device layout, favicon, and login counters."""
+from test_ui_helpers import password_login_page
 from test_server import Tests as F
 from playwright.sync_api import sync_playwright,expect
 from pathlib import Path
@@ -18,7 +19,7 @@ def run():
     favicon=page.request.get(f'http://127.0.0.1:{F.port}/favicon.svg');assert favicon.ok and 'image/svg+xml' in favicon.headers['content-type']
     assert '<svg' in favicon.text() and 'data:image/png;base64,' in favicon.text()
     assert page.locator('link[rel=icon]').get_attribute('href')=='/favicon.svg'
-    page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('wrongpassword');page.locator('#login button').click()
+    password_login_page(page).locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('wrongpassword');page.locator('#login button').click()
     expect(page.locator('#loginAttempts')).to_have_text('Attempts Remaining Until Account Lock: 2')
     page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
     expect(page.locator('#auth')).to_be_hidden()

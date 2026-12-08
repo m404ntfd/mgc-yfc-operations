@@ -1,4 +1,5 @@
 """Exercise live login media and the receipts shortcut."""
+from test_ui_helpers import password_login_page
 import test_server
 from playwright.sync_api import sync_playwright, expect
 
@@ -18,7 +19,7 @@ def run():
      expect(page.locator('#desktopVideo')).to_be_visible();assert page.locator('#desktopVideo').evaluate('(v)=>v.src.startsWith("data:video/")')
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.screenshot(path=f'/tmp/login-{width}.png')
-    page.locator('#receiptShortcut').click();expect(page.locator('#receiptUpload')).to_be_visible();page.locator('#receiptReturn').click();page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
+    page.locator('#receiptShortcut').click();expect(page.locator('#receiptUpload')).to_be_visible();page.locator('#receiptReturn').click();password_login_page(page).locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
     if width==390:
      expect(page.locator('#sectionChooser')).to_be_visible();page.locator('[name=section][value=receipts]').check();page.locator('#sectionChooserForm button').click()
     expect(page.locator('#receipts')).to_be_visible();expect(page.locator('#sectionChooser')).to_be_hidden();expect(page.locator('#mobileIntro')).to_be_hidden()

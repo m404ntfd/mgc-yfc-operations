@@ -1,4 +1,5 @@
 """Receipt category controls stay visible and properly clear or retain unsaved work."""
+from test_ui_helpers import password_login_page
 import base64,os
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
@@ -15,7 +16,7 @@ def run():
   original=f.call('receipts?scope=all')[1]['receipts']
   with sync_playwright() as pw:
    browser=pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'));page=browser.new_page(viewport={'width':1920,'height':1080},reduced_motion='reduce');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-   page.goto(f'http://127.0.0.1:{f.port}/office');page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
+   page.goto(f'http://127.0.0.1:{f.port}/office');password_login_page(page).locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
    office_setting(page,'ops-receipts').click();frame=page.locator('#officeOpsSettings');field=frame.locator('#officeOpsNames');status=frame.locator('[data-ops-status]');save=frame.locator('[data-ops-save]');discard=frame.locator('[data-ops-discard]')
    expect(field).to_have_value('\n'.join(categories));expect(status).to_have_text('No unsaved changes.')
    for width,height in [(1920,1080),(1366,768),(390,844)]:

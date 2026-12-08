@@ -1,4 +1,5 @@
 """Protected request photos stay inside the signed-in app; synthetic data only."""
+from test_ui_helpers import password_login_page
 import base64
 import datetime as dt
 import io
@@ -53,7 +54,7 @@ def run():
                 errors = []
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(base+'/')
-                page.locator('#login [name=name]').fill('Admin')
+                password_login_page(page).locator('#login [name=name]').fill('Admin')
                 page.locator('#login [name=password]').fill('testpassword')
                 page.locator('#login button').click()
                 if not mobile:

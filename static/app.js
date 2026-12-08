@@ -102,7 +102,7 @@
   // Recovery and policy reads belong to this same tab. A headerless read would
   // register a second client that could never acknowledge a coordinated update.
   const identity=new Headers(options?.headers).get('X-Dispatch-Connection');if(/^[a-f0-9]{32}$/.test(identity||''))clientConnection=identity;
-  const isLogin=['session','login','pos-pin-login'].includes(path);
+  const isLogin=['session','login','pos-pin-login','ops-pin-login'].includes(path);
   if(!isLogin){
    try{const response=await ordinaryFetch('/api/'+path,options);
     if(response.ok&&path==='logout')authenticated=false;
@@ -196,8 +196,8 @@ function showSignIn(){
  $('auth').hidden=false;
  $('login').elements.name.focus();
 }
-async function boot(){try{const s=await api('session');if(location.hash==='#login'){if(s.user){await api('logout',{pushDevice:commPushId()});s.user=null;}history.replaceState(null,'',location.pathname+location.search);}setup=s.setup;user=s.user;if(user){if($('toast').querySelector('button'))$('toast').hidden=true;const pref=await api('account/appearance');window.appAppearance.set(pref.mode);$('appearanceMode').value=pref.mode;}lockRepository();if(!user){if(typeof stopPaging==='function')stopPaging();$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('sectionChooser').close();expandedAppointments.clear();$('requestsList').hidden=true;}updateSignedInUser();$('authTitle').textContent=setup?'Set up your store':'Welcome back';$('authHelp').textContent=setup?(s.local?'Create the administrator account. Then add your vehicles and employees.':'Open http://localhost:8080 on the server computer to create the first account.'):'Sign in to your operations workspace.';$('auth').hidden=!!user;$('app').hidden=!user;$('connection').textContent=user?'Connected to store':'Store server online';if(user){$('settingsTab').hidden=false;$('serverUpdateButton').hidden=!user.admin;if(!user.admin)tab('day');if(can('view_schedule'))await refresh();else applyPermissions();clearInterval(timer);timer=setInterval(()=>{if(can('view_schedule'))refresh().catch(()=>{});},10000);if(location.hash==='#settings'){tab('settings');if(can('check_updates'))settingsSection(2);history.replaceState(null,'',location.pathname+location.search);}else if(location.hash==='#comms'){history.replaceState(null,'',location.pathname+location.search);await commOpen();}else await chooseLanding();}}catch(e){$('connection').textContent='Server unavailable';$('offline').hidden=false;toast(e.message);}}
-async function refresh(){try{state=await api('state');user.can_create=state.permissions.can_create;user.see_requests=state.permissions.see_requests;user.grants=state.permissions.grants;renderRequests();$('connection').textContent='Connected · '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});$('offline').hidden=true;const value=$('filter').value;$('filter').innerHTML='<option value="">All vehicles</option>'+state.vehicles.map(v=>`<option>${esc(v)}</option>`).join('');$('filter').value=value;render();applyPermissions();checkUpdateNotice();$('vehicles').innerHTML=state.vehicles.map(v=>`<div class="listRow">${esc(v)}</div>`).join('')||'<p>No vehicles yet.</p>';renderUserList();}catch(e){if(e.message.includes('Schedule access required')){$('connection').textContent='Connected · schedule permission required';$('offline').hidden=true;toast('Ask an administrator to enable View schedule, search and filter in your employee permissions.');}else{$('connection').textContent='Disconnected';$('offline').hidden=false;}throw e;}}
+async function boot(){try{const s=await api('session');if(location.hash==='#login'){if(s.user){await api('logout',{pushDevice:commPushId()});s.user=null;}history.replaceState(null,'',location.pathname+location.search);}setup=s.setup;user=s.user;window.opsLoginMode?.();if(user){if($('toast').querySelector('button'))$('toast').hidden=true;const pref=await api('account/appearance');window.appAppearance.set(pref.mode);$('appearanceMode').value=pref.mode;}lockRepository();if(!user){if(typeof stopPaging==='function')stopPaging();$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('sectionChooser').close();expandedAppointments.clear();$('requestsList').hidden=true;}updateSignedInUser();$('authTitle').textContent=setup?'Set up your store':'Welcome back';$('authHelp').textContent=setup?(s.local?'Create the administrator account. Then add your vehicles and employees.':'Open http://localhost:8080 on the server computer to create the first account.'):'Sign in to your operations workspace.';$('auth').hidden=!!user;$('app').hidden=!user;$('connection').textContent=user?'Connected to store':'Store server online';if(user){$('settingsTab').hidden=false;$('serverUpdateButton').hidden=!user.admin;if(!user.admin)tab('day');if(can('view_schedule'))await refresh();else applyPermissions();clearInterval(timer);timer=setInterval(()=>{if(can('view_schedule'))refresh().catch(()=>{});},10000);if(location.hash==='#settings'){if(window.opsPageAllowed&&!window.opsPageAllowed('settings')){history.replaceState(null,'',location.pathname+location.search);await chooseLanding();return;}tab('settings');if(can('check_updates'))settingsSection(2);history.replaceState(null,'',location.pathname+location.search);}else if(location.hash==='#comms'){history.replaceState(null,'',location.pathname+location.search);if(window.opsPageAllowed&&!window.opsPageAllowed('comms'))await chooseLanding();else await commOpen();}else await chooseLanding();}}catch(e){$('connection').textContent='Server unavailable';$('offline').hidden=false;toast(e.message);}}
+async function refresh(){try{state=await api('state');user.can_create=state.permissions.can_create;user.see_requests=state.permissions.see_requests;user.grants=state.permissions.grants;user.ops_pages=state.permissions.ops_pages;renderRequests();$('connection').textContent='Connected · '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});$('offline').hidden=true;const value=$('filter').value;$('filter').innerHTML='<option value="">All vehicles</option>'+state.vehicles.map(v=>`<option>${esc(v)}</option>`).join('');$('filter').value=value;render();applyPermissions();checkUpdateNotice();$('vehicles').innerHTML=state.vehicles.map(v=>`<div class="listRow">${esc(v)}</div>`).join('')||'<p>No vehicles yet.</p>';renderUserList();}catch(e){if(e.message.includes('Schedule access required')){$('connection').textContent='Connected · schedule permission required';$('offline').hidden=true;toast('Ask an administrator to enable View schedule, search and filter in your employee permissions.');}else{$('connection').textContent='Disconnected';$('offline').hidden=false;}throw e;}}
 function filtered(){const q=can('show_search')?$('search').value.toLowerCase():'';return state.jobs.filter(j=>(!$('statusFilter').value||j.status===$('statusFilter').value)&&(!can('show_vehicle_filter')||!$('filter').value||j.vehicle===$('filter').value)&&(!q||Object.values(j).join(' ').toLowerCase().includes(q)));}
 function timeLabel(s){return new Date(s).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});}
 function shiftDate(date,days){const d=new Date(date+'T12:00');d.setDate(d.getDate()+days);return localDate(d);}
@@ -574,7 +574,7 @@ function populateDailySections(preference){
  for(const option of preference.options){const label=document.createElement('label');label.className='sectionChoice';const input=document.createElement('input');input.type='radio';input.name='section';input.value=option.id;input.required=true;input.checked=option.id===(requestedReceipts?'receipts':preference.section||preference.options[0].id);label.append(input,document.createTextNode(option.label));choices.append(label);}
  $('sectionChoiceError').textContent='';$('sectionDay').textContent=preference.date+' (server calendar day)';
 }
-async function chooseLanding(force=false){const preference=await api('account/landing');populateDailySections(preference);if(preference.section&&!force){const target=requestedReceipts?'receipts':preference.section;requestedReceipts=false;storeSection(target);return;}setSectionHeader('Choose today’s starting page',false);if(!$('sectionChooser').open)$('sectionChooser').showModal();}
+async function chooseLanding(force=false){if(window.opsChooseLanding)return window.opsChooseLanding(force);const preference=await api('account/landing');populateDailySections(preference);if(preference.section&&!force){const target=requestedReceipts?'receipts':preference.section;requestedReceipts=false;storeSection(target);return;}setSectionHeader('Choose today’s starting page',false);if(!$('sectionChooser').open)$('sectionChooser').showModal();}
 $('sectionChooserForm').onsubmit=async e=>{e.preventDefault();const section=new FormData(e.target).get('section');try{await api('account/landing',{section});requestedReceipts=false;$('sectionChooser').close();storeSection(section);}catch(err){$('sectionChoiceError').textContent=err.message;}};
 $('sectionChooser').addEventListener('cancel',e=>e.preventDefault());
 $('chooseStartSection').onclick=()=>{if(!requireSignIn())return;closeStoreMenu();chooseLanding(true).catch(e=>toast(e.message));};
@@ -710,7 +710,7 @@ window.addEventListener("hashchange",()=>{if(["#login","#settings"].includes(loc
 let lastActivitySent=0;
 function reportActivity(event){if(!event.isTrusted||!user||Date.now()-lastActivitySent<30000)return;lastActivitySent=Date.now();api('account/activity',{}).catch(()=>{});}
 for(const type of ['pointerdown','pointermove','keydown','input','touchstart','scroll'])document.addEventListener(type,reportActivity,{passive:true,capture:true});
-setInterval(()=>{if(user)api('account/landing').catch(()=>{});},30000);
+setInterval(()=>{if(user)api('account/landing').then(preference=>window.opsRefreshPageAccess?.(preference)).catch(()=>{});},30000);
 
 const receiptDivider=document.createElement('hr');$('receipts').querySelector('h1').after(receiptDivider);
 const receiptActions=document.createElement('div');receiptActions.className='receiptHomeActions';const receiptArt=document.querySelector('.receipt-icon').cloneNode(true);receiptArt.removeAttribute('id');receiptActions.append(receiptArt,$('openReceiptUpload'));const receiptBar=document.createElement('span');receiptBar.className='receiptActionDivider';receiptBar.textContent='|';receiptBar.setAttribute('aria-hidden','true');const myReceipts=document.createElement('button');myReceipts.id='viewMyReceipts';myReceipts.textContent='View My Receipts';myReceipts.type='button';myReceipts.onclick=()=>openReceiptHistory(false);receiptActions.append(receiptBar,myReceipts);$('receipts').append(receiptActions);
@@ -4364,6 +4364,98 @@ onlineRequestsDialog.addEventListener('click',event=>{
 })();
 
 // END OPS HEADER
+// BEGIN OPS ACCESS
+// STORE OPS sign-in and navigation. OFFICE's shared workspaces retain their own navigation.
+(()=>{
+ if(!['/','/mobile','/mobile/'].includes(location.pathname))return;
+ const passwordForm=$('login'),auth=$('auth');
+ const pinForm=document.createElement('form');pinForm.id='opsPinLogin';pinForm.autocomplete='off';
+ pinForm.innerHTML='<h2>Welcome back</h2><label for="opsStaffPin">Staff PIN<input id="opsStaffPin" name="pin" type="password" inputmode="numeric" pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" required autocomplete="off" aria-describedby="opsPinHelp"></label><p id="opsPinHelp">Enter your 4- or 6-digit staff PIN.</p><div class="opsPinKeys" aria-label="PIN keypad"></div><button type="submit" class="primary">Sign in</button><p id="opsPinError" role="alert"></p>';
+ const switcher=document.createElement('button');switcher.id='opsLoginSwitch';switcher.type='button';
+ passwordForm.before(pinForm,switcher);
+ // Keep quick Time Clock available with either sign-in method.
+ if($('loginTimeClock'))switcher.after($('loginTimeClock'));
+ let method='pin',submitting=false;
+ function loginMode(focus=false){
+  const pin=!setup&&method==='pin';pinForm.hidden=!pin;passwordForm.hidden=pin;switcher.hidden=!!setup;
+  switcher.textContent=pin?'Use username and password':'Use staff PIN';switcher.setAttribute('aria-expanded',String(!pin));
+  if(focus&&!auth.hidden)(pin?pinForm.elements.pin:passwordForm.elements.name).focus();
+ }
+ window.opsLoginMode=loginMode;
+ switcher.onclick=()=>{if(submitting)return;method=method==='pin'?'password':'pin';pinForm.reset();passwordForm.reset();$('authError').textContent=$('opsPinError').textContent='';loginMode(true);};
+ for(const key of ['1','2','3','4','5','6','7','8','9','Clear','0','⌫']){
+  const button=document.createElement('button');button.type='button';button.textContent=key;if(key==='⌫')button.setAttribute('aria-label','Delete last digit');
+  button.onclick=()=>{const field=pinForm.elements.pin;if(key==='Clear')field.value='';else if(key==='⌫')field.value=field.value.slice(0,-1);else if(field.value.length<6)field.value+=key;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();};pinForm.querySelector('.opsPinKeys').append(button);
+ }
+ pinForm.onsubmit=async event=>{
+  event.preventDefault();if(submitting)return;submitting=true;$('opsPinError').textContent='';
+  const pin=pinForm.elements.pin.value;for(const control of pinForm.elements)control.disabled=true;switcher.disabled=true;
+  try{await api('ops-pin-login',{pin});pinForm.reset();await boot();}
+  catch(error){pinForm.reset();$('opsPinError').textContent=error.message;}
+  finally{submitting=false;for(const control of pinForm.elements)control.disabled=false;switcher.disabled=false;if(!auth.hidden)pinForm.elements.pin.focus();}
+ };
+ const footer=document.createElement('footer');footer.id='opsSignOutFooter';footer.hidden=true;
+ footer.innerHTML='<span data-ops-signed-in></span><button type="button" id="opsBottomSignOut">Sign out</button><p role="status" data-ops-signout-status></p>';
+ document.body.append(footer);
+ let signingOut=false;
+ async function signOut(){
+  if(signingOut||!user)return;
+  const status=footer.querySelector('[data-ops-signout-status]');
+  if(writesInFlight||shiftAutoBusy||receiptBusy||workBusy||workMoveBusy){status.textContent='Please wait for the current save or upload to finish before signing out.';toast(status.textContent);return;}
+  if(hasUnfinishedWork()&&!confirm('Sign out and discard your unsaved changes? Saved records will be kept.'))return;
+  signingOut=true;$('opsBottomSignOut').disabled=true;clearTimeout(shiftAutoTimer);
+  try{await api('logout',{pushDevice:commPushId()});changedForms.clear();shiftAutoDirty=false;shiftAutoAttempt=null;clearInterval(timer);location.replace(location.pathname+location.search);}
+  catch(error){status.textContent=error.message;toast(error.message);signingOut=false;$('opsBottomSignOut').disabled=false;}
+ }
+ $('opsBottomSignOut').onclick=$('logout').onclick=signOut;
+ let options=null,nested=false;
+ function available(section){
+  if(!user)return false;
+  if(options)return options.options.some(o=>o.id===section);
+  if(section==='dispatch'&&!can('view_schedule'))return false;
+  if(section==='paging'&&!can('send_pages')&&!can('receive_pages'))return false;
+  return !!user.admin||(user.ops_pages||['dispatch','paging','receipts','print','workforce','comms','settings']).includes(section);
+ }
+ function allow(section){if(nested||available(section))return true;toast('Your role does not have access to this page. Ask an administrator to update your access in OFFICE.');return false;}
+ window.opsPageAllowed=allow;
+ function inside(task){const previous=nested;nested=true;$('opsNoPages')?.setAttribute('hidden','');try{return task();}finally{nested=previous;}}
+ const priorSection=storeSection;
+ storeSection=function(section){section=section===true?'paging':section===false?'dispatch':section;if(!allow(section))return;if(section==='comms')return commOpen();if(section==='settings')return inside(()=>{priorSection('dispatch');tab('settings');});return inside(()=>priorSection(section));};
+ const priorWork=workOpen;workOpen=function(quick=false,...args){if(!quick&&!allow('workforce'))return;return inside(()=>priorWork(quick,...args));};
+ const priorComms=commOpen;commOpen=function(...args){if(!allow('comms'))return;return inside(()=>priorComms(...args));};
+ const priorTab=tab;tab=function(name,...args){if(name==='settings'&&!allow('settings'))return;return priorTab(name,...args);};
+ // Settings has its own access check; it must not depend on access to Dispatch.
+ $('appearanceMenu').onclick=()=>storeSection('settings');
+ function navigation(){
+  for(const id of ['dispatch','paging','receipts','print','workforce','comms'])$(id+'Section').hidden=!available(id);
+  $('appearanceMenu').hidden=$('settingsTab').hidden=!available('settings');
+  $('chooseStartSection').hidden=!user||options?.allow_choice===false||!options?.options.length;
+  footer.hidden=!user||!auth.hidden;footer.querySelector('[data-ops-signed-in]').textContent=user?'Signed in as '+user.name:'';
+ }
+ const beforePermissions=applyPermissions;applyPermissions=function(...args){const result=beforePermissions(...args);navigation();return result;};
+ const beforeSignedIn=updateSignedInUser;updateSignedInUser=function(...args){const result=beforeSignedIn(...args);navigation();return result;};
+ const noPages=document.createElement('section');noPages.id='opsNoPages';noPages.className='panel';noPages.hidden=true;noPages.innerHTML='<h2>No STORE OPS pages are assigned</h2><p>Ask an administrator to enable pages for your role in OFFICE. You can sign out below.</p>';$('app').after(noPages);
+ function acceptPreference(preference){options=preference;populateDailySections(preference);navigation();}
+ window.opsRefreshPageAccess=preference=>{
+  if(!user)return;options=preference;navigation();
+  const current=document.body.dataset.section;
+  if(current!=='signin'&&((current==='none'&&preference.options.length)||(current!=='none'&&!available(current)))&&!hasUnfinishedWork()&&!document.querySelector('dialog[open]'))chooseLanding().catch(error=>toast(error.message));
+ };
+ window.opsChooseLanding=async function(force=false){
+  const preference=await api('account/landing');acceptPreference(preference);noPages.hidden=true;
+  if(!preference.options.length){for(const id of ['app','paging','receipts','printPurpose','workforce','communications','receiptHistory','settings'])if($(id))$(id).hidden=true;commPanel.hidden=true;$('sectionChooser').close();noPages.hidden=false;setSectionHeader('No pages assigned','none');return;}
+  const receipt=requestedReceipts&&preference.options.some(o=>o.id==='receipts');requestedReceipts=false;
+  if(preference.section&&(!force||!preference.allow_choice)){$('sectionChooser').close();storeSection(receipt?'receipts':preference.section);return;}
+  setSectionHeader('Choose your starting page','signin');if(!$('sectionChooser').open)$('sectionChooser').showModal();
+ };
+ // A user with no saved starting page can still sign out from the chooser.
+ const chooserExit=document.createElement('button');chooserExit.type='button';chooserExit.textContent='Sign out';chooserExit.onclick=signOut;$('sectionChooser').append(chooserExit);
+ const priorBoot=boot;boot=async function(...args){await priorBoot(...args);if(!user){method='pin';options=null;noPages.hidden=true;}loginMode(!user);navigation();};
+ new MutationObserver(()=>{loginMode();navigation();}).observe(auth,{attributes:true,attributeFilter:['hidden']});
+ loginMode();navigation();
+})();
+
+// END OPS ACCESS
 // BEGIN OPS MANAGEMENT
 // Shared administration belongs to OFFICE; this app updates only this device.
 (()=>{
@@ -4456,9 +4548,9 @@ async function dispatchTextMessage(jobId,pickMessage=false){
  document.body.append(dialog);dialog.showModal();
  const close=()=>{dialog.close();dialog.remove();};dialog.querySelector('[data-close]').onclick=close;dialog.addEventListener('close',()=>dialog.remove());
  const alive=()=>dialog.isConnected&&user?.name===account;
- let choices=[],selected='';
+ let choices=[],selected='',confirmationAvailable=false;
  function picker(){
-  dialog.innerHTML=`<h2 id="dispatchTextTitle">Text customer</h2><p>Choose a message configured in OFFICE. Each text tells the customer to call the store to contact their driver. You’ll review the recipient and message before sending.</p><label for="dispatchTextChoice">Message</label><select id="dispatchTextChoice"><option value="">Choose a message…</option>${choices.map(p=>`<option value="preset:${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>${choices.length?'':'<p class="dispatchTextHint">No presets have been added in OFFICE yet. Ask an administrator to add a message preset.</p>'}<p role="status" data-result></p><div class="dispatchTextActions"><button class="primary" type="button" data-review>Review message</button><button type="button" data-close>Cancel</button></div>`;
+  dialog.innerHTML=`<h2 id="dispatchTextTitle">Text customer</h2><p>Choose a message configured in OFFICE. Each text tells the customer to call the store to contact their driver. You’ll review the recipient and message before sending.</p><label for="dispatchTextChoice">Message</label><select id="dispatchTextChoice"><option value="">Choose a message…</option>${confirmationAvailable?'<option value="scheduled">Appointment confirmation</option>':''}${choices.map(p=>`<option value="preset:${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>${choices.length?'':'<p class="dispatchTextHint">No presets have been added in OFFICE yet. Ask an administrator to add a message preset.</p>'}<p role="status" data-result></p><div class="dispatchTextActions"><button class="primary" type="button" data-review>Review message</button><button type="button" data-close>Cancel</button></div>`;
   const select=dialog.querySelector('select'),review=dialog.querySelector('[data-review]');select.value=selected;
   const changed=()=>{selected=select.value;review.disabled=!selected;};
   select.onchange=changed;changed();
@@ -4492,7 +4584,7 @@ async function dispatchTextMessage(jobId,pickMessage=false){
  }
  try{
   const info=await api('dispatch-notifications/message?job_id='+encodeURIComponent(jobId));if(!alive()){close();return;}
-  choices=info.presets||[];if(pickMessage)picker();else confirmation(info);
+  choices=info.presets||[];confirmationAvailable=!!info.confirmation_available;if(pickMessage)picker();else confirmation(info);
  }catch(error){if(alive())dialog.querySelector('[role=status]').textContent='Unable to check message history. '+error.message;}
 }
 const dispatchOriginalJobCard=jobCard;
@@ -4502,7 +4594,7 @@ jobCard=function(job){
   const updated=new Date(entry.updated_at*1000);
   const timestamp=entry.updated_at>0&&Number.isFinite(updated.getTime())?` · <time datetime="${updated.toISOString()}">${esc(updated.toLocaleString())}</time>`:'';
   const issue=['failed','unknown'].includes(entry.status)&&entry.detail?`<br>${esc(entry.detail)}`:'';
-  return `<p class="dispatchTextSummary">${event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
+  return `<p class="dispatchTextSummary">${event==='scheduled'?'Confirmation text':event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
  }).join('');
  return dispatchOriginalJobCard(job).replace('</article>',details+'</article>');
 };

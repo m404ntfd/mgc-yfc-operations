@@ -1,4 +1,5 @@
 """Desktop/mobile acceptance checks against an isolated test database."""
+from test_ui_helpers import password_login_page
 import datetime as dt
 import os
 import json
@@ -33,7 +34,7 @@ def run():
                 page=browser.new_page(viewport={'width':width,'height':1000},reduced_motion='reduce')
                 page.on('pageerror',lambda e:errors.append(str(e)))
                 page.goto(origin)
-                page.locator('#login [name=name]').fill(name);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
+                password_login_page(page).locator('#login [name=name]').fill(name);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
                 expect(page.locator('#sectionChooser')).to_be_visible();page.locator('#sectionChooserForm button').click()
                 if page.locator('#profileWelcomeSkip').is_visible(): page.locator('#profileWelcomeSkip').click()
                 page.locator('#headerClock').click();expect(page.locator('#workClockState')).to_have_text('Clocked out')

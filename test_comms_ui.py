@@ -1,4 +1,5 @@
 """Staff messaging and incoming alerts across separate browser sessions."""
+from test_ui_helpers import password_login_page
 import re
 import os
 
@@ -20,7 +21,7 @@ def run():
                 page = browser.new_page(viewport={'width':width, 'height':900}, reduced_motion='reduce')
                 page.on('pageerror', lambda e: errors.append(str(e)))
                 page.goto(base)
-                page.locator('#login [name=name]').fill(name)
+                password_login_page(page).locator('#login [name=name]').fill(name)
                 page.locator('#login [name=password]').fill('testpassword')
                 with page.expect_response(lambda r: r.url.endswith('/api/comms/status')) as status:
                     page.locator('#login button').click()

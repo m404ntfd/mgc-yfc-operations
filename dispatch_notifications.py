@@ -5,7 +5,8 @@ verified. Opening a phone's compose window never counts as a successful send.
 """
 
 DISPATCH_SMS_DEFAULTS = {
-    'on_way_enabled': False, 'completed_enabled': False,
+    'scheduled_enabled': False, 'on_way_enabled': False, 'completed_enabled': False,
+    'scheduled_message': 'Hi {customer}, your Thrift Mart {type} is confirmed for {date}, {time}–{end_time}. Thank you!',
     'on_way_message': 'Hi {customer}, this is Thrift Mart. Our team is on the way for your scheduled {type}. Please let us know if anything has changed. Thank you!',
     'completed_message': 'Hi {customer}, thank you for choosing Thrift Mart! Your {type} is complete. Thank you for supporting the ministry of Youth for Christ.',
 }
@@ -25,6 +26,8 @@ def dispatch_sms_init(c):
         provider_reference TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '')''')
     c.execute('CREATE INDEX IF NOT EXISTS dispatch_sms_job ON dispatch_sms_messages(job_id,event,created_at)')
     c.execute('CREATE INDEX IF NOT EXISTS dispatch_sms_queue ON dispatch_sms_messages(status,created_at)')
+    c.execute('''CREATE TABLE IF NOT EXISTS dispatch_sms_confirmation_context(
+        message_id TEXT PRIMARY KEY, start TEXT NOT NULL, end TEXT NOT NULL)''')
     c.execute('''CREATE TABLE IF NOT EXISTS dispatch_sms_presets(
         id TEXT PRIMARY KEY, revision INTEGER NOT NULL, name TEXT NOT NULL,
         message TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)''')
@@ -50,18 +53,22 @@ def dispatch_sms_config(c, u, data=None):
         if type(data.get('revision')) is not int or data['revision'] != current['revision']:
             raise Problem('Notification settings changed. Refresh before saving.', 409)
         settings = {}
-        for event in ('on_way', 'completed'):
-            enabled = data.get(event + '_enabled')
+        for event in ('scheduled', 'on_way', 'completed'):
+            # Older OFFICE clients do not know about confirmation messages.
+            source = current if event == 'scheduled' and not any(event+k in data for k in ('_enabled', '_message')) else data
+            enabled = source.get(event + '_enabled')
             if type(enabled) is not bool:
                 raise Problem('Choose whether automatic messages are enabled.')
-            message = data.get(event + '_message')
+            message = source.get(event + '_message')
             if not isinstance(message, str) or not 1 <= len(message.strip()) <= 1000:
                 raise Problem('Enter a message between 1 and 1,000 characters.')
             message = message.strip()
             # Only explicit, supported placeholders; never evaluate template code.
-            remaining = message.replace('{customer}', '').replace('{type}', '')
+            remaining = message
+            for token in ('customer', 'type', 'date', 'time', 'end_time'):
+                remaining = remaining.replace('{'+token+'}', '')
             if '{' in remaining or '}' in remaining:
-                raise Problem('Use only {customer} and {type} as message placeholders.')
+                raise Problem('Use only {customer}, {type}, {date}, {time} and {end_time} as message placeholders.')
             if enabled and dispatch_sms_service(c) is None:
                 raise Problem('Connect the texting service before turning on automatic texts. You can save the message wording now.')
             settings[event + '_enabled'] = enabled
@@ -142,8 +149,25 @@ def dispatch_sms_with_contact_note(message):
 
 
 def dispatch_sms_text(settings, event, job):
-    message = settings[event + '_message'].replace('{customer}', str(job.get('customer', ''))[:120]).replace('{type}', str(job.get('type', '')).lower())
+    values = {'customer': str(job.get('customer', ''))[:120], 'type': str(job.get('type', '')).lower()}
+    start, end = dispatch_sms_schedule(job)
+    values.update(date=start.strftime('%m/%d/%Y') if start else '',
+                  time=start.strftime('%I:%M %p').lstrip('0') if start else '',
+                  end_time=end.strftime('%I:%M %p').lstrip('0') if end else '')
+    message = re.sub(r'\{(customer|type|date|time|end_time)\}', lambda match: values[match[1]], settings[event + '_message'])
     return dispatch_sms_with_contact_note(message)
+
+
+def dispatch_sms_schedule(job):
+    try:
+        start, end = (dt.datetime.strptime(job.get(key, ''), '%Y-%m-%dT%H:%M') for key in ('start', 'end'))
+        return (start, end) if end > start else (None, None)
+    except (ValueError, TypeError):
+        return None, None
+
+
+def dispatch_sms_confirmation_available(job):
+    return not job.get('request') and job.get('status') in ('Scheduled', 'Confirmed') and dispatch_sms_schedule(job)[0] is not None
 
 
 def dispatch_sms_history(c, job_id, event='on_way'):
@@ -176,9 +200,11 @@ def dispatch_sms_snapshot(c, u, job_id, choice=None):
     event = choice.get('event') or ('completed' if job.get('status') == 'Completed' else 'on_way')
     if not isinstance(event, str):
         raise Problem('Choose a message to send.')
-    if event in ('on_way', 'completed'):
+    if event in ('scheduled', 'on_way', 'completed'):
+        if event == 'scheduled' and not dispatch_sms_confirmation_available(job):
+            raise Problem('Confirm and schedule this request before sending an appointment confirmation.', 409)
         message = dispatch_sms_text(settings, event, job)
-        title = 'Text Thank You' if event == 'completed' else 'Text On Our Way'
+        title = {'scheduled': 'Text Appointment Confirmation', 'completed': 'Text Thank You', 'on_way': 'Text On Our Way'}[event]
     elif event == 'custom':
         raise Problem('Custom texting is unavailable. Choose a preset message configured in OFFICE.')
     elif event.startswith('preset:'):
@@ -198,6 +224,7 @@ def dispatch_sms_snapshot(c, u, job_id, choice=None):
                 phone=job.get('phone', ''), message=message, event=event, title=title,
                 message_version=hashlib.sha256((event+'\0'+message).encode()).hexdigest(),
                 presets=[dict(x) for x in c.execute('SELECT id,name FROM dispatch_sms_presets WHERE deleted=0 ORDER BY name COLLATE NOCASE,id')],
+                confirmation_available=dispatch_sms_confirmation_available(job),
                 service_ready=dispatch_sms_service(c) is not None,
                 automatic_enabled=settings.get(event+'_enabled', False), pending=pending,
                 confirmation_required=bool(latest and not pending),
@@ -218,13 +245,19 @@ def dispatch_sms_enqueue(c, u, job_id, revision, job, event, mode, request_key, 
     c.execute('INSERT INTO dispatch_sms_messages(id,job_id,event,mode,request_key,source_revision,phone,message,status,created_at,updated_at,actor,detail) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
               (ident, job_id, event, mode, request_key, revision, phone,
                dispatch_sms_text(settings, event, job) if message is None else message, status, now, now, u['name'], detail))
+    if event == 'scheduled':
+        c.execute('INSERT INTO dispatch_sms_confirmation_context VALUES(?,?,?)', (ident, job['start'], job['end']))
     dispatch_sms_audit(c, u['name'], 'Dispatch '+event.replace('_', ' ')+' text '+status+' ('+mode+')', job_id)
     return dict(c.execute('SELECT * FROM dispatch_sms_messages WHERE id=?', (ident,)).fetchone())
 
 
 def dispatch_sms_transition(c, u, job_id, revision, previous, job):
+    previous_job = previous if isinstance(previous, dict) else {'status': previous}
+    previous_status = previous_job.get('status')
     event = {'In Route / In Progress': 'on_way', 'Completed': 'completed'}.get(job.get('status'))
-    if not event or previous == job.get('status') or job.get('request'):
+    if (previous_job.get('request') or previous_status == 'Requested') and dispatch_sms_confirmation_available(job):
+        event = 'scheduled'
+    if not event or (event != 'scheduled' and previous_status == job.get('status')) or job.get('request'):
         return
     if not dispatch_sms_settings(c)[event + '_enabled']:
         return
@@ -282,8 +315,9 @@ def dispatch_sms_process_one():
         job_row = c.execute('SELECT body FROM jobs WHERE id=?', (entry['job_id'],)).fetchone()
         job = json.loads(job_row['body']) if job_row else None
         desired = {'on_way': 'In Route / In Progress', 'completed': 'Completed'}.get(entry['event'])
+        context = c.execute('SELECT start,end FROM dispatch_sms_confirmation_context WHERE message_id=?', (entry['id'],)).fetchone() if entry['event'] == 'scheduled' else None
         reason = ''
-        if entry['event'] not in ('on_way', 'completed') and not entry['event'].startswith('preset:'):
+        if entry['event'] not in ('scheduled', 'on_way', 'completed') and not entry['event'].startswith('preset:'):
             reason = 'Custom texting is unavailable. Choose an OFFICE preset instead. No message was sent.'
         elif not entry['message'].endswith(DISPATCH_SMS_CONTACT_NOTE):
             # Retain the reviewed/stored content; never silently rewrite it at send time.
@@ -292,7 +326,9 @@ def dispatch_sms_process_one():
             reason = 'Appointment was removed, canceled or completed before this text was sent.'
         elif entry['event'] == 'completed' and job.get('status') != 'Completed':
             reason = 'Appointment is no longer completed. Check it before sending a thank-you text.'
-        elif entry['mode'] == 'automatic' and job.get('status') != desired:
+        elif entry['event'] == 'scheduled' and (not dispatch_sms_confirmation_available(job) or not context or any(job.get(key) != context[key] for key in ('start', 'end'))):
+            reason = 'Appointment schedule changed before sending. Review it and send a new confirmation manually.'
+        elif entry['mode'] == 'automatic' and desired and job.get('status') != desired:
             reason = 'Appointment status changed before this automatic text was sent.'
         elif dispatch_sms_phone(job.get('phone')) != entry['phone']:
             reason = 'Customer phone number changed before sending. Check the appointment and send again.'

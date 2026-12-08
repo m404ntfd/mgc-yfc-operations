@@ -1,4 +1,5 @@
 """STORE OPS navigation, report layout, OFFICE settings and safe app-only updates."""
+from test_ui_helpers import password_login_page
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -15,7 +16,7 @@ def run():
    page.on('pageerror',lambda e:errors.append(str(e)))
    base=f'http://127.0.0.1:{f.port}'
    def login(name='Admin',route='/'):
-    page.goto(base+route);page.locator('#login [name=name]').fill(name);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
+    page.goto(base+route);password_login_page(page).locator('#login [name=name]').fill(name);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
     if route=='/':
      expect(page.locator('#sectionChooser')).to_be_visible();page.locator('#sectionChooserForm button').click()
      if page.locator('#profileWelcomeSkip').is_visible():page.locator('#profileWelcomeSkip').click()

@@ -460,6 +460,10 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
 @media(max-width:1500px){.officeEmployeeSettings .opsSettingsGrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.officeEmployeeFields{grid-template-columns:1fr}}
 @media(max-width:650px){.opsColorGrid,.opsSummaryCards{grid-template-columns:1fr}#officeOpsSettings .opsFormBody,.opsManualBackup{padding:18px}.opsSaveBar{padding:14px;gap:8px}.opsSaveBar p{flex-basis:100%}.opsInlineForm button{flex:1}.opsTableWrap table{min-width:500px}}
+/* Page choices use the same surface and spacing as the native OFFICE editors. */
+.officeOpsPageChoices{margin:20px 0;padding:16px;border:1px solid var(--rt-border);border-radius:12px;min-width:0}
+.officeOpsPageChoices legend{padding:0 8px;font-weight:750}
+.officeOpsPageChoices .opsCheck{min-height:48px}
 
 /* END OFFICE OPS SETTINGS */
 /* BEGIN DESK TOUCH */

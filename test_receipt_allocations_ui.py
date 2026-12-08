@@ -1,4 +1,5 @@
 """Receipt allocations in OFFICE: preview, touch form, calculations and guarded saves."""
+from test_ui_helpers import password_login_page
 import base64,io,os,sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -29,7 +30,7 @@ def run():
   with sync_playwright() as pw:
    browser=pw.chromium.launch(**({'executable_path':os.environ['TEST_CHROMIUM']} if os.environ.get('TEST_CHROMIUM') else {}))
    page=browser.new_page(viewport={'width':1920,'height':1080},reduced_motion='reduce');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-   page.goto(f'http://127.0.0.1:{F.port}/office');page.locator('#login [name=name]').fill('Accounting');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();expect(page.locator('#auth')).to_be_hidden()
+   page.goto(f'http://127.0.0.1:{F.port}/office');password_login_page(page).locator('#login [name=name]').fill('Accounting');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();expect(page.locator('#auth')).to_be_hidden()
    office_setting(page,'receipt-all').click();frame=page.frame_locator('#officeReceiptsFrame')
    expect(frame.locator('[data-receipt-allocation]')).to_have_count(3)
    page.screenshot(path=str(out/'manage-links-desktop.png'))

@@ -60,3 +60,10 @@ Recorded automatic phone calls are deferred by the user's request to finish text
 - Previews and logs are ignored under `output/preview/dispatch-messages` and `output/dispatch-*.log`.
 
 Before publishing this refinement: review previews and run the full populated upgrade/rollback release checks. The existing Mobiz connection remains in place after installation. Recorded calls and onboarding remain separate. No live operational database has been modified.
+
+
+## Appointment confirmations — v0.77.0
+
+OFFICE Dispatch notifications includes a separate confirmation template and automatic switch (off on upgrade). Approving a pending request to Scheduled or Confirmed with valid start/end times queues one confirmation. Existing appointments, ordinary edits, repeated status changes, migrations and enabling the switch do not backfill confirmations. Templates support customer, type, date, time and end_time placeholders using the appointment local schedule.
+
+The same durable outbox, contact note, provider acceptance reporting and once-only guards apply. A separate additive confirmation-context table records the reviewed schedule. A changed time, phone, canceled/request status, disabled automatic switch or expired queue entry prevents stale delivery. Appointment approval still succeeds when the phone is invalid or the service is unavailable. Failed or uncertain attempts require staff review; there is no automatic resend. Text customer offers Appointment confirmation for valid scheduled appointments, using the existing resend confirmation and request-id safeguards. Older OFFICE saves preserve the new settings. Replacing or disconnecting Mobiz credentials turns all three automatic switches off.

@@ -1,4 +1,5 @@
 """Exercise personal message deletion on desktop/mobile and across concurrent logins."""
+from test_ui_helpers import password_login_page
 import base64
 import os
 from pathlib import Path
@@ -31,7 +32,7 @@ def run():
                 page = browser.new_page(viewport={'width': width, 'height': 900}, reduced_motion='reduce')
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(base + route)
-                page.locator('#login [name=name]').fill(name)
+                password_login_page(page).locator('#login [name=name]').fill(name)
                 page.locator('#login [name=password]').fill('testpassword')
                 page.locator('#login button').click()
                 if route == '/':

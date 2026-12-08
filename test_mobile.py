@@ -1,4 +1,5 @@
 """Real browser tests of the shared phone schedule (run with Playwright installed)."""
+from test_ui_helpers import password_login_page
 import os, socket, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -25,7 +26,7 @@ def run():
                 errors = []
                 page.on('pageerror', lambda e: errors.append(str(e)))
                 page.emulate_media(reduced_motion='reduce');page.goto(base + '/mobile/')
-                page.locator('#login [name=name]').fill('Manager')
+                password_login_page(page).locator('#login [name=name]').fill('Manager')
                 page.locator('#login [name=password]').fill('testpassword')
                 page.locator('#login button').click()
                 page.locator('#sectionChooserForm button').click()
@@ -142,7 +143,7 @@ def run():
                 other = browser.new_context(user_agent='Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36',viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
                 employee = other.new_page()
                 employee.goto(base + '/mobile')
-                employee.locator('#login [name=name]').fill('Alex')
+                password_login_page(employee).locator('#login [name=name]').fill('Alex')
                 employee.locator('#login [name=password]').fill('testpassword')
                 employee.locator('#login button').click()
                 employee.locator('#sectionChooserForm button').click()

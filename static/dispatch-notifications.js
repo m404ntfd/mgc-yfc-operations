@@ -9,9 +9,9 @@ async function dispatchTextMessage(jobId,pickMessage=false){
  document.body.append(dialog);dialog.showModal();
  const close=()=>{dialog.close();dialog.remove();};dialog.querySelector('[data-close]').onclick=close;dialog.addEventListener('close',()=>dialog.remove());
  const alive=()=>dialog.isConnected&&user?.name===account;
- let choices=[],selected='';
+ let choices=[],selected='',confirmationAvailable=false;
  function picker(){
-  dialog.innerHTML=`<h2 id="dispatchTextTitle">Text customer</h2><p>Choose a message configured in OFFICE. Each text tells the customer to call the store to contact their driver. You’ll review the recipient and message before sending.</p><label for="dispatchTextChoice">Message</label><select id="dispatchTextChoice"><option value="">Choose a message…</option>${choices.map(p=>`<option value="preset:${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>${choices.length?'':'<p class="dispatchTextHint">No presets have been added in OFFICE yet. Ask an administrator to add a message preset.</p>'}<p role="status" data-result></p><div class="dispatchTextActions"><button class="primary" type="button" data-review>Review message</button><button type="button" data-close>Cancel</button></div>`;
+  dialog.innerHTML=`<h2 id="dispatchTextTitle">Text customer</h2><p>Choose a message configured in OFFICE. Each text tells the customer to call the store to contact their driver. You’ll review the recipient and message before sending.</p><label for="dispatchTextChoice">Message</label><select id="dispatchTextChoice"><option value="">Choose a message…</option>${confirmationAvailable?'<option value="scheduled">Appointment confirmation</option>':''}${choices.map(p=>`<option value="preset:${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>${choices.length?'':'<p class="dispatchTextHint">No presets have been added in OFFICE yet. Ask an administrator to add a message preset.</p>'}<p role="status" data-result></p><div class="dispatchTextActions"><button class="primary" type="button" data-review>Review message</button><button type="button" data-close>Cancel</button></div>`;
   const select=dialog.querySelector('select'),review=dialog.querySelector('[data-review]');select.value=selected;
   const changed=()=>{selected=select.value;review.disabled=!selected;};
   select.onchange=changed;changed();
@@ -45,7 +45,7 @@ async function dispatchTextMessage(jobId,pickMessage=false){
  }
  try{
   const info=await api('dispatch-notifications/message?job_id='+encodeURIComponent(jobId));if(!alive()){close();return;}
-  choices=info.presets||[];if(pickMessage)picker();else confirmation(info);
+  choices=info.presets||[];confirmationAvailable=!!info.confirmation_available;if(pickMessage)picker();else confirmation(info);
  }catch(error){if(alive())dialog.querySelector('[role=status]').textContent='Unable to check message history. '+error.message;}
 }
 const dispatchOriginalJobCard=jobCard;
@@ -55,7 +55,7 @@ jobCard=function(job){
   const updated=new Date(entry.updated_at*1000);
   const timestamp=entry.updated_at>0&&Number.isFinite(updated.getTime())?` · <time datetime="${updated.toISOString()}">${esc(updated.toLocaleString())}</time>`:'';
   const issue=['failed','unknown'].includes(entry.status)&&entry.detail?`<br>${esc(entry.detail)}`:'';
-  return `<p class="dispatchTextSummary">${event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
+  return `<p class="dispatchTextSummary">${event==='scheduled'?'Confirmation text':event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
  }).join('');
  return dispatchOriginalJobCard(job).replace('</article>',details+'</article>');
 };

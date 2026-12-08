@@ -23,7 +23,7 @@ def run():
                 assert page.evaluate('ConnectionStatus.timeout')==10
                 # Authentication failures keep the normal sign-in error.
                 if app!='STORE OPS':password_login_page(page)
-                page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('incorrect')
+                password_login_page(page).locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('incorrect')
                 page.locator('#login button[type=submit],#login button:not([type])').first.click()
                 expect(page.locator('#serverConnectionDialog')).not_to_be_visible()
                 # An actual login request with no response reaches the common 10s deadline.

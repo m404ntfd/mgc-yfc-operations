@@ -1,4 +1,5 @@
 """Mobile/desktop receipt form and authenticated return routing."""
+from test_ui_helpers import password_login_page
 import os
 from test_server import Tests as F
 from playwright.sync_api import sync_playwright,expect
@@ -41,7 +42,7 @@ def run():
     page.locator('#receiptCategory').select_option('Supplies');page.get_by_role('button',name='Reset',exact=True).click();page.locator('#confirmReceiptReset').click()
     expect(page.locator('#receiptFilename')).to_have_text('No file selected.');expect(page.locator('#receiptCategory')).to_have_value('');expect(page.locator('#receiptTotal')).to_have_value('')
     page.locator('#receiptReturn').click();expect(page.locator('#auth')).to_be_visible();expect(page.locator('#app')).to_be_hidden()
-    page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
+    password_login_page(page).locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
     expect(page.locator('#sectionChooser[open],#receipts:not([hidden])')).to_be_visible()
     if page.locator('#sectionChooser').is_visible():
      page.locator('[name=section][value=receipts]').check();page.locator('#sectionChooserForm button').click()

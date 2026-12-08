@@ -1,3 +1,4 @@
+from test_ui_helpers import password_login_page
 import os
 from pathlib import Path
 import tempfile,base64
@@ -20,7 +21,7 @@ def run():
      page.locator('#shareEmail').click();expect(page.locator('#shareEmailDialog')).to_be_visible();expect(page.locator('#shareGmail')).to_have_attribute('target','_blank');page.locator('#closeShareEmail').click()
      page.locator('#shareYfcButton').click();page.locator('#shareText').click();expect(page.locator('#textAppDialog')).to_be_visible();page.locator('#closeTextApp').click()
     else:page.locator('#closeShare').click()
-    page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
+    password_login_page(page).locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
     if width==1280:expect(page.locator('#sectionChooser')).to_be_visible();page.locator('#sectionChooserForm button').click()
     expect(page.locator('#sectionChooser')).to_be_hidden()
     expect(page.locator('#opsPanelNav')).to_be_visible()

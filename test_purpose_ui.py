@@ -1,3 +1,4 @@
+from test_ui_helpers import password_login_page
 import os
 """New section, first daily home, removed phone settings, and safe receipt reset."""
 from test_server import Tests as F
@@ -14,7 +15,7 @@ def run():
     page=b.new_page(viewport={'width':width,'height':900},reduced_motion='reduce');errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(f'http://127.0.0.1:{F.port}')
-    page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
+    password_login_page(page).locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
     if width==1280:
      page.locator('#accountButton').click();page.locator('#printSection').click()
     if width==390:

@@ -100,7 +100,7 @@
   // Recovery and policy reads belong to this same tab. A headerless read would
   // register a second client that could never acknowledge a coordinated update.
   const identity=new Headers(options?.headers).get('X-Dispatch-Connection');if(/^[a-f0-9]{32}$/.test(identity||''))clientConnection=identity;
-  const isLogin=['session','login','pos-pin-login'].includes(path);
+  const isLogin=['session','login','pos-pin-login','ops-pin-login'].includes(path);
   if(!isLogin){
    try{const response=await ordinaryFetch('/api/'+path,options);
     if(response.ok&&path==='logout')authenticated=false;

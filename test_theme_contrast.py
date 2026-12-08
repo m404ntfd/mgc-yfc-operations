@@ -33,7 +33,7 @@ def run():
    for app,width in [('ops',1366),('ops',390),('office',1366),('pos',1366)]:
     context=browser.new_context(viewport={'width':width,'height':950},bypass_csp=True);p=context.new_page();p.goto(f'http://127.0.0.1:{f.port}/'+('' if app=='ops' else app))
     if app!='ops':password_login_page(p)
-    p.locator('#login [name=name]').fill('Admin');p.locator('#login [name=password]').fill('testpassword');p.locator('#login button').click()
+    password_login_page(p).locator('#login [name=name]').fill('Admin');p.locator('#login [name=password]').fill('testpassword');p.locator('#login button').click()
     if app=='ops':
      p.locator('#sectionChooser').wait_for();p.evaluate("document.querySelector('#sectionChooser').close();storeSection('print')");p.locator('#profileWelcomeSkip').click();p.locator('.headerMenu summary').click()
     elif app=='office':p.locator('#officeTiles').wait_for()

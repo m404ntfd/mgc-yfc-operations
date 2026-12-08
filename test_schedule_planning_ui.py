@@ -1,4 +1,5 @@
 """Exercise job-restricted dragging, planned breaks and every conflict decision."""
+from test_ui_helpers import password_login_page
 import datetime as dt
 import os
 from pathlib import Path
@@ -24,7 +25,7 @@ def run():
         with sync_playwright() as pw:
             b=pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'));p=b.new_page(viewport={'width':1920,'height':1080},reduced_motion='reduce');errors=[]
             p.on('pageerror',lambda error:errors.append(str(error)));origin=f'http://127.0.0.1:{f.port}'
-            p.goto(origin);p.locator('#login [name=name]').fill('Admin');p.locator('#login [name=password]').fill('testpassword');p.locator('#login button').click()
+            p.goto(origin);password_login_page(p).locator('#login [name=name]').fill('Admin');p.locator('#login [name=password]').fill('testpassword');p.locator('#login button').click()
             expect(p.locator('#sectionChooser')).to_be_visible();p.locator('#sectionChooserForm button').click()
             if p.locator('#profileWelcomeSkip').is_visible():p.locator('#profileWelcomeSkip').click()
             p.locator('#headerClock').click();p.locator('nav [data-work-view=more]:visible').first.click();p.locator('[data-work-panel=more] [data-work-view=team]').click()
@@ -60,7 +61,7 @@ def run():
             expect(p.locator('#workShiftDialog')).not_to_be_visible();assert rows()==[]
             # The configured default is visible in OFFICE and used by a fresh shift form.
             office=b.new_page(viewport={'width':1440,'height':1000});office.goto(origin+'/office')
-            office.locator('#login [name=name]').fill('Admin');office.locator('#login [name=password]').fill('testpassword');office.locator('#login button').click()
+            password_login_page(office).locator('#login [name=name]').fill('Admin');office.locator('#login [name=password]').fill('testpassword');office.locator('#login button').click()
             office_setting(office,'schedule-settings').click();setting=office.locator('#officeScheduleSettings')
             expect(setting.locator('input')).to_have_value('30');setting.locator('input').fill('45');setting.locator('button').click()
             expect(office.locator('#officeScheduleStatus')).to_contain_text('saved');office.screenshot(path=str(out/'OFFICE-Scheduling-Break-Setting.png'))

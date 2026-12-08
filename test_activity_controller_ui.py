@@ -1,3 +1,4 @@
+from test_ui_helpers import password_login_page
 import os
 from unittest.mock import patch
 from playwright.sync_api import sync_playwright,expect
@@ -12,7 +13,7 @@ def run():
    with sync_playwright() as pw:
     b=pw.chromium.launch(**({'executable_path':os.environ['TEST_CHROMIUM']} if os.environ.get('TEST_CHROMIUM') else {}))
     p=b.new_page(viewport={'width':1400,'height':1100},reduced_motion='reduce');errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
-    p.goto(f'http://127.0.0.1:{f.port}');p.locator('#login [name=name]').fill('Admin');p.locator('#login [name=password]').fill('testpassword');p.locator('#login button').click()
+    p.goto(f'http://127.0.0.1:{f.port}');password_login_page(p).locator('#login [name=name]').fill('Admin');p.locator('#login [name=password]').fill('testpassword');p.locator('#login button').click()
     expect(p.locator('#sectionChooser')).to_be_visible();p.locator('#sectionChooserForm button').click()
     if p.locator('#profileWelcomeSkip').is_visible():p.locator('#profileWelcomeSkip').click()
     p.locator('#settingsTab').click();p.get_by_role('button',name='Connection Activity',exact=True).click()

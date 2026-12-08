@@ -1,4 +1,5 @@
 """Browser smoke checks for Operations section routing and branding."""
+from test_ui_helpers import password_login_page
 import os
 from pathlib import Path
 import test_server
@@ -34,7 +35,7 @@ def run():
     guest.close()
    page=browser.new_page(viewport={'width':390,'height':844});page.on('pageerror',lambda e:errors.append(str(e)))
    page.emulate_media(reduced_motion='reduce');page.goto(f'http://127.0.0.1:{Fixture.port}')
-   page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
+   password_login_page(page).locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
    page.locator('[name=section][value=receipts]').check();page.locator('#sectionChooserForm button').click()
    expect(page.locator('#receipts')).to_be_visible();expect(page.locator('.operationsTitle')).to_contain_text('CoastYouth Retail STORE OPS');expect(page.locator('#currentSection')).to_have_text('Receipts & Accounting')
    if page.locator('#profileWelcomeSkip').is_visible():page.locator('#profileWelcomeSkip').click()

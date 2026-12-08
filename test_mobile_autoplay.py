@@ -1,4 +1,5 @@
 """Autoplay repeats on reload/logout, with a usable blocked-play fallback."""
+from test_ui_helpers import password_login_page
 import os
 from test_server import Tests as F
 from playwright.sync_api import sync_playwright,expect
@@ -16,7 +17,7 @@ def run():
      expect(page.locator('#mobileIntro')).to_have_class('introFading',timeout=9000);assert page.locator('#mobileVideo').evaluate('(v)=>v.paused&&v.currentTime<6');expect(page.locator('#mobileIntro')).to_be_hidden(timeout=2000)
     else:page.locator('#skipVideo').click()
     page.reload();expect(page.locator('#mobileIntro')).to_be_visible();page.wait_for_function("()=>document.getElementById('mobileVideo').currentTime>0");page.locator('#skipVideo').click()
-    page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
+    password_login_page(page).locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
     if engine.name=='chromium':expect(page.locator('#sectionChooser')).to_be_visible();page.locator('#sectionChooserForm button').click()
     expect(page.locator('#sectionChooser')).to_be_hidden();page.locator('#logout').click();expect(page.locator('#mobileIntro')).to_be_visible();page.wait_for_function("()=>document.getElementById('mobileVideo').currentTime>0");page.locator('#skipVideo').click();assert not errors,errors;page.close()
     blocked=browser.new_page(viewport={'width':390,'height':850},is_mobile=True,has_touch=True)

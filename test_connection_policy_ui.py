@@ -38,7 +38,7 @@ def run():
                 page.goto(origin+path);expect(page.locator('#auth')).to_be_visible()
                 assert page.evaluate('ConnectionStatus.timeout')==10
                 assert not connection_preferences.load(app).get('managed')
-                password_login_page(page);page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword')
+                password_login_page(page);password_login_page(page).locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword')
                 page.locator('#login button[type=submit],#login button:not([type])').first.click()
                 page.wait_for_function('ConnectionStatus.timeout===25')
                 if app=='office':page.evaluate('window.finishNativeRead({timeout_seconds:7,managed:true})')

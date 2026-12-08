@@ -1,4 +1,5 @@
 """Multi-browser handoff and shift autosave with simulated update/restart only."""
+from test_ui_helpers import password_login_page
 import os,time
 from pathlib import Path
 from unittest.mock import patch
@@ -15,7 +16,7 @@ def run():
    b=pw.chromium.launch(**({'executable_path':os.environ['TEST_CHROMIUM']} if os.environ.get('TEST_CHROMIUM') else {}));errors=[]
    def login(name):
     page=b.new_page(viewport={'width':1400,'height':1100},reduced_motion='reduce');page.on('pageerror',lambda e:errors.append(str(e)))
-    page.goto(f'http://127.0.0.1:{f.port}');page.locator('#login [name=name]').fill(name);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
+    page.goto(f'http://127.0.0.1:{f.port}');password_login_page(page).locator('#login [name=name]').fill(name);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
     expect(page.locator('#sectionChooser')).to_be_visible();page.locator('#sectionChooserForm button').click()
     if page.locator('#profileWelcomeSkip').is_visible():page.locator('#profileWelcomeSkip').click()
     return page

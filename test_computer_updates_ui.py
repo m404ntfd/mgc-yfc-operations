@@ -1,3 +1,4 @@
+from test_ui_helpers import password_login_page
 from test_ui_helpers import office_setting
 import time,os
 from pathlib import Path
@@ -18,7 +19,7 @@ try:
   c.execute('UPDATE retail_computer_apps SET seen=? WHERE device=?',(time.time()-3600,'c'*32))
  with sync_playwright() as pw:
   b=pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'));p=b.new_page(viewport={'width':1440,'height':1100});errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
-  p.goto(f'http://127.0.0.1:{f.f.port}/office');p.locator('#login [name=name]').fill('Admin');p.locator('#login [name=password]').fill('testpassword');p.locator('#login button').click()
+  p.goto(f'http://127.0.0.1:{f.f.port}/office');password_login_page(p).locator('#login [name=name]').fill('Admin');p.locator('#login [name=password]').fill('testpassword');p.locator('#login button').click()
   p.locator('[data-office-section=system]').click();office_setting(p,'computer-register').click();expect(p.locator('.computerCard')).to_have_count(3)
   Path('test-artifacts').mkdir(exist_ok=True);p.screenshot(path='test-artifacts/Computer-registration-preview.png')
   p.locator('[data-register-computer="'+('3'*32)+'"] [name=name]').fill('Second checkout')

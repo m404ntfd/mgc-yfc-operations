@@ -32,7 +32,7 @@ def run():
     if app=='pos':expect(page.locator('#nativeServerForm [name=code]')).to_have_value('')
     page.screenshot(path=str(out/(app.upper()+'-Server-Connection.png')))
     page.locator('#nativeServerCancel').click()
-    password_login_page(page);page.locator('#login [name=name]').fill('Employee');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button[type=submit],#login button:not([type])').first.click()
+    password_login_page(page);password_login_page(page).locator('#login [name=name]').fill('Employee');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button[type=submit],#login button:not([type])').first.click()
     expect(page.locator('#nativeTerminalLogin')).to_be_visible();expect(page.locator('#nativeTerminalForm')).to_have_count(0)
     page.keyboard.press('Escape');expect(page.locator('#nativeTerminalSetup')).to_be_visible()
     form=page.locator('#nativeTerminalLogin');form.locator('[name=name]').fill('Admin');form.locator('[name=password]').fill('wrong-password');form.locator('button').click()

@@ -1,4 +1,5 @@
 """Exercise the manager and staff views with simulated mobile geolocation."""
+from test_ui_helpers import password_login_page
 import csv
 import datetime
 import os
@@ -32,7 +33,7 @@ def run():
                 sign_in=page.locator('#login button.primary').bounding_box()
                 shortcut=page.locator('#loginTimeClock').bounding_box()
                 assert (sign_in['width'],sign_in['height'])==(shortcut['width'],shortcut['height'])
-                page.locator('#login [name=name]').fill(name)
+                password_login_page(page).locator('#login [name=name]').fill(name)
                 page.locator('#login [name=password]').fill('testpassword')
                 page.locator('#login button').click()
                 expect(page.locator('#sectionChooser')).to_be_visible()

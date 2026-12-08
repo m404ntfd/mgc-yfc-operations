@@ -16,7 +16,7 @@ try:
    if app=='ops':page.add_init_script('window.installAttempts=0;window.pywebview.api.desktop_update_status=async()=>({available:true,message:"An update is available. Restart CoastYouth Retail STORE OPS to install it."})')
    page.goto(f'http://127.0.0.1:{f.f.port}'+path)
    def login(user):
-    password_login_page(page);page.locator('#login [name=name]').fill(user);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button[type=submit],#login button:not([type])').first.click()
+    password_login_page(page);password_login_page(page).locator('#login [name=name]').fill(user);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button[type=submit],#login button:not([type])').first.click()
    # Non-admins cannot dismiss enrollment or register the computer.
    login('Employee');expect(page.locator('#nativeTerminalSetup')).to_be_visible();expect(page.locator('#nativeTerminalSetup')).to_contain_text('An administrator must sign in')
    page.keyboard.press('Escape');expect(page.locator('#nativeTerminalSetup')).to_be_visible();expect(page.locator('#nativeTerminalForm')).to_have_count(0)

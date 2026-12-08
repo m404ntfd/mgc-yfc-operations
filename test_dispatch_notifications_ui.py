@@ -33,13 +33,16 @@ def run():
                         issues=page.evaluate(audit);assert not issues,(root,theme,mode,issues)
             page.goto(f'http://127.0.0.1:{f.port}/office');page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();expect(page.locator('#officeTiles')).to_be_visible()
             office_setting(page,'ops-notifications').click();form=page.locator('#officeDispatchMessages');expect(form).to_be_visible()
-            form.locator('[name=on_way_enabled]').check();form.locator('[name=completed_enabled]').check()
+            form.locator('[name=scheduled_enabled]').check();form.locator('[name=on_way_enabled]').check();form.locator('[name=completed_enabled]').check()
+            form.locator('[name=scheduled_message]').fill('Hi {customer}, your {type} is confirmed for {date} from {time} to {end_time}.')
+            expect(form.locator('[data-preview=scheduled]')).to_contain_text('12/15/2026 from 9:00 AM to 10:00 AM')
+            expect(form.locator('[data-preview=scheduled]')).to_contain_text(server.DISPATCH_SMS_CONTACT_NOTE)
             form.locator('[name=on_way_message]').fill('Hi {customer}, our Thrift Mart team is on the way for your {type}. Thank you!')
             expect(form.locator('[data-preview=on_way]')).to_contain_text('Hi Jordan,')
             expect(form.locator('[data-preview=on_way]')).to_contain_text(server.DISPATCH_SMS_CONTACT_NOTE)
             expect(form.locator('[data-preview=completed]')).to_contain_text(server.DISPATCH_SMS_CONTACT_NOTE)
             form.locator('[data-ops-save]').click();expect(form.locator('[data-ops-status]')).to_have_text('Dispatch text settings saved.')
-            saved=f.call('dispatch-notifications/settings')[1]['settings'];assert saved['on_way_enabled'] and saved['completed_enabled']
+            saved=f.call('dispatch-notifications/settings')[1]['settings'];assert saved['scheduled_enabled'] and saved['on_way_enabled'] and saved['completed_enabled']
             presets=page.locator('#officeDispatchPresets');preset_form=presets.locator('form');expect(preset_form).to_be_visible()
             preset_form.locator('[name=preset_name]').fill('Arrival delayed')
             preset_form.locator('[name=preset_message]').fill('Hi {customer}, our team is running a little behind for your {type}. We will keep you updated.')
@@ -111,6 +114,24 @@ def run():
             page.locator('.dispatchChooseText').click();expect(dialog).to_contain_text('No presets have been added');expect(dialog.locator('[data-review]')).to_be_disabled();expect(dialog.locator('option[value=custom]')).to_have_count(0);dialog.locator('[data-close]').click()
             # Ordinary phone calls remain available and do not trigger an automated call.
             expect(page.locator('[data-appointment] a[href^="tel:"]')).to_have_attribute('href','tel:2285550100')
+            # Approving a pending request queues one confirmation, with a manual
+            # resend available in the existing reviewed-message picker.
+            f.call('admin/permissions',dict(name='Employee',can_create=False,see_requests=True))
+            requester=f.client('r');f.call('login',dict(name='Employee',password='testpassword'),requester)
+            assert f.call('save',dict(type='Delivery',customer='Casey confirmation preview',status='Requested'),requester)[0]==200
+            request=f.call('state')[1]['requests'][0]
+            assert f.call('save',dict(request,phone='2285550100',address='Sample address',items='Preview only',vehicle='White truck',start=day+'T13:00',end=day+'T14:00',status='Scheduled'))[0]==200
+            assert server.dispatch_sms_process_one();assert sender.send.call_count==5
+            page.evaluate('refresh()')
+            card=page.locator('[data-appointment="'+request['id']+'"]')
+            expect(card.locator('.dispatchTextSummary')).to_contain_text('Confirmation text: Accepted by texting service')
+            card.locator('[data-toggle-appointment]').click();card.locator('.dispatchChooseText').click()
+            dialog.locator('select').select_option('scheduled');dialog.locator('[data-review]').click()
+            expect(dialog.locator('h2')).to_have_text('Text Appointment Confirmation')
+            expect(dialog.locator('blockquote')).to_contain_text('from 1:00 PM to 2:00 PM')
+            expect(dialog.locator('[data-send]')).to_have_text('Yes, resend message')
+            page.screenshot(path=str(out/'appointment-confirmation-mobile.png'))
+            dialog.locator('[data-close]').click();assert sender.send.call_count==5
             assert not errors,errors
             browser.close()
     finally:f.close()

@@ -1,26 +1,31 @@
-# CoastYouth Retail OFFICE Settings & Receipt Management — v0.76.0
+# CoastYouth Retail STORE OPS Access & Appointment Texts — v0.77.0
 
-OFFICE employee and role settings use the current OFFICE theme. The obsolete embedded Operations security page route has been removed. Cards, settings search, and employee shortcuts open the same native OFFICE editors, with the existing Save/Discard controls and permissions.
+STORE OPS now opens to staff PIN sign-in, offers sign-out at the bottom of each signed-in page, and uses OFFICE-configured starting pages and role page access. Dispatch can send a configurable confirmation text once a request is approved and scheduled.
 
-## Receipt management
+## STORE OPS login and navigation
 
-- Authorized staff now see **Manage** beside **View** on every submitted receipt, including receipts originally uploaded under a single category.
-- The popup shows the original receipt above the category editor. Use Zoom in, Zoom out, Fit receipt, or drag the preview to inspect it. PDF pages remain available, and Save copy and Print receipt keep the original attachment.
-- Add or remove category/code line items below, enter pre-tax amounts, and choose whether each line needs tax. New lines include tax by default at the existing editable 7.000% default rate.
-- Totals show the amount allocated and what remains. Over-allocation is rejected; partial allocations can be saved. Save remains visible while scrolling through lines.
-- For an older receipt with no recorded total, enter the printed total explicitly. It is recorded only with a successful allocation save and an audit entry. Existing recorded totals and original receipt categories/files are retained.
-- Allocation revisions, permission checks, unsaved-change warnings, retry protection and concurrent-edit checks remain in place.
+- Sign in with the existing 4- or 6-digit staff PIN using the touch keypad, or switch to username and password. Existing secure-connection requirements and failed-login limits remain in place.
+- A bottom **Sign out** button is available throughout the signed-in application, including the starting-page chooser. Unsaved work prompts before discarding; active saves and uploads must finish first. Signing out does not clock the employee out.
+- In OFFICE → Staff → Employee profiles & access → **STORE OPS start**, choose an employee's default page and whether they may choose their starting page.
+- In OFFICE → Staff → Roles & permissions, select the **STORE OPS pages** available to each role: Dispatch, Paging, Receipts & Accounting, Dashboard, Employee Home, Communications Hub, and Settings. Existing action permissions still govern what users can do within those pages.
+- Existing roles retain their current page access until edited. Administrators retain all pages. An unavailable starting page falls back to an allowed page; users assigned no pages can still sign out.
 
-## Installation
+## Appointment confirmation texts
 
-Operations Server / Server Admin / Computer Setup: **0.76.0**. The all-in-one includes DESK **1.27.0**, OFFICE **1.23.0** and STORE OPS **1.10.0**. Their native desktop versions are unchanged because the Operations server supplies these settings and receipt screens.
+- In OFFICE → Store Ops Settings → **Dispatch notifications**, review the new **Appointment confirmation** message and enable **Send automatically**. This new switch starts off; existing on-the-way and thank-you settings remain unchanged.
+- When staff approve a pending pickup or delivery request and save it as Scheduled or Confirmed with a valid time window, one confirmation is queued through the existing Mobiz connection. Past appointments are not texted by installing or enabling this update.
+- Templates support `{customer}`, `{type}`, `{date}`, `{time}`, and `{end_time}`. Dates and times use the appointment's store-local schedule. Store contact instructions remain appended.
+- Subsequent edits and repeated status changes do not automatically send another confirmation. **Text customer… → Appointment confirmation** allows a reviewed manual send, including an explicit resend warning when a confirmation was previously accepted or its outcome is uncertain.
+- If the appointment time or phone number changes while a message is waiting, that stale message is not sent. Missing phone numbers or texting failures do not undo the approved appointment. Acceptance status and timestamp appear in the reservation's message history.
 
-**Update the actual Operations server to 0.76.0**, keeping its existing installation and data folders, then fully close and reopen OFFICE. Updating only the OFFICE desktop launcher does not update these server-supplied pages. Computers already running the listed desktop versions do not need a separate desktop reinstall for these changes.
+## Installation and data preservation
 
-Existing sales, reports, timecards, open punches and breaks, reservations, attachments, receipts, allocations, employee identifiers, roles, permissions, terminal registrations and texting history are preserved. No schema migration or automatic rewrite of old receipt totals is introduced. Onboarding remains separate and Clover card payments remain disabled. Publishing does not install or restart the live server.
+Operations Server / Server Admin / Computer Setup: **0.77.0**. The all-in-one includes DESK **1.27.0**, OFFICE **1.23.0**, and STORE OPS **1.10.0**; their desktop launcher versions are unchanged because the Operations server supplies these screens and functions.
 
-## Verification
+**Update the actual Operations server to 0.77.0**, retaining its existing installation and data folders, then fully close and reopen OFFICE and STORE OPS. Computers already running the listed desktop versions do not need a separate launcher reinstall for these server-supplied changes. Publishing does not install or restart the live server.
 
-Release checks cover packaged employee/role navigation, desktop/mobile themes, authorized receipt saves and original downloads/printing, and a populated v0.75.1 upgrade with backup, repeated startup and rollback. Windows installer checks verify that upgrading retains customer files. Checks use isolated sample data and do not send live texts.
+Migrations only add settings and confirmation context tables. Existing sales, reports, timecards, open punches and breaks, reservations, attachments, receipts, allocations, employee identifiers, roles, permissions, terminal registrations, Mobiz credentials and message history are retained. Onboarding remains separate and Clover card payments remain disabled.
 
-This release continues the previously authorized unsigned release approach while Microsoft publisher signing is pending. The exception applies only to v0.76.0. Windows protection settings should remain enabled.
+Release verification covers PIN/password sign-in, role navigation, default-page settings, mobile/desktop message previews, approval and duplicate safeguards, manual resend, and a populated v0.76.0 upgrade with backup, repeated startup and rollback. Tests use isolated data and fake texting services.
+
+This release continues the previously authorized unsigned approach while Microsoft publisher signing is pending. The exception applies only to v0.77.0. Windows protection settings should remain enabled.
