@@ -6179,12 +6179,12 @@ def section_options(u):
     if has_permission(u,'send_pages') or has_permission(u,'receive_pages'): options.append({'id':'paging','label':'Store Associate Paging'})
     options.append({'id':'receipts','label':'Receipts & Accounting'})
     options.append({'id':'print','label':'Dashboard'})
-    options.append({'id':'workforce','label':'Employee Home'})
+    options.append({'id':'workforce','label':'Time & Schedule'})
     options.extend([{'id':'comms','label':'Communications Hub'},{'id':'settings','label':'Settings'}])
     return [o for o in options if u.get('admin') or o['id'] in u.get('ops_pages',OPS_PAGES)]
 
 OPS_PAGES={'dispatch':'Dispatch','paging':'Store Associate Paging','receipts':'Receipts & Accounting',
-           'print':'Dashboard','workforce':'Employee Home','comms':'Communications Hub','settings':'Settings'}
+           'print':'Dashboard','workforce':'Time & Schedule','comms':'Communications Hub','settings':'Settings'}
 
 def ops_role_pages(c,ident):
     row=c.execute('SELECT pages FROM ops_role_pages WHERE role_id=?',(ident,)).fetchone()

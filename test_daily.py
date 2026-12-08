@@ -12,7 +12,7 @@ def run():
   with sync_playwright() as p:
    b=p.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'));page=b.new_page(viewport={'width':390,'height':844},reduced_motion='reduce')
    page.goto(f'http://127.0.0.1:{F.port}');password_login_page(page).locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
-   expect(page.locator('#sectionChooser')).to_be_visible();assert page.locator('#sectionChoices label').all_text_contents()==['Thrift Mart Dispatch','Store Associate Paging','Receipts & Accounting','Dashboard','Employee Home','Communications Hub','Settings']
+   expect(page.locator('#sectionChooser')).to_be_visible();assert page.locator('#sectionChoices label').all_text_contents()==['Thrift Mart Dispatch','Store Associate Paging','Receipts & Accounting','Dashboard','Time & Schedule','Communications Hub','Settings']
    page.locator('[name=section][value=receipts]').check();page.locator('#sectionChooserForm button').click();expect(page.locator('#sectionChooser')).to_be_hidden();page.reload();expect(page.locator('#receipts')).to_be_visible();expect(page.locator('#sectionChooser')).to_be_hidden()
    with sqlite3.connect(Path(F.tmp.name)/'schedule.db') as c:c.execute("UPDATE landing_preferences SET chosen_on=?",((dt.date.today()-dt.timedelta(days=1)).isoformat(),))
    c.close()

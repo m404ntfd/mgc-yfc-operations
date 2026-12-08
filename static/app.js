@@ -1520,7 +1520,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) comm
 const workMenu = document.createElement('button');
 workMenu.type = 'button';
 workMenu.id = 'workforceSection';
-workMenu.textContent = 'Employee Home';
+workMenu.textContent = 'Time & Schedule';
 $('commsSection').after(workMenu);
 const workPanel = document.createElement('section');
 workPanel.id = 'workforce';
@@ -1878,7 +1878,7 @@ function workOpen(quick=false,view='home'){
  workMessaging=false;
  workPanel.querySelector('.workTabs').hidden=quick;
  $('workQuickBack').hidden=!quick;
- setSectionHeader(quick?'Time Clock':'Employee Home','workforce');
+ setSectionHeader(quick?'Time Clock':'Time & Schedule','workforce');
  workWeek='';
  workPayrollReset();
  workData=null;
