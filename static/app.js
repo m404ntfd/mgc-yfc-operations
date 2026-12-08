@@ -194,7 +194,7 @@ function showSignIn(){
  document.body.classList.remove('settingsView');
  setSectionHeader('Sign in','signin');
  $('auth').hidden=false;
- $('login').elements.name.focus();
+ if(window.opsLoginMode)window.opsLoginMode(true);else $('login').elements.name.focus();
 }
 async function boot(){try{const s=await api('session');if(location.hash==='#login'){if(s.user){await api('logout',{pushDevice:commPushId()});s.user=null;}history.replaceState(null,'',location.pathname+location.search);}setup=s.setup;user=s.user;window.opsLoginMode?.();if(user){if($('toast').querySelector('button'))$('toast').hidden=true;const pref=await api('account/appearance');window.appAppearance.set(pref.mode);$('appearanceMode').value=pref.mode;}lockRepository();if(!user){if(typeof stopPaging==='function')stopPaging();$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('sectionChooser').close();expandedAppointments.clear();$('requestsList').hidden=true;}updateSignedInUser();$('authTitle').textContent=setup?'Set up your store':'Welcome back';$('authHelp').textContent=setup?(s.local?'Create the administrator account. Then add your vehicles and employees.':'Open http://localhost:8080 on the server computer to create the first account.'):'Sign in to your operations workspace.';$('auth').hidden=!!user;$('app').hidden=!user;$('connection').textContent=user?'Connected to store':'Store server online';if(user){$('settingsTab').hidden=false;$('serverUpdateButton').hidden=!user.admin;if(!user.admin)tab('day');if(can('view_schedule'))await refresh();else applyPermissions();clearInterval(timer);timer=setInterval(()=>{if(can('view_schedule'))refresh().catch(()=>{});},10000);if(location.hash==='#settings'){if(window.opsPageAllowed&&!window.opsPageAllowed('settings')){history.replaceState(null,'',location.pathname+location.search);await chooseLanding();return;}tab('settings');if(can('check_updates'))settingsSection(2);history.replaceState(null,'',location.pathname+location.search);}else if(location.hash==='#comms'){history.replaceState(null,'',location.pathname+location.search);if(window.opsPageAllowed&&!window.opsPageAllowed('comms'))await chooseLanding();else await commOpen();}else await chooseLanding();}}catch(e){$('connection').textContent='Server unavailable';$('offline').hidden=false;toast(e.message);}}
 async function refresh(){try{state=await api('state');user.can_create=state.permissions.can_create;user.see_requests=state.permissions.see_requests;user.grants=state.permissions.grants;user.ops_pages=state.permissions.ops_pages;renderRequests();$('connection').textContent='Connected · '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});$('offline').hidden=true;const value=$('filter').value;$('filter').innerHTML='<option value="">All vehicles</option>'+state.vehicles.map(v=>`<option>${esc(v)}</option>`).join('');$('filter').value=value;render();applyPermissions();checkUpdateNotice();$('vehicles').innerHTML=state.vehicles.map(v=>`<div class="listRow">${esc(v)}</div>`).join('')||'<p>No vehicles yet.</p>';renderUserList();}catch(e){if(e.message.includes('Schedule access required')){$('connection').textContent='Connected · schedule permission required';$('offline').hidden=true;toast('Ask an administrator to enable View schedule, search and filter in your employee permissions.');}else{$('connection').textContent='Disconnected';$('offline').hidden=false;}throw e;}}
@@ -4416,7 +4416,7 @@ onlineRequestsDialog.addEventListener('click',event=>{
   if(section==='paging'&&!can('send_pages')&&!can('receive_pages'))return false;
   return !!user.admin||(user.ops_pages||['dispatch','paging','receipts','print','workforce','comms','settings']).includes(section);
  }
- function allow(section){if(nested||available(section))return true;toast('Your role does not have access to this page. Ask an administrator to update your access in OFFICE.');return false;}
+ function allow(section){if(!user)return requireSignIn();if(nested||available(section))return true;toast('Your role does not have access to this page. Ask an administrator to update your access in OFFICE.');return false;}
  window.opsPageAllowed=allow;
  function inside(task){const previous=nested;nested=true;$('opsNoPages')?.setAttribute('hidden','');try{return task();}finally{nested=previous;}}
  const priorSection=storeSection;
@@ -4450,7 +4450,7 @@ onlineRequestsDialog.addEventListener('click',event=>{
  };
  // A user with no saved starting page can still sign out from the chooser.
  const chooserExit=document.createElement('button');chooserExit.type='button';chooserExit.textContent='Sign out';chooserExit.onclick=signOut;$('sectionChooser').append(chooserExit);
- const priorBoot=boot;boot=async function(...args){await priorBoot(...args);if(!user){method='pin';options=null;noPages.hidden=true;}loginMode(!user);navigation();};
+ const priorBoot=boot;boot=async function(...args){const wasSignedIn=!!user;if(!wasSignedIn)method='pin';await priorBoot(...args);if(!user){if(wasSignedIn)method='pin';options=null;noPages.hidden=true;}loginMode(!user);navigation();};
  new MutationObserver(()=>{loginMode();navigation();}).observe(auth,{attributes:true,attributeFilter:['hidden']});
  loginMode();navigation();
 })();

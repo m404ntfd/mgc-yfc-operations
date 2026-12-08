@@ -49,7 +49,7 @@
   if(section==='paging'&&!can('send_pages')&&!can('receive_pages'))return false;
   return !!user.admin||(user.ops_pages||['dispatch','paging','receipts','print','workforce','comms','settings']).includes(section);
  }
- function allow(section){if(nested||available(section))return true;toast('Your role does not have access to this page. Ask an administrator to update your access in OFFICE.');return false;}
+ function allow(section){if(!user)return requireSignIn();if(nested||available(section))return true;toast('Your role does not have access to this page. Ask an administrator to update your access in OFFICE.');return false;}
  window.opsPageAllowed=allow;
  function inside(task){const previous=nested;nested=true;$('opsNoPages')?.setAttribute('hidden','');try{return task();}finally{nested=previous;}}
  const priorSection=storeSection;
@@ -83,7 +83,7 @@
  };
  // A user with no saved starting page can still sign out from the chooser.
  const chooserExit=document.createElement('button');chooserExit.type='button';chooserExit.textContent='Sign out';chooserExit.onclick=signOut;$('sectionChooser').append(chooserExit);
- const priorBoot=boot;boot=async function(...args){await priorBoot(...args);if(!user){method='pin';options=null;noPages.hidden=true;}loginMode(!user);navigation();};
+ const priorBoot=boot;boot=async function(...args){const wasSignedIn=!!user;if(!wasSignedIn)method='pin';await priorBoot(...args);if(!user){if(wasSignedIn)method='pin';options=null;noPages.hidden=true;}loginMode(!user);navigation();};
  new MutationObserver(()=>{loginMode();navigation();}).observe(auth,{attributes:true,attributeFilter:['hidden']});
  loginMode();navigation();
 })();

@@ -29,6 +29,7 @@ def run():
    # Username/password fallback and bottom sign-out on every ordinary page.
    page.locator('#opsLoginSwitch').click();page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button.primary').click()
    expect(page.locator('#sectionChooser')).to_be_visible();page.locator('[name=section][value=dispatch]').check();page.locator('#sectionChooserForm button[type=submit],#sectionChooserForm button:not([type])').click()
+   expect(page.locator('#sectionChooser')).to_be_hidden()
    for section in ['dispatch','paging','receipts','print','workforce','comms','settings']:
     page.evaluate('(s)=>storeSection(s)',section);expect(page.locator('body')).to_have_attribute('data-section',section);expect(page.locator('#opsBottomSignOut')).to_be_visible()
    page.evaluate("()=>{const f=document.createElement('form');f.id='opsTestDraft';f.innerHTML='<input name=note>';document.body.append(f);}")

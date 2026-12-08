@@ -31,7 +31,7 @@ def run():
      prompt.click()
      expect(guest.locator('#receiptUpload')).to_be_hidden()
      expect(guest.locator('#currentSection')).to_have_text('Sign in')
-     expect(guest.locator('#login [name=name]')).to_be_focused()
+     expect(guest.locator('#opsStaffPin')).to_be_focused()
     guest.close()
    page=browser.new_page(viewport={'width':390,'height':844});page.on('pageerror',lambda e:errors.append(str(e)))
    page.emulate_media(reduced_motion='reduce');page.goto(f'http://127.0.0.1:{Fixture.port}')

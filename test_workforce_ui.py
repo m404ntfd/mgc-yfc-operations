@@ -30,7 +30,7 @@ def run():
                 page.on('pageerror',lambda error:errors.append(str(error)))
                 page.goto(origin)
                 expect(page.locator('#loginTimeClock')).to_be_visible()
-                sign_in=page.locator('#login button.primary').bounding_box()
+                sign_in=page.locator('#opsPinLogin button.primary').bounding_box()
                 shortcut=page.locator('#loginTimeClock').bounding_box()
                 assert (sign_in['width'],sign_in['height'])==(shortcut['width'],shortcut['height'])
                 password_login_page(page).locator('#login [name=name]').fill(name)

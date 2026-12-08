@@ -1,4 +1,4 @@
-#opsPinLogin{max-width:420px;margin:0 auto;display:grid;gap:12px}
+#opsPinLogin{width:100%;max-width:420px;margin:0 auto;display:grid;gap:12px}
 #opsPinLogin[hidden],#opsSignOutFooter[hidden]{display:none}
 #opsStaffPin{font-size:24px;letter-spacing:.3em;min-height:52px;text-align:center}
 #opsPinHelp{font-size:14px;margin:0;color:var(--rt-text,var(--text))}
@@ -8,6 +8,7 @@
 #opsLoginSwitch[hidden]{display:none}
 #opsPinLogin h2{margin:0 0 8px}
 #opsLoginSwitch~#loginTimeClock{display:flex;align-items:center;justify-content:center;min-height:48px;padding:10px 16px;border-radius:10px}
+#opsPinLogin button.primary,#opsLoginSwitch~#loginTimeClock{box-sizing:border-box;width:100%;max-width:420px;min-height:48px;padding:12px 16px;line-height:20px;margin-inline:auto}
 #opsSignOutFooter{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;max-width:1600px;margin:24px auto 0;padding:20px 24px calc(24px + env(safe-area-inset-bottom));border-top:1px solid var(--rt-border,var(--border));color:var(--rt-text,var(--text));background:var(--rt-surface,var(--panel))}
 #opsSignOutFooter button{min-height:48px;min-width:130px;margin:0}
 #opsSignOutFooter p{width:100%;margin:0}

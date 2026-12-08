@@ -4,9 +4,11 @@ def select_saved_sale(page,ident):
  page.locator('#checkoutResume').click()
 
 def password_login_page(page):
+ page.locator('#login:visible,#opsLoginSwitch:visible,#deskPasswordToggle:visible').first.wait_for(state='visible')
  for selector in ("#opsLoginSwitch","#deskPasswordToggle"):
   toggle=page.locator(selector)
   if toggle.is_visible() and not page.locator("#login").is_visible():toggle.click()
+ page.locator('#login').wait_for(state='visible')
  return page
 
 def office_setting(page, action):

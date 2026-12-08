@@ -40,7 +40,8 @@ def run():
    admin.unroute('**/api/workforce/shift')
    # Keep an employee request unfinished while the update notice arrives.
    staff.evaluate("workOpen(false,'requests')");expect(staff.locator('#workTimeOff')).to_be_visible();staff.locator('#workTimeOff').click()
-   request=staff.locator('#workRequestForm');request.locator('[name=start]').fill('2026-12-03');request.locator('[name=end]').fill('2026-12-03')
+   request_day=(server.dt.date.today()+server.dt.timedelta(days=7)).isoformat()
+   request=staff.locator('#workRequestForm');request.locator('[name=start]').fill(request_day);request.locator('[name=end]').fill(request_day)
    admin.route('**/api/update-check',lambda r:r.fulfill(json=dict(available=True,latest='99.0.0',current='0.39.2',notes='Test update')))
    admin.goto(f'http://127.0.0.1:{f.port}/office-ops-settings#updates');admin.locator('#checkUpdate').click();expect(admin.locator('#updateStatus')).to_contain_text('99.0.0')
    admin.on('dialog',lambda d:d.accept());admin.locator('#requestCoordinatedUpdate').click()
