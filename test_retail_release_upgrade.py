@@ -59,7 +59,8 @@ with sqlite3.connect(database) as c:
     c.execute("INSERT INTO comm_files VALUES(502,?)",(b'Original staff attachment',))
     c.execute("INSERT INTO comm_saved VALUES('stable-employee-id',502)")
     c.execute("INSERT INTO comm_hidden_messages VALUES('stable-employee-id',501)")
-    c.execute("INSERT INTO comm_message_deletions VALUES('stable-employee-id',501,115)")
+    if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='comm_message_deletions'").fetchone():
+        c.execute("INSERT INTO comm_message_deletions VALUES('stable-employee-id',501,115)")
     if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='retail_removed_terminals'").fetchone():
         c.execute("INSERT INTO retail_terminals VALUES('fixture-removed','Removed historical checkout','cccccccccccccccccccccccccccccccc',NULL,0,6,'Retired PC')")
         c.execute("INSERT INTO retail_removed_terminals VALUES('fixture-removed','2026-11-01T10:00:00-06:00','Existing employee',1)")
