@@ -5,6 +5,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 from test_update_coordination import CoordinatorFixture
 from test_theme_contrast import AUDIT
+from test_ui_helpers import password_login_page
 
 def run():
  f=CoordinatorFixture();servers=[];out=Path('output/preview/online-requests');out.mkdir(parents=True,exist_ok=True)
@@ -13,7 +14,7 @@ def run():
   with sync_playwright() as pw:
    browser=pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'))
    context=browser.new_context(viewport={'width':1440,'height':1050});page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-   page.goto(base+'/');page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();page.locator('#sectionChooserForm button').click()
+   page.goto(base+'/');password_login_page(page).locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();page.locator('#sectionChooserForm button').click()
    expect(page.locator('#pendingOverview')).to_contain_text('Online Requests are active')
    page.locator('[data-online-pause]').click();expect(page.locator('#onlineRequestsDialog')).to_be_visible()
    page.screenshot(path=str(out/'pause-options.png'))
