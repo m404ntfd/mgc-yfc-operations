@@ -44,6 +44,8 @@ def run():
                 # Both desktop navigation and the phone dock use the same routes.
                 direct=view if view in ('home','mine','requests','more') else 'more'
                 page.locator('nav [data-work-view="'+direct+'"]:visible').first.click()
+                if page.locator('#opsMobilePages').is_visible():
+                    page.locator('#opsMobilePages [data-tools]').click()
                 if direct!=view:
                     page.locator('[data-work-panel=more] [data-work-view="'+view+'"]').click()
             manager=open_page('Admin',1500)

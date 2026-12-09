@@ -1,3 +1,4 @@
+from test_ui_helpers import seed_legacy_test_pin
 import unittest,json,datetime as dt,time,uuid
 from unittest.mock import patch
 from test_update_coordination import CoordinatorFixture
@@ -25,14 +26,14 @@ class ExpansionTests(unittest.TestCase):
   self.assertEqual(self.f.call(self.query('dashboard'),client=other)[0],403)
   self.assertEqual(self.f.call(self.query('labor'),client=other)[0],403)
  def test_pin_logout_and_lockout(self):
-  self.post('admin/clock-pin',name='Employee',pin='654321');other=self.f.client('pin')
-  self.assertEqual(self.f.call('pos-pin-login',{'pin':'654321'},other)[0],200)
+  self.post('admin/clock-pin',name='Employee',pin='6543');other=self.f.client('pin')
+  self.assertEqual(self.f.call('pos-pin-login',{'pin':'6543'},other)[0],200)
   self.assertEqual(self.f.call('session',client=other)[1]['user']['name'],'Employee')
   self.f.call('logout',{},other);self.assertIsNone(self.f.call('session',client=other)[1]['user'])
   for _ in range(8):self.assertEqual(self.f.call('pos-pin-login',{'pin':'111111'},other)[0],403)
-  self.assertEqual(self.f.call('pos-pin-login',{'pin':'654321'},other)[0],429)
+  self.assertEqual(self.f.call('pos-pin-login',{'pin':'6543'},other)[0],429)
  def test_four_digit_pin_shared_login_and_existing_six_digit_pin(self):
-  self.post('admin/clock-pin',name='Second',pin='004299')
+  seed_legacy_test_pin('Second','004299')
   with server.connect() as c:
    legacy=tuple(c.execute('SELECT * FROM work_clock_pins').fetchone())
    account=c.execute("SELECT profile_id FROM receipt_profiles WHERE name='Employee'").fetchone()[0]
@@ -53,6 +54,7 @@ class ExpansionTests(unittest.TestCase):
    self.assertEqual(before,{t:[tuple(r) for r in c.execute('SELECT * FROM '+t+' ORDER BY rowid')] for t in tables})
  def test_four_digit_pin_validation_permissions_and_lockout(self):
   self.post('admin/clock-pin',name='Employee',pin='0042');client=self.f.client('short-pin')
+  self.assertEqual(self.f.call('admin/clock-pin',dict(name='Employee',pin='004299'))[0],400)
   for invalid in ['042','00421','0042991','04ab',' 0042','0042 ','１２３４',42,None]:
    self.assertEqual(self.f.call('admin/clock-pin',dict(name='Employee',pin=invalid))[0],400)
    self.assertEqual(self.f.call('pos-pin-login',dict(pin=invalid),client)[0],400)

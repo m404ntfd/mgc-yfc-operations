@@ -27,14 +27,17 @@ def application_work_access(c,u,app):
 
 
 def application_clock_guard(handler,c,u):
+    path=urlsplit(handler.path).path
+    # A revoked application permission must never trap an authenticated user.
+    # Authentication and the request-origin check still run before this guard.
+    if path=='/api/logout':return
     app=staff_application(handler,u)
     access=application_work_access(c,u,app)
     # Remember the authenticated surface so dropping the header cannot remove
     # the policy. Claiming OFFICE still requires actual OFFICE permissions.
     u.setdefault('application',app)
     record_connection(handler,u)['application']=app
-    path=urlsplit(handler.path).path
-    safe={'/api/session','/api/account/work-access','/api/workforce/punch','/api/logout',
+    safe={'/api/session','/api/account/work-access','/api/workforce/punch',
           '/api/account/connection','/api/account/activity','/api/account/appearance','/api/account/retail-theme',
           '/api/activity-settings','/api/connection-settings','/api/pos/kiosk-approval','/api/computers/self'}
     if access['allowed'] or path in safe or path.startswith(('/api/update-flow','/api/pos-update/','/api/ops-update/','/api/office-update/')):

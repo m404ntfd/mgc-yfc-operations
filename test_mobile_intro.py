@@ -6,6 +6,7 @@ def run():
  F.setUpClass()
  try:
   F.call('setup',{'name':'Admin','password':'testpassword'})
+  assert F.call('mobile-settings',{'revision':0,'intro_enabled':True})[0]==200
   with sync_playwright() as p:
    b=p.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'))
    for webm in (False,True):

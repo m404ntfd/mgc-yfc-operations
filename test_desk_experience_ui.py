@@ -37,7 +37,7 @@ try:
   p.locator('#posDiscard').tap();expect(p.locator('[data-cancel-reason]')).to_have_count(len(settings['reasons']));p.screenshot(path=str(out/'DESK-Cancel-Reasons.png'));p.locator('[data-cancel-reason]').first.tap();p.wait_for_function('()=>!posCurrent')
   p.locator('#navSales').tap();p.locator('#trainingConfirm').tap();expect(p.locator('#deskTrainingBanner')).to_be_visible();product(0).tap();expect(p.locator('#posCart')).to_contain_text('Hardback book');settle();assert p.locator('#posPayNow').evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(173, 23, 53)';p.screenshot(path=str(out/'DESK-Training-1920.png'))
   # The scheduled warning also fits the register while a practice sale remains saved.
-  warning=ctx.new_page();warning.add_init_script("sessionStorage.setItem('yfc-pos-selected:Admin',"+json.dumps(p.evaluate('posCurrent.id'))+");");warning.route('**/api/maintenance',lambda route:route.fulfill(json={'time':'2026-11-15T03:55:00-06:00'}));warning.goto(origin+'/pos?kiosk=1');expect(warning.locator('#serverMaintenanceBanner')).to_be_visible();expect(warning.locator('#posCart')).to_contain_text('Hardback book');warning.screenshot(path=str(out/'DESK-Overnight-Warning.png'));box=warning.locator('#posPayNow').bounding_box();assert box and box['y']+box['height']<=1080,box;warning.close()
+  warning=ctx.new_page();warning.add_init_script("sessionStorage.setItem('yfc-pos-selected:Admin',"+json.dumps(p.evaluate('posCurrent.id'))+");");warning.route('**/api/maintenance',lambda route:route.fulfill(json={'time':'2026-11-15T03:55:00-06:00'}));warning.goto(origin+'/pos?kiosk=1');expect(warning.locator('#serverMaintenanceBanner')).to_be_visible();expect(warning.locator('#posCart')).to_contain_text('Hardback book');expect(warning.locator('#posPayNow')).to_be_visible();warning.screenshot(path=str(out/'DESK-Overnight-Warning.png'));box=warning.locator('#posPayNow').bounding_box();assert box and box['y']+box['height']<=1080,box;warning.close()
   # Bottom-right payment button must remain reachable at 1080p with update notices.
   box=p.locator('#posPayNow').bounding_box();assert box and box['y']+box['height']<=1080,box
   open_checkout(p,touch=True);p.locator('[data-tender=exact]').tap();p.locator('#checkoutComplete').tap();p.wait_for_function('()=>!receiptPrintBusy&&printCalls.length===1');assert p.evaluate('printCalls[0].automatic')
@@ -56,7 +56,9 @@ try:
   p.evaluate('()=>{window.pywebview.api.receipt_print=async(p,s,a)=>{printCalls.push({printer:p,sale:s,automatic:a});return {ok:true}}}');p.locator('#posPrintLast').tap();p.wait_for_function('()=>!receiptPrintBusy&&printCalls.length===2');assert p.evaluate('printCalls[1].automatic') is False
 
   p.goto(origin+'/office');p.wait_for_function('()=>!!user');p.evaluate('officeAction("computer-updates")');expect(p.locator('#computerRows')).to_contain_text('1.18.0');expect(p.locator('#computerRollout')).to_have_count(0);p.screenshot(path=str(out/'OFFICE-Installed-Versions.png'));p.locator('dialog[open] .flowClose').tap();p.evaluate('officeAction("training-report")');expect(p.locator('#trainingReportRows')).to_contain_text('2 practice transactions');p.screenshot(path=str(out/'OFFICE-Training-Report.png'));assert not errors,errors
-  assert f.call('admin/clock-pin',{'name':'Admin','pin':'654321'})[0]==200
-  ctx.clear_cookies();p.goto(origin+'/pos?kiosk=1');expect(p.locator('#deskPinForm [name=pin]')).to_be_focused();p.locator('#deskPinForm [name=pin]').fill('654321');p.locator('#deskPinForm [name=pin]').press('Enter');expect(p.locator('#auth')).to_be_hidden();b.close()
+  assert f.call('admin/clock-pin',{'name':'Admin','pin':'6543'})[0]==200
+  ctx.clear_cookies();p.goto(origin+'/pos?kiosk=1');expect(p.locator('#deskPinForm [name=pin]')).to_be_focused();
+  for digit in '6543':p.locator('.deskKeypad').get_by_role('button',name=digit,exact=True).tap()
+  expect(p.locator('#auth')).to_be_hidden();b.close()
 finally:f.close()
 print('PASS: touch cents, cancellation list, training isolation, printer routing, popup menus and inventory previews')

@@ -19,7 +19,7 @@ try:
     post('terminal-save', name='Sample Touch Register', device='a'*32, enabled=True)
     assert f.call('computers/self', info)[0] == 200
     assert f.call('computers/register', dict(id='c'*32, revision=0, name='Sample Touch Register', role='pos', app='pos', device='a'*32))[0] == 200
-    assert f.call('admin/clock-pin', dict(name='Admin', pin='654321'))[0] == 200
+    assert f.call('admin/clock-pin', dict(name='Admin', pin='6543'))[0] == 200
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM') or None)
         ctx = browser.new_context(viewport={'width':1920,'height':1080}, has_touch=True, reduced_motion='reduce')
@@ -29,9 +29,10 @@ try:
         p.goto(origin+'/pos?kiosk=1')
         pin = p.locator('#deskPinForm [name=pin]')
         expect(pin).to_be_focused()
-        p.wait_for_function('nativeFocusCalls > 0')
+        # Touch PIN entry must not request the native on-screen keyboard.
+        assert p.evaluate('nativeFocusCalls')==0
         # No click, fill(), or locator.press() that could focus the input for us.
-        p.keyboard.type('654321');expect(pin).to_have_value('654321');p.keyboard.press('Enter')
+        p.keyboard.type('6543')
         expect(p.locator('#posRoot')).to_be_visible()
         # Signed-in session polling cannot open a modal over the cashier's work.
         assert p.evaluate('''async()=>{
@@ -72,7 +73,7 @@ try:
         p.keyboard.press('Escape')
         # Session expiry restores PIN input without mouse selection.
         ctx.clear_cookies();p.reload();expect(pin).to_be_focused()
-        pin.evaluate('(e)=>e.blur()');p.keyboard.type('000000');p.keyboard.press('Enter')
+        pin.evaluate('(e)=>e.blur()');p.keyboard.type('0000')
         expect(p.locator('#deskPinError')).not_to_be_empty();expect(pin).to_be_focused()
         p.locator('#deskPasswordToggle').click();p.keyboard.type('Ad')
         p.evaluate('window.dispatchEvent(new Event("pywebviewready"));window.dispatchEvent(new Event("focus"))')
@@ -83,7 +84,7 @@ try:
         p.keyboard.type('123');expect(p.locator('#focusFixture input')).to_have_value('123');expect(pin).to_have_value('')
         p.evaluate('document.getElementById("focusFixture").remove();window.dispatchEvent(new Event("focus"))');expect(pin).to_be_focused()
         p.locator('#deskPinForm .deskKeypad button').filter(has_text='6').click()
-        p.keyboard.type('54321');expect(pin).to_have_value('654321');p.keyboard.press('Enter');expect(p.locator('#posRoot')).to_be_visible()
+        p.keyboard.type('543');expect(p.locator('#posRoot')).to_be_visible()
         assert not errors,errors
         browser.close()
 finally:

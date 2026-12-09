@@ -19,7 +19,7 @@
  switcher.onclick=()=>{if(submitting)return;method=method==='pin'?'password':'pin';pinForm.reset();passwordForm.reset();$('authError').textContent=$('opsPinError').textContent='';loginMode(true);};
  for(const key of ['1','2','3','4','5','6','7','8','9','Clear','0','⌫']){
   const button=document.createElement('button');button.type='button';button.textContent=key;if(key==='⌫')button.setAttribute('aria-label','Delete last digit');
-  button.onclick=()=>{const field=pinForm.elements.pin;if(key==='Clear')field.value='';else if(key==='⌫')field.value=field.value.slice(0,-1);else if(field.value.length<6)field.value+=key;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();};pinForm.querySelector('.opsPinKeys').append(button);
+  button.onclick=()=>{const field=pinForm.elements.pin;if(key==='Clear')field.value='';else if(key==='⌫')field.value=field.value.slice(0,-1);else if(field.value.length<(window.PinKeypad?.length(field)||4))field.value+=key;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();};pinForm.querySelector('.opsPinKeys').append(button);
  }
  pinForm.onsubmit=async event=>{
   event.preventDefault();if(submitting)return;if(!/^(?:[0-9]{4}|[0-9]{6})$/.test(pinForm.elements.pin.value)){$('opsPinError').textContent='Enter your 4- or 6-digit staff PIN.';return;}submitting=true;$('opsPinError').textContent='';
@@ -52,6 +52,7 @@
  }
  function allow(section){if(!user)return requireSignIn();if(nested||available(section))return true;toast('Your role does not have access to this page. Ask an administrator to update your access in OFFICE.');return false;}
  window.opsPageAllowed=allow;
+ window.opsAvailablePages=()=>options?.options||[['dispatch','Dispatch'],['workforce','Time & Schedule'],['comms','Communications'],['receipts','Receipts & Accounting'],['print','Dashboard'],['paging','Paging'],['settings','Settings']].filter(([id])=>available(id)).map(([id,label])=>({id,label}));
  function inside(task){const previous=nested;nested=true;$('opsNoPages')?.setAttribute('hidden','');try{return task();}finally{nested=previous;}}
  const priorSection=storeSection;
  storeSection=function(section){section=section===true?'paging':section===false?'dispatch':section;if(!allow(section))return;if(section==='comms')return commOpen();if(section==='settings')return inside(()=>{priorSection('dispatch');tab('settings');});return inside(()=>priorSection(section));};
@@ -65,6 +66,7 @@
   $('appearanceMenu').hidden=$('settingsTab').hidden=!available('settings');
   $('chooseStartSection').hidden=!user||options?.allow_choice===false||!options?.options.length;
   footer.hidden=!user||!auth.hidden;footer.querySelector('[data-ops-signed-in]').textContent=user?'Signed in as '+user.name:'';
+  window.syncOpsMobileDock?.();
  }
  const beforePermissions=applyPermissions;applyPermissions=function(...args){const result=beforePermissions(...args);navigation();return result;};
  const beforeSignedIn=updateSignedInUser;updateSignedInUser=function(...args){const result=beforeSignedIn(...args);navigation();return result;};

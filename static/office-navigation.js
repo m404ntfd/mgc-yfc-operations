@@ -14,7 +14,7 @@ const officeNavigationSections=[
 ];
 const officeStoreSections=new Set(['products','sales','store']);
 const officeNavigationGroups=[
- {section:'ops-settings',id:'ops-administration',title:'Administration',description:'These settings apply to the shared Operations server and all stores.',actions:['ops-page-colors','ops-backups','ops-updates','ops-recent-changes','ops-jobs','ops-receipts']},
+ {section:'ops-settings',id:'ops-administration',title:'Administration',description:'These settings apply to the shared Operations server and all stores.',actions:['ops-page-colors','ops-mobile','ops-backups','ops-updates','ops-recent-changes','ops-jobs','ops-receipts']},
  {section:'ops-settings',id:'ops-dispatch',title:'Dispatch',description:'Pickup and delivery vehicles and customer notifications.',actions:['ops-vehicles','ops-notifications']},
  {section:'accounting',id:'receipts',title:'Receipts & Accounting',description:'Use the shared Operations receipt records and accounting tools.',actions:['receipt-all','receipt-accounting']},
  {section:"giving",id:"giving",title:"Donor management",description:"Keep ministry giving separate from store sales.",actions:["giving-workspace"]},
@@ -59,6 +59,7 @@ function officeMenuCards(){
 }
 if(officeMode){
  const opsCards=[
+  ['mobile','Mobile experience','Mobile splash video and sign-in presentation.',['admin']],
   ['page-colors','Page colors','Header and background colors for Operations pages.',['admin']],
   ['backups','Backups','Shared server backups, archive and recovery settings.',['backup_settings','create_backups']],
   ['updates','Server updates','Check and coordinate updates to the Operations server.',['check_updates','configure_updates','install_updates']],

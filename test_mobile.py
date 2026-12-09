@@ -146,6 +146,7 @@ def run():
                 password_login_page(employee).locator('#login [name=name]').fill('Alex')
                 employee.locator('#login [name=password]').fill('testpassword')
                 employee.locator('#login button').click()
+                employee.locator('[data-work-access-in]').click()
                 employee.locator('#sectionChooserForm button').click()
                 expect(employee.locator('#jobs')).to_contain_text('Phone customer')
                 expect(employee.locator('#settingsTab')).to_be_visible()  # Appearance is available to every user.

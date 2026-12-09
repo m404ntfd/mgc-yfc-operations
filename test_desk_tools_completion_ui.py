@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """Touch tools, permitted account management and receipt completion on isolated data."""
 import json, os, uuid
 from pathlib import Path
@@ -59,6 +60,7 @@ try:
   # Ordinary browser / STORE OPS contexts never get DESK's return or exit bar.
   ordinary=b.new_context();q=ordinary.new_page();q.goto(origin+'/');expect(q.locator('.posNativeToolbar')).to_have_count(0)
   assert f.call('admin/permissions',dict(name='Employee',grants={'use_pos':True,'use_store_credit':True,'view_schedule':False,'view_pos_sales':False,'manage_store_credit':False},can_create=False,see_requests=False))[0]==200
+  clock_in_test_user(f.call,'Employee')
   ordinary.request.post(origin+'/api/login',data={'name':'Employee','password':'testpassword'},headers={'X-Dispatch':'1'});q.goto(origin+'/pos');q.locator('#thriftTools').click();expect(q.locator('#deskThriftDispatch')).to_be_hidden();expect(q.locator('#deskThriftSold')).to_be_hidden();q.keyboard.press('Escape');q.locator('#deskCreditToggle').click();q.locator('#creditOpen').click();expect(q.locator('#creditCreateDetails')).to_be_hidden();q.locator('[data-credit]').first.click();expect(q.locator('#creditAdjust')).to_be_hidden()
   assert not errors,errors;b.close()
 finally:

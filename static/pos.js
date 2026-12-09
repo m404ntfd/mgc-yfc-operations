@@ -848,11 +848,12 @@ function retailReportCenter(root,mode='sales'){
 // BEGIN OFFICE EXPANSION
 // Shared directory editing and report navigation.
 if(!officeMode){
- const pin=document.createElement('form');pin.id='deskPinForm';pin.innerHTML='<h2>Staff PIN sign-in</h2><p>Enter your four-digit staff PIN. Existing six-digit PINs also work. Your PIN is managed in OFFICE and shared with Time Clock.</p><label>PIN<input name="pin" type="password" inputmode="none" readonly pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" autocomplete="off" required></label><div class="deskKeypad"></div><button class="primary">Sign in</button><button type="button" id="deskPasswordToggle">Username & password</button><p id="deskPinError" role="alert"></p>';$('login').before(pin);$('login').hidden=true;
- for(const n of ['1','2','3','4','5','6','7','8','9','Clear','0','⌫']){const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>{const input=pin.elements.pin;input.value=n==='Clear'?'':n==='⌫'?input.value.slice(0,-1):(input.value+n).slice(0,6);};pin.querySelector('.deskKeypad').append(b);}
+ const pin=document.createElement('form');pin.id='deskPinForm';pin.innerHTML='<h2>Staff PIN sign-in</h2><p>Enter your four-digit staff PIN. Your PIN is managed in OFFICE and shared with Time Clock.</p><label>PIN<input name="pin" type="password" inputmode="none" readonly pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" autocomplete="off" required></label><div class="deskKeypad"></div><button class="primary">Sign in</button><button type="button" id="deskPasswordToggle">Username & password</button><p id="deskPinError" role="alert"></p>';$('login').before(pin);$('login').hidden=true;
+ for(const n of ['1','2','3','4','5','6','7','8','9','Clear','0','⌫']){const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>{const input=pin.elements.pin;input.value=n==='Clear'?'':n==='⌫'?input.value.slice(0,-1):(input.value+n).slice(0,window.PinKeypad?.length(input)||4);input.dispatchEvent(new Event('input',{bubbles:true}));};pin.querySelector('.deskKeypad').append(b);}
  $('deskPasswordToggle').onclick=()=>{$('login').hidden=!$('login').hidden;if($('login').hidden)restorePinFocus();else $('login').elements.name.focus();};
- pin.onsubmit=async e=>{e.preventDefault();if(!/^(?:[0-9]{4}|[0-9]{6})$/.test(pin.elements.pin.value)){$('deskPinError').textContent='Enter your 4- or 6-digit staff PIN.';return;}try{await api('pos-pin-login',{pin:pin.elements.pin.value});pin.reset();$('deskPinError').textContent='';await boot();}catch(e){pin.reset();pin.elements.pin.focus();$('deskPinError').textContent=e.message;}};
- const previousBoot=boot;boot=async function(){await previousBoot();if(!user){$('login').hidden=true;pin.reset();restorePinFocus();}};
+ let pinBusy=false;
+ pin.onsubmit=async e=>{e.preventDefault();if(pinBusy)return;if(!/^(?:[0-9]{4}|[0-9]{6})$/.test(pin.elements.pin.value)){$('deskPinError').textContent='Enter your 4- or 6-digit staff PIN.';return;}pinBusy=true;for(const control of pin.elements)control.disabled=true;try{await api('pos-pin-login',{pin:pin.elements.pin.value});pin.reset();$('deskPinError').textContent='';await boot();}catch(e){pin.reset();pin.elements.pin.focus();$('deskPinError').textContent=e.message;}finally{pinBusy=false;for(const control of pin.elements)control.disabled=false;if(!user)pin.elements.pin.focus();}};
+ const previousBoot=boot;boot=async function(){await previousBoot();if(!user){$('login').hidden=true;pin.reset();window.PinKeypad?.reset(pin.elements.pin);restorePinFocus();}};
  window.deskPinReady=()=>!user&&!$('auth').hidden&&$('login').hidden&&pin.getClientRects().length>0&&!document.querySelector('dialog[open]');
  window.focusDeskPin=()=>{if(window.deskPinReady())pin.elements.pin.focus({preventScroll:true});};
  let nativePinFocusPending=false;
@@ -896,7 +897,7 @@ officeAction=async function(action){
 const previousOfficeHome=officeHome;officeHome=function(...args){if($('officeExpansion'))$('officeExpansion').hidden=true;return previousOfficeHome(...args);};
 const priorOfficeUsers=officeLoadUsers;officeLoadUsers=async function(){await priorOfficeUsers();for(const row of $('officeUserRows').rows){const name=row.cells[0].textContent;const b=document.createElement('button');b.textContent='Edit user';b.onclick=()=>officeEditUser(name);row.insertCell().append(b);}};
 async function officeEditUser(name){
- const d=flowModal('Edit user · '+name,`<nav class="flowTabs">${['Properties','Role','Personal','User view'].map((s,i)=>`<button data-user-pane="${i}">${s}</button>`).join('')}</nav><section data-pane="0"><h3>Properties</h3><div class="officeProfileFields"><label>System name<input value="${esc(name)}" readonly></label><p>Shared account in Operations, DESK and OFFICE.</p></div><form id="officePasswordReset"><h3>Reset password</h3><label>New password<input name="password" type="password" minlength="4" maxlength="256" required></label><label>Confirm password<input name="confirm" type="password" required></label><button>Change password</button></form><form id="officeStaffPin"><h3>Staff PIN</h3><p>Used for DESK and Time Clock. PIN access requires the secure staff address.</p><label>New PIN (4 or 6 digits)<input name="pin" type="password" inputmode="numeric" pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" required></label><button>Set PIN</button><button type="button" id="officePinClear">Clear PIN</button></form></section><section data-pane="1" hidden><h3>Shared role</h3><form id="officeEditRole"><label>Role<select name="role_id">${(officeRoleData?.roles||[]).map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></label><button>Save role</button></form><p>Role permissions apply across all applications.</p></section><section data-pane="2" hidden><form id="officePersonal"><h3>Personal</h3>${[['username','Login user name'],['first','First name'],['middle','Middle name'],['last','Last name']].map(([k,label])=>`<label>${label}<input name="${k}" maxlength="80" ${k==='username'?'required':''}></label>`).join('')}<button>Save personal details</button></form></section><section data-pane="3" hidden><h3>User view</h3><p id="officeAccessSummary">${esc(officeRoleData?.roles.find(r=>r.id===officeRoleData?.assignments?.[name])?.name||'Individual access or administrator')}</p><p>Access is controlled by the shared role and existing Operations permissions.</p></section><p id="officeUserSaveStatus" role="status"></p>`);
+ const d=flowModal('Edit user · '+name,`<nav class="flowTabs">${['Properties','Role','Personal','User view'].map((s,i)=>`<button data-user-pane="${i}">${s}</button>`).join('')}</nav><section data-pane="0"><h3>Properties</h3><div class="officeProfileFields"><label>System name<input value="${esc(name)}" readonly></label><p>Shared account in Operations, DESK and OFFICE.</p></div><form id="officePasswordReset"><h3>Reset password</h3><label>New password<input name="password" type="password" minlength="4" maxlength="256" required></label><label>Confirm password<input name="confirm" type="password" required></label><button>Change password</button></form><form id="officeStaffPin"><h3>Staff PIN</h3><p>Used for DESK and Time Clock. PIN access requires the secure staff address.</p><label>New PIN (4 digits)<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label><button>Set PIN</button><button type="button" id="officePinClear">Clear PIN</button></form></section><section data-pane="1" hidden><h3>Shared role</h3><form id="officeEditRole"><label>Role<select name="role_id">${(officeRoleData?.roles||[]).map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></label><button>Save role</button></form><p>Role permissions apply across all applications.</p></section><section data-pane="2" hidden><form id="officePersonal"><h3>Personal</h3>${[['username','Login user name'],['first','First name'],['middle','Middle name'],['last','Last name']].map(([k,label])=>`<label>${label}<input name="${k}" maxlength="80" ${k==='username'?'required':''}></label>`).join('')}<button>Save personal details</button></form></section><section data-pane="3" hidden><h3>User view</h3><p id="officeAccessSummary">${esc(officeRoleData?.roles.find(r=>r.id===officeRoleData?.assignments?.[name])?.name||'Individual access or administrator')}</p><p>Access is controlled by the shared role and existing Operations permissions.</p></section><p id="officeUserSaveStatus" role="status"></p>`);
  d.classList.add('officeUserWizard');d.onclick=e=>{const b=e.target.closest('[data-user-pane]');if(b){d.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==b.dataset.userPane);d.querySelectorAll('[data-user-pane]').forEach(p=>p.setAttribute('aria-pressed',p===b));}};
  const save=async(path,body,form)=>{try{await api(path,{name,...body});changedForms.delete(form);$('officeUserSaveStatus').textContent='Saved to the shared user directory.';return true;}catch(e){$('officeUserSaveStatus').textContent=e.message;return false;}};
  $('officePasswordReset').hidden=!can('reset_passwords');$('officeStaffPin').hidden=!can('reset_passwords');$('officeEditRole').hidden=!can('manage_users');$('officePersonal').hidden=!can('rename_users');
@@ -1717,7 +1718,7 @@ const officeNavigationSections=[
 ];
 const officeStoreSections=new Set(['products','sales','store']);
 const officeNavigationGroups=[
- {section:'ops-settings',id:'ops-administration',title:'Administration',description:'These settings apply to the shared Operations server and all stores.',actions:['ops-page-colors','ops-backups','ops-updates','ops-recent-changes','ops-jobs','ops-receipts']},
+ {section:'ops-settings',id:'ops-administration',title:'Administration',description:'These settings apply to the shared Operations server and all stores.',actions:['ops-page-colors','ops-mobile','ops-backups','ops-updates','ops-recent-changes','ops-jobs','ops-receipts']},
  {section:'ops-settings',id:'ops-dispatch',title:'Dispatch',description:'Pickup and delivery vehicles and customer notifications.',actions:['ops-vehicles','ops-notifications']},
  {section:'accounting',id:'receipts',title:'Receipts & Accounting',description:'Use the shared Operations receipt records and accounting tools.',actions:['receipt-all','receipt-accounting']},
  {section:"giving",id:"giving",title:"Donor management",description:"Keep ministry giving separate from store sales.",actions:["giving-workspace"]},
@@ -1762,6 +1763,7 @@ function officeMenuCards(){
 }
 if(officeMode){
  const opsCards=[
+  ['mobile','Mobile experience','Mobile splash video and sign-in presentation.',['admin']],
   ['page-colors','Page colors','Header and background colors for Operations pages.',['admin']],
   ['backups','Backups','Shared server backups, archive and recovery settings.',['backup_settings','create_backups']],
   ['updates','Server updates','Check and coordinate updates to the Operations server.',['check_updates','configure_updates','install_updates']],
@@ -2048,6 +2050,11 @@ async function officeOpsSettingsOpen(card){
     editor(form,async()=>{await api(receipts?'admin/receipt-categories':path,{[receipts?'categories':'jobs']:names()});},receipts?'Receipt categories saved.':'Scheduling jobs saved.');
     break;
    }
+   case 'ops-mobile':{
+    const data=await api('mobile-settings');if(!alive())return;let revision=data.revision;
+    show(`<form id="officeMobileSettings">${actions}<div class="opsFormBody"><h3>Mobile splash video</h3><label class="opsCheck"><input type="checkbox" name="intro_enabled" ${data.intro_enabled?'checked':''}> Show the splash video in mobile view</label><p class="opsHint">Off by default. When off, phones go directly to sign-in and do not load or play the splash video. Desktop login video is unchanged.</p></div></form>`,note('All mobile devices','This setting applies to STORE OPS in mobile view. Devices use the saved setting the next time they open the app.')+note('Faster sign-in','Leave the splash video off to go directly to the staff PIN keypad.'));
+    const form=$('officeMobileSettings');editor(form,async()=>{const result=await api('mobile-settings',{revision,intro_enabled:form.elements.intro_enabled.checked});revision=result.revision;},'Mobile settings saved.');break;
+   }
    case 'ops-page-colors':{
     const data=await api('page-colors');if(!alive())return;
     const labels={dispatch:'Dispatch',paging:'Paging',receipts:'Receipts & accounting',print:'Dashboard & reports',settings:'Settings',signin:'Sign in'};
@@ -2181,7 +2188,7 @@ async function officeEmployeeSettings(view,show,note,alive,editor,actions){
     form.querySelector('[data-employee-manage-jobs]').onclick=()=>{if(clean())officeAction('ops-jobs');};
     editor(form,async()=>{await api('workforce/assignment',{name:person.name,job_catalog:true,jobs:jobs(),primary_job:form.elements.primary_job.value,sites:[...form.querySelectorAll('[data-employee-site]:checked')].map(e=>Number(e.dataset.employeeSite)),primary_site:form.elements.primary_site.value?Number(form.elements.primary_site.value):null,require_location:form.elements.require_location.checked});},'Work assignments saved.');
    }else if(key==='security'){
-    pane.innerHTML=formMarkup('officeEmployeePassword','Reset password',field('password','New password or 4-digit passcode','','password','required minlength="4" maxlength="256" autocomplete="new-password"')+field('confirm','Confirm password','','password','required minlength="4" maxlength="256" autocomplete="new-password"')+'<p class="opsHint">Use 8–256 characters, or exactly four digits. The employee will need to sign in again.</p>','Save password')+formMarkup('officeEmployeePin','Staff PIN - Time Clock, DESK & STORE OPS',field('pin','New PIN (4 or 6 digits)','','password','required pattern="(?:[0-9]{4}|[0-9]{6})" minlength="4" maxlength="6" inputmode="numeric" autocomplete="new-password"')+'<p class="opsHint">The PIN is shared with Time Clock, DESK and STORE OPS. Existing PINs are never displayed.</p>','Save PIN')+'<div class="opsFormBody"><button type="button" data-clear-employee-pin>Clear existing PIN</button><p data-pin-status role="status"></p></div>';
+    pane.innerHTML=formMarkup('officeEmployeePassword','Reset password',field('password','New password or 4-digit passcode','','password','required minlength="4" maxlength="256" autocomplete="new-password"')+field('confirm','Confirm password','','password','required minlength="4" maxlength="256" autocomplete="new-password"')+'<p class="opsHint">Use 8–256 characters, or exactly four digits. The employee will need to sign in again.</p>','Save password')+formMarkup('officeEmployeePin','Staff PIN - Time Clock, DESK & STORE OPS',field('pin','New PIN (4 digits)','','password','required pattern="[0-9]{4}" minlength="4" maxlength="4" inputmode="numeric" autocomplete="new-password"')+'<p class="opsHint">The PIN is shared with Time Clock, DESK and STORE OPS. Existing PINs are never displayed.</p>','Save PIN')+'<div class="opsFormBody"><button type="button" data-clear-employee-pin>Clear existing PIN</button><p data-pin-status role="status"></p></div>';
     const password=pane.querySelector('#officeEmployeePassword'),pin=pane.querySelector('#officeEmployeePin');
     editor(password,async()=>{const result=await api('admin/password',{name:person.name,password:password.elements.password.value,confirm:password.elements.confirm.value});password.elements.password.value=password.elements.confirm.value='';if(result.signed_out){user=null;$('auth').hidden=false;$('posRoot').hidden=true;}},'Password changed. The employee must sign in again.');
     editor(pin,async()=>{await api('admin/clock-pin',{name:person.name,pin:pin.elements.pin.value});pin.elements.pin.value='';},'PIN saved.');
@@ -3537,16 +3544,33 @@ if(!officeMode){
 // BEGIN PIN KEYPAD
 // PIN sign-in uses our keypad, not the phone's software keyboard.
 (()=>{
+ const modes=new WeakMap();
  const inputs=()=>[...document.querySelectorAll('#deskPinForm [name=pin],#opsStaffPin,#quickClockForm [name=pin]')];
  const isTouch=()=>document.documentElement.dataset.mobileView==='mobile'||matchMedia('(pointer:coarse)').matches||matchMedia('(max-width:740px)').matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
- function sync(){for(const input of inputs()){input.inputMode='none';input.readOnly=isTouch();input.setAttribute('virtualkeyboardpolicy','manual');}}
- window.PinKeypad={isTouch,sync};
+ function configure(input){
+  if(input.dataset.pinDigits)return;
+  const toggle=document.createElement('button');toggle.type='button';toggle.className='staffPinLegacy';
+  function mode(digits){
+   input.minLength=0;input.maxLength=digits;input.minLength=digits;input.pattern='[0-9]{'+digits+'}';input.value='';input.dataset.pinDigits=String(digits);
+   toggle.textContent=digits===4?'Use existing six-digit PIN':'Use four-digit PIN';toggle.setAttribute('aria-pressed',String(digits===6));
+   if(input.id==='opsStaffPin')document.querySelector('#opsPinHelp').textContent='Enter your '+digits+'-digit staff PIN. Sign-in starts automatically.';
+  }
+  toggle.onclick=()=>{mode(input.dataset.pinDigits==='4'?6:4);input.focus();};input.closest('label').after(toggle);modes.set(input,mode);mode(4);
+ }
+ function sync(){for(const input of inputs()){configure(input);input.inputMode='none';input.readOnly=isTouch();input.setAttribute('virtualkeyboardpolicy','manual');}}
+ const length=input=>Number(input.dataset.pinDigits||4);
+ window.PinKeypad={isTouch,sync,length,reset(input){configure(input);modes.get(input)?.(4);}};
+ document.addEventListener('input',event=>{
+  const input=event.target;if(!inputs().includes(input)||input.disabled)return;sync();
+  input.value=input.value.replace(/[^0-9]/g,'').slice(0,length(input));
+  if(input.value.length===length(input))input.form.requestSubmit(input.form.querySelector('button[type=submit],button.primary:not([type])'));
+ });
  const quick=document.querySelector('#quickClockForm [name=pin]');
  if(quick){
   const keys=document.createElement('div');keys.className='staffPinKeys';keys.setAttribute('aria-label','Time Clock PIN keypad');quick.closest('label').after(keys);
   for(const key of ['1','2','3','4','5','6','7','8','9','Clear','0','⌫']){
    const button=document.createElement('button');button.type='button';button.textContent=key;if(key==='⌫')button.setAttribute('aria-label','Delete last digit');
-   button.onclick=()=>{quick.value=key==='Clear'?'':key==='⌫'?quick.value.slice(0,-1):(quick.value+key).slice(0,6);quick.dispatchEvent(new Event('input',{bubbles:true}));};keys.append(button);
+   button.onclick=()=>{quick.value=key==='Clear'?'':key==='⌫'?quick.value.slice(0,-1):(quick.value+key).slice(0,length(quick));quick.dispatchEvent(new Event('input',{bubbles:true}));};keys.append(button);
   }
  }
  document.addEventListener('focusin',event=>{if(inputs().includes(event.target))sync();});
@@ -3554,7 +3578,7 @@ if(!officeMode){
   const input=event.target;if(!inputs().includes(input)||!input.readOnly||event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
   if(!/^[0-9]$/.test(event.key)&&!['Backspace','Enter'].includes(event.key))return;
   event.preventDefault();if(event.key==='Enter'){if(!event.repeat)input.form.requestSubmit(input.form.querySelector('button[type=submit],button.primary:not([type])'));return;}
-  input.value=event.key==='Backspace'?input.value.slice(0,-1):(input.value+event.key).slice(0,6);input.dispatchEvent(new Event('input',{bubbles:true}));
+  if(input.disabled)return;input.value=event.key==='Backspace'?input.value.slice(0,-1):(input.value+event.key).slice(0,length(input));input.dispatchEvent(new Event('input',{bubbles:true}));
  });
  new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-mobile-view']});
  window.addEventListener('resize',sync);sync();queueMicrotask(sync);

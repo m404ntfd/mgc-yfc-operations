@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """Giving endpoints against an isolated database; never calls a payment provider."""
 import unittest, uuid, sqlite3
 import server
@@ -84,6 +85,7 @@ class GivingTests(unittest.TestCase):
    with self.assertRaises(sqlite3.IntegrityError):c.execute('DELETE FROM giving_gift_replacements')
 
  def test_permissions_and_validation(self):
+  clock_in_test_user(self.f.call,'Employee')
   e=self.f.client('e');self.f.call('login',dict(name='Employee',password='testpassword'),e)
   self.assertEqual(self.f.call('giving/overview',client=e)[0],403)
   self.f.call('admin/permissions',dict(name='Employee',grants={'view_giving':True},can_create=False,see_requests=False))
@@ -164,6 +166,7 @@ class GivingTests(unittest.TestCase):
     with self.assertRaises(sqlite3.IntegrityError):c.execute(sql)
 
  def test_saved_statement_permissions(self):
+  clock_in_test_user(self.f.call,'Employee')
   e=self.f.client('e');self.f.call('login',dict(name='Employee',password='testpassword'),e)
   self.f.call('admin/permissions',dict(name='Employee',grants={'view_giving':True},can_create=False,see_requests=False))
   for path in ('giving/statement_history?donor='+self.d,'giving/statement_snapshot?id=missing'):

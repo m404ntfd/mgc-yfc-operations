@@ -21,6 +21,7 @@ def run():
    b.close()
   F.call('user',{'name':'Employee','password':'testpassword'})
   F.call('logout',{});F.call('login',{'name':'Employee','password':'testpassword'})
+  assert F.call('workforce/punch',{'action':'in'})[0]==200
   choices=F.call('account/landing')[1]['options'];assert [x['id'] for x in choices]==['dispatch','receipts','print','workforce','comms','settings'];assert F.call('account/landing',{'section':'paging'})[0]==403
  finally:F.tearDownClass()
  print('PASS day rollover, same-day reuse, manual chooser, permissions and menu parity')

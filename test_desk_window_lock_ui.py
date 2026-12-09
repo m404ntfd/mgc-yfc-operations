@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """Permission visibility and themed minimize-lock dialog against sample data."""
 import json, os, uuid
 from pathlib import Path
@@ -18,6 +19,7 @@ def run():
    browser=pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM') or (r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe' if os.name=='nt' else None))
    for name,permitted in [('Admin',True),('Employee',False),('Second',True)]:
     if name!='Admin':assert f.call('admin/permissions',dict(name=name,grants={'use_pos':True,'manage_pos_window':permitted},can_create=False,see_requests=False))[0]==200
+    if name!='Admin':clock_in_test_user(f.call,name)
     context=browser.new_context(viewport={'width':1920,'height':1000})
     context.expose_binding('applyWindowLock',lambda source,token:f.call('pos/window-lock-redeem',dict(token=token,device=info['device'],nonce=info['nonce']),f.client('d'))[1])
     context.add_init_script('window.fixtureInfo='+json.dumps(info)+''';window.pywebview={api:{kiosk_info:async()=>window.fixtureInfo,terminal_info:async()=>window.fixtureInfo,set_minimize_lock:async token=>{const result=await window.applyWindowLock(token);if(result.error)return result;window.fixtureInfo.minimize_locked=result.enabled;return {ok:true,minimize_locked:result.enabled}}}};''')

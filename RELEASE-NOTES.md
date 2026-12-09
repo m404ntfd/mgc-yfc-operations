@@ -1,6 +1,6 @@
 # CoastYouth Retail Confirmations and Staff Access — v0.80.0
 
-Pickup and delivery confirmations now cover manually added appointments as well as approved online requests. This release also includes the pending clock-in requirements, mobile PIN keypad improvements, and scheduling time controls.
+Pickup and delivery confirmations now cover manually added appointments as well as approved online requests. This release also includes the pending clock-in requirements, automatic PIN sign-in, mobile navigation and splash controls, and scheduling time controls.
 
 ## Appointment confirmation texts
 
@@ -14,8 +14,18 @@ Pickup and delivery confirmations now cover manually added appointments as well 
 
 - DESK and STORE OPS require employees to clock in unless their permissions allow use of that application without clocking in. Clocking in remains an explicit action and keeps existing location requirements.
 - Users with OFFICE access can sign in to OFFICE at any time on any installed device, without clocking in.
+- New staff PINs are exactly four digits. Entering the fourth digit on a desktop keyboard or mobile keypad automatically attempts sign-in and shows an error if the PIN is incorrect.
+- Existing six-digit PINs are retained and work through the separate **Use existing six-digit PIN** option until an administrator replaces them. No PINs are shortened or reset by the update.
 - Mobile PIN entry uses the on-screen number buttons without opening the device keyboard. Username/password entry continues to support the normal keyboard.
 - Existing drafts and sales remain in place when the clock-in prompt appears.
+- Users can still sign out if their OFFICE permissions are revoked during an active session.
+- The mobile notification prompt keeps readable text and background colors across themes.
+
+## Mobile experience
+
+- The profile-picture reminder has its own card at the top, with **Skip for now** and an X. Dismissal lasts for that browser tab or app window, including refreshes; the profile menu remains available.
+- The Time & Schedule bottom-bar style is available across STORE OPS mobile pages. **More** opens the user’s permitted pages, Time & Schedule tools, and sign-out.
+- Mobile splash video is off by default. An administrator can enable it in **OFFICE → Store Ops Settings → Mobile experience**. Devices read the setting on the next app load; the desktop login video is unchanged.
 
 ## Scheduling
 

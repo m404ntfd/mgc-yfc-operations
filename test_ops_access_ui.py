@@ -21,7 +21,7 @@ def run():
    page.screenshot(path=str(out/'pin-sign-in.png'))
    page.locator('#opsLoginSwitch').click();expect(page.locator('#login')).to_be_visible();page.locator('#opsLoginSwitch').click()
    for key in '0123':page.locator('.opsPinKeys').get_by_role('button',name=key,exact=True).click()
-   page.locator('#opsPinLogin [type=submit]').click();page.locator('[data-work-access-in]').click();expect(page.locator('#workforce')).to_be_visible();expect(page.locator('#sectionChooser')).to_be_hidden()
+   page.locator('[data-work-access-in]').click();expect(page.locator('#workforce')).to_be_visible();expect(page.locator('#sectionChooser')).to_be_hidden()
    expect(page.locator('#workforceSection')).to_have_text('Time & Schedule')
    expect(page.locator('#currentSection')).to_have_text('Time & Schedule')
    expect(page.locator('#dispatchSection')).to_be_hidden();expect(page.locator('#receiptsSection')).to_be_hidden();expect(page.locator('#commsSection')).to_be_hidden();expect(page.locator('#chooseStartSection')).to_be_hidden()
@@ -42,7 +42,7 @@ def run():
    page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
    assert f.call('roles',dict(id=role,name='Employee pages',grants={},ops_pages=[]))[0]==200
    for key in '0123':page.locator('.opsPinKeys').get_by_role('button',name=key,exact=True).click()
-   page.locator('#opsPinLogin [type=submit]').click();expect(page.locator('#opsNoPages')).to_be_visible();expect(page.locator('#opsBottomSignOut')).to_be_visible();page.locator('#opsBottomSignOut').click();expect(page.locator('#opsPinLogin')).to_be_visible()
+   expect(page.locator('#opsNoPages')).to_be_visible();expect(page.locator('#opsBottomSignOut')).to_be_visible();page.locator('#opsBottomSignOut').click();expect(page.locator('#opsPinLogin')).to_be_visible()
    page.screenshot(path=str(out/'pin-mobile.png'))
    # Configure page availability and the employee default in native OFFICE.
    page.set_viewport_size({'width':1440,'height':1000});page.goto(url+'/office');page.locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();expect(page.locator('#officeTiles')).to_be_visible()

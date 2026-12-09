@@ -7,6 +7,7 @@ def run():
  F.setUpClass()
  try:
   F.call('setup',{'name':'Admin','password':'testpassword'})
+  assert F.call('mobile-settings',{'revision':0,'intro_enabled':True})[0]==200
   with sync_playwright() as p:
    engines=[p.chromium]+([p.webkit] if os.environ.get('TEST_WEBKIT')=='1' else [])
    for engine in engines:

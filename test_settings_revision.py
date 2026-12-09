@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 from test_ui_helpers import password_login_page
 import os
 """Server approval, account preferences and dedicated settings navigation."""
@@ -10,6 +11,7 @@ def run():
  try:
   F.call('setup',{'name':'Admin','password':'testpassword'})
   F.call('user',{'name':'Employee','password':'testpassword'})
+  clock_in_test_user(F.call,'Employee')
   F.call('admin/permissions',{'name':'Employee','grants':{'check_updates':True,'view_schedule':True}})
   client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
   F.call('login',{'name':'Employee','password':'testpassword'},client)

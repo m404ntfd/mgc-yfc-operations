@@ -75,3 +75,11 @@ def open_checkout(page,touch=False,acknowledge_missing_printer=True):
   no=page.locator('#checkoutRoundupNo');no.tap() if touch else no.click()
   page.locator('#checkoutPaymentForm').wait_for(state='visible')
   assert page.evaluate('JSON.stringify(posCurrent)')==before,'Declining a donation must not alter the sale'
+
+
+def seed_legacy_test_pin(name,pin):
+    """Represent a six-digit PIN saved before four-digit-only PIN creation."""
+    import server
+    with server.connect() as c:
+        account=c.execute('SELECT profile_id FROM receipt_profiles WHERE name=?',(name,)).fetchone()[0]
+        c.execute('INSERT INTO work_clock_pins VALUES(?,?) ON CONFLICT(account) DO UPDATE SET pin_hash=excluded.pin_hash',(account,server.clock_pin_hash(c,pin)))

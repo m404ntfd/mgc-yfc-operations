@@ -45,8 +45,7 @@ def run():
                         page.locator('#sectionChooserForm button').click()
                         expect(page.locator('#sectionChooser')).to_be_hidden()
                         landing_chosen.add(name)
-                    if page.locator('#profileWelcomeSkip').is_visible():
-                        page.locator('#profileWelcomeSkip').click()
+                    expect(page.locator('#chooseStartSection')).to_have_js_property('hidden',False)
                     if width < 720:
                         page.locator('#workforceSection').click()
                         page.locator('#workDock [data-work-message]').click()

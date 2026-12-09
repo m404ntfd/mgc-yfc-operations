@@ -196,7 +196,7 @@ function showSignIn(){
  $('auth').hidden=false;
  if(window.opsLoginMode)window.opsLoginMode(true);else $('login').elements.name.focus();
 }
-async function boot(){try{const s=await api('session');if(location.hash==='#login'){if(s.user){await api('logout',{pushDevice:commPushId()});s.user=null;}history.replaceState(null,'',location.pathname+location.search);}setup=s.setup;user=s.user;if(!user)window.WorkAccess?.signOut();window.opsLoginMode?.();if(user){if($('toast').querySelector('button'))$('toast').hidden=true;const pref=await api('account/appearance');window.appAppearance.set(pref.mode);$('appearanceMode').value=pref.mode;}lockRepository();if(!user){if(typeof stopPaging==='function')stopPaging();$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('sectionChooser').close();expandedAppointments.clear();$('requestsList').hidden=true;}updateSignedInUser();$('authTitle').textContent=setup?'Set up your store':'Welcome back';$('authHelp').textContent=setup?(s.local?'Create the administrator account. Then add your vehicles and employees.':'Open http://localhost:8080 on the server computer to create the first account.'):'Sign in to your operations workspace.';$('auth').hidden=!!user;$('app').hidden=!user;$('connection').textContent=user?'Connected to store':'Store server online';if(user){if(window.WorkAccess&&!window.WorkAccess.enter(s.work_access,true)){$('app').hidden=true;return;}$('settingsTab').hidden=false;$('serverUpdateButton').hidden=!user.admin;if(!user.admin)tab('day');if(can('view_schedule'))await refresh();else applyPermissions();clearInterval(timer);timer=setInterval(()=>{if(can('view_schedule'))refresh().catch(()=>{});},10000);if(location.hash==='#settings'){if(window.opsPageAllowed&&!window.opsPageAllowed('settings')){history.replaceState(null,'',location.pathname+location.search);await chooseLanding();return;}tab('settings');if(can('check_updates'))settingsSection(2);history.replaceState(null,'',location.pathname+location.search);}else if(location.hash==='#comms'){history.replaceState(null,'',location.pathname+location.search);if(window.opsPageAllowed&&!window.opsPageAllowed('comms'))await chooseLanding();else await commOpen();}else await chooseLanding();}}catch(e){$('connection').textContent='Server unavailable';$('offline').hidden=false;toast(e.message);}}
+async function boot(){try{const s=await api('session');if(location.hash==='#login'){if(s.user){await api('logout',{pushDevice:commPushId()});s.user=null;}history.replaceState(null,'',location.pathname+location.search);}setup=s.setup;user=s.user;window.applyMobileSettings?.(s.mobile_settings);if(!user)window.WorkAccess?.signOut();window.opsLoginMode?.();if(user){if($('toast').querySelector('button'))$('toast').hidden=true;const pref=await api('account/appearance');window.appAppearance.set(pref.mode);$('appearanceMode').value=pref.mode;}lockRepository();if(!user){if(typeof stopPaging==='function')stopPaging();$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('sectionChooser').close();expandedAppointments.clear();$('requestsList').hidden=true;}updateSignedInUser();$('authTitle').textContent=setup?'Set up your store':'Welcome back';$('authHelp').textContent=setup?(s.local?'Create the administrator account. Then add your vehicles and employees.':'Open http://localhost:8080 on the server computer to create the first account.'):'Sign in to your operations workspace.';$('auth').hidden=!!user;$('app').hidden=!user;$('connection').textContent=user?'Connected to store':'Store server online';if(user){if(window.WorkAccess&&!window.WorkAccess.enter(s.work_access,true)){$('app').hidden=true;return;}$('settingsTab').hidden=false;$('serverUpdateButton').hidden=!user.admin;if(!user.admin)tab('day');if(can('view_schedule'))await refresh();else applyPermissions();clearInterval(timer);timer=setInterval(()=>{if(can('view_schedule'))refresh().catch(()=>{});},10000);if(location.hash==='#settings'){if(window.opsPageAllowed&&!window.opsPageAllowed('settings')){history.replaceState(null,'',location.pathname+location.search);await chooseLanding();return;}tab('settings');if(can('check_updates'))settingsSection(2);history.replaceState(null,'',location.pathname+location.search);}else if(location.hash==='#comms'){history.replaceState(null,'',location.pathname+location.search);if(window.opsPageAllowed&&!window.opsPageAllowed('comms'))await chooseLanding();else await commOpen();}else await chooseLanding();}}catch(e){$('connection').textContent='Server unavailable';$('offline').hidden=false;toast(e.message);}}
 async function refresh(){try{state=await api('state');user.can_create=state.permissions.can_create;user.see_requests=state.permissions.see_requests;user.grants=state.permissions.grants;user.ops_pages=state.permissions.ops_pages;renderRequests();$('connection').textContent='Connected · '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});$('offline').hidden=true;const value=$('filter').value;$('filter').innerHTML='<option value="">All vehicles</option>'+state.vehicles.map(v=>`<option>${esc(v)}</option>`).join('');$('filter').value=value;render();applyPermissions();checkUpdateNotice();$('vehicles').innerHTML=state.vehicles.map(v=>`<div class="listRow">${esc(v)}</div>`).join('')||'<p>No vehicles yet.</p>';renderUserList();}catch(e){if(e.details?.clock_required){$('connection').textContent='Connected · clock-in required';$('offline').hidden=true;}else if(e.message.includes('Schedule access required')){$('connection').textContent='Connected · schedule permission required';$('offline').hidden=true;toast('Ask an administrator to enable View schedule, search and filter in your employee permissions.');}else{$('connection').textContent='Disconnected';$('offline').hidden=false;}throw e;}}
 function filtered(){const q=can('show_search')?$('search').value.toLowerCase():'';return state.jobs.filter(j=>(!$('statusFilter').value||j.status===$('statusFilter').value)&&(!can('show_vehicle_filter')||!$('filter').value||j.vehicle===$('filter').value)&&(!q||Object.values(j).join(' ').toLowerCase().includes(q)));}
 function timeLabel(s){return new Date(s).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});}
@@ -590,7 +590,8 @@ $('userUpdateDialog').addEventListener('cancel',()=>{updateReminderAfter=Date.no
 (()=>{
  const media=JSON.parse($('splashMedia').textContent),desktop=$('desktopVideo'),phone=$('mobileVideo'),intro=$('mobileIntro');
  const mobile=matchMedia('(max-width:740px)'),reduce=matchMedia('(prefers-reduced-motion:reduce)');
- const format=desktop.canPlayType('video/mp4; codecs="avc1.42E01E"')?'mp4':'webm';let timeout,started=false,introFrame=null,fadeTimer=null,fading=false;const introEnd=5.5,introFadeMs=700;
+ const format=desktop.canPlayType('video/mp4; codecs="avc1.42E01E"')?'mp4':'webm';let timeout,started=false,introFrame=null,fadeTimer=null,fading=false;const introEnd=5.5,introFadeMs=700;let mobileIntroEnabled=false;
+ window.applyMobileSettings=config=>{mobileIntroEnabled=config?.intro_enabled===true;started=false;if(!mobileIntroEnabled){finish();mobilePlayPrompt.hidden=true;}sync();};
  desktop.poster=media.desktopposter;phone.poster=media.mobileposter;
  const fallback=document.createElement('img');fallback.id='desktopFallback';fallback.alt='Mississippi Gulf Coast Youth for Christ ministries and stores';fallback.src=media.desktopposter;fallback.hidden=true;desktop.after(fallback);
  desktop.muted=true;desktop.defaultMuted=true;desktop.autoplay=true;desktop.playsInline=true;
@@ -605,9 +606,9 @@ $('userUpdateDialog').addEventListener('cancel',()=>{updateReminderAfter=Date.no
  function finish(){clearTimeout(timeout);clearTimeout(fadeTimer);cancelAnimationFrame(introFrame);phone.pause();phone.autoplay=false;intro.hidden=true;intro.classList.remove('introFading');fading=false}
  function fadeIntro(){if(intro.hidden||fading)return;fading=true;clearTimeout(timeout);cancelAnimationFrame(introFrame);phone.pause();intro.classList.add('introFading');fadeTimer=setTimeout(finish,introFadeMs);}
  function watchIntro(){if(intro.hidden||fading)return;if(phone.currentTime>=introEnd){fadeIntro();return;}introFrame=requestAnimationFrame(watchIntro);}
- function playIntro(manual=false){if((reduce.matches&&!manual)||$('auth').hidden)return;mobilePlayPrompt.hidden=true;clearTimeout(timeout);clearTimeout(fadeTimer);cancelAnimationFrame(introFrame);fading=false;intro.classList.remove('introFading');intro.hidden=false;phone.muted=true;phone.defaultMuted=true;phone.autoplay=true;phone.playsInline=true;phone.setAttribute('muted','');phone.setAttribute('playsinline','');phone.setAttribute('webkit-playsinline','');const source=new URL('/media/mobile-intro.'+format+'?v=title-2',location.href).href;if(phone.src!==source){phone.src=source;phone.load();}phone.currentTime=0;phone.play().catch(()=>{finish();if(!$('auth').hidden&&isMobileView())mobilePlayPrompt.hidden=false;});introFrame=requestAnimationFrame(watchIntro);timeout=setTimeout(finish,10000)}
+ function playIntro(manual=false){if(!mobileIntroEnabled||user||(reduce.matches&&!manual)||$('auth').hidden)return;mobilePlayPrompt.hidden=true;clearTimeout(timeout);clearTimeout(fadeTimer);cancelAnimationFrame(introFrame);fading=false;intro.classList.remove('introFading');intro.hidden=false;phone.muted=true;phone.defaultMuted=true;phone.autoplay=true;phone.playsInline=true;phone.setAttribute('muted','');phone.setAttribute('playsinline','');phone.setAttribute('webkit-playsinline','');const source=new URL('/media/mobile-intro.'+format+'?v=title-2',location.href).href;if(phone.src!==source){phone.src=source;phone.load();}phone.currentTime=0;phone.play().catch(()=>{finish();if(!$('auth').hidden&&isMobileView())mobilePlayPrompt.hidden=false;});introFrame=requestAnimationFrame(watchIntro);timeout=setTimeout(finish,10000)}
  function playDesktop(){const attempt=++playAttempt;failed=false;desktop.hidden=false;fallback.hidden=true;$('pauseVideo').hidden=false;if(!desktop.src)desktop.src=media['desktop'+format];waitForPlayback();desktop.play().then(()=>{if(attempt!==playAttempt)return;clearTimeout(desktopTimeout);if($('auth').hidden){desktop.pause();return;}$('pauseVideo').textContent='Pause video'}).catch(()=>{if(attempt===playAttempt&&!$('auth').hidden)showFallback();})}
- function sync(){if($('auth').hidden){mobilePlayPrompt.hidden=true;++playAttempt;clearTimeout(desktopTimeout);desktop.pause();started=false;if(!intro.hidden)finish();return;}if(!started){started=true;if(isMobileView()){if(document.activeElement!==$('login').elements.name)playIntro();}else if(!reduce.matches)playDesktop();else showFallback();}}
+ function sync(){$('replayIntro').hidden=isMobileView()&&!mobileIntroEnabled;if($('auth').hidden){mobilePlayPrompt.hidden=true;++playAttempt;clearTimeout(desktopTimeout);desktop.pause();started=false;if(!intro.hidden)finish();return;}if(!started){started=true;if(isMobileView()){if(document.activeElement!==$('login').elements.name)playIntro();}else if(!reduce.matches)playDesktop();else showFallback();}}
  $('skipVideo').onclick=finish;phone.onended=fadeIntro;phone.onerror=finish;phone.addEventListener('timeupdate',()=>{if(!intro.hidden&&phone.currentTime>=introEnd)fadeIntro();});document.addEventListener('visibilitychange',()=>{if(document.hidden&&!intro.hidden)finish();});
  $('pauseVideo').onclick=()=>{if(desktop.paused)playDesktop();else{clearTimeout(desktopTimeout);desktop.pause();$('pauseVideo').textContent='Play video'}};
  $('replayIntro').onclick=()=>{if(isMobileView())playIntro(true);else{desktop.currentTime=0;playDesktop()}};
@@ -934,7 +935,7 @@ commPanel.innerHTML = `
 const commPushWelcome = document.createElement('section');
 commPushWelcome.id = 'commPushWelcome';
 commPushWelcome.hidden = true;
-commPushWelcome.className = 'card';
+commPushWelcome.className = 'panel';
 commPushWelcome.setAttribute('aria-label','Set up mobile notifications');
 commPushWelcome.innerHTML = '<h2>Mobile notifications</h2><p id="commPushWelcomeStatus" role="status"></p><div class="actions"><button type="button" id="commPushLater">Not now</button><button type="button" class="primary" id="commPushAllow">Allow notifications</button></div>';
 document.querySelector('main').prepend(commAlert, commPushWelcome, commPanel);
@@ -2100,15 +2101,17 @@ document.body.append(quickClockDialog);
 loginClock.onclick=e=>{
  e.preventDefault();
  $('quickClockForm').reset();
+ window.PinKeypad?.reset($('quickClockForm').elements.pin);
  $('quickClockError').textContent='';
  quickClockDialog.showModal();
 };
 $('quickClockCancel').onclick=()=>quickClockDialog.close();
+let quickPinBusy=false;
 $('quickClockForm').onsubmit=async e=>{
- e.preventDefault();
+ e.preventDefault();if(quickPinBusy)return;
  const form=e.currentTarget,button=e.submitter||e.currentTarget.querySelector('button.primary');
  if(!/^(?:[0-9]{4}|[0-9]{6})$/.test(form.elements.pin.value)){$('quickClockError').textContent='Enter your 4- or 6-digit staff PIN.';return;}
- button.disabled=true;
+ quickPinBusy=true;for(const control of form.elements)control.disabled=true;
  $('quickClockError').textContent='';
  try{
   await workApi('quick/login',{pin:form.elements.pin.value});
@@ -2118,8 +2121,8 @@ $('quickClockForm').onsubmit=async e=>{
   workOpen(true);
   clearTimeout(workQuickTimeout);
   workQuickTimeout=setTimeout(()=>workCloseQuick('Enter your Time Clock PIN again.'),180000);
- }catch(err){$('quickClockError').textContent=err.message;}
- finally{button.disabled=false;}
+ }catch(err){form.reset();$('quickClockError').textContent=err.message;}
+ finally{quickPinBusy=false;for(const control of form.elements)control.disabled=false;if(quickClockDialog.open)form.elements.pin.focus();}
 };
 function workCloseQuick(message=''){
  if(!workQuick)return;
@@ -2135,7 +2138,7 @@ function workCloseQuick(message=''){
 $('workQuickBack').onclick=()=>workCloseQuick();
 
 const clockPinDialog=document.createElement('dialog');
-clockPinDialog.innerHTML='<form id="clockPinForm"><h2>Time Clock PIN</h2><p id="clockPinPerson"></p><label>New PIN (4 or 6 digits)<input name="pin" type="password" inputmode="numeric" autocomplete="off" pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" required></label><p id="clockPinError" role="alert"></p><div class="actions"><button type="button" id="clockPinRemove">Remove PIN</button><button type="button" id="clockPinCancel">Cancel</button><button class="primary">Save PIN</button></div></form>';
+clockPinDialog.innerHTML='<form id="clockPinForm"><h2>Time Clock PIN</h2><p id="clockPinPerson"></p><label>New PIN (4 digits)<input name="pin" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{4}" maxlength="4" required></label><p id="clockPinError" role="alert"></p><div class="actions"><button type="button" id="clockPinRemove">Remove PIN</button><button type="button" id="clockPinCancel">Cancel</button><button class="primary">Save PIN</button></div></form>';
 document.body.append(clockPinDialog);
 let clockPinTarget;
 $('users').addEventListener('click',e=>{
@@ -2215,12 +2218,12 @@ photoQueueDialog.innerHTML=`<h2>Notifications</h2>
 document.body.append(profileDialog,photoQueueDialog);
 const profileWelcome=document.createElement('section');
 profileWelcome.id='profileWelcome';
-profileWelcome.className='card';
+profileWelcome.className='panel profileWelcomeCard';
 profileWelcome.hidden=true;
-profileWelcome.innerHTML='<h2>Add a profile picture</h2><p>Take a picture or upload one so teammates can recognize you.</p><div class="actions"><button type="button" id="profileWelcomeCamera" class="primary">Take a picture</button><button type="button" id="profileWelcomeUpload">Upload a picture</button><button type="button" id="profileWelcomeSkip">Skip for now</button></div>';
+profileWelcome.innerHTML='<div class="profileWelcomeHeading"><h2>Add a profile picture</h2><button type="button" id="profileWelcomeClose" aria-label="Dismiss profile picture reminder">✕</button></div><p>Take a picture or upload one so teammates can recognize you.</p><div class="actions"><button type="button" id="profileWelcomeCamera" class="primary">Take a picture</button><button type="button" id="profileWelcomeUpload">Upload a picture</button><button type="button" id="profileWelcomeSkip">Skip for now</button></div>';
 document.querySelector('main').prepend(profileWelcome);
-let profilePromptSkipped=false,profileCameraStream,profileCaptureData='',profileCameraVersion=0;
-$('profileWelcomeSkip').onclick=()=>{profilePromptSkipped=true;profileWelcome.hidden=true;};
+let profilePromptAccount='',profilePromptSkipped=false,profileCameraStream,profileCaptureData='',profileCameraVersion=0;
+$('profileWelcomeClose').onclick=$('profileWelcomeSkip').onclick=()=>{profilePromptSkipped=true;profileWelcome.hidden=true;try{if(profilePromptAccount)sessionStorage.setItem('profile-reminder:'+profilePromptAccount,'dismissed');}catch{}};
 $('profileWelcomeUpload').onclick=()=>profileMenu.click();
 $('profileWelcomeCamera').onclick=()=>{profileMenu.click();profileStartCamera();};
 
@@ -2229,7 +2232,7 @@ let photoPendingCount=0,showPhotoReview=false;
 function profileReset(){
  photoNotifications.hidden=true;
  profileWelcome.hidden=true;
- profilePromptSkipped=false;
+ profilePromptSkipped=false;profilePromptAccount='';
  profileStopCamera();
  photoPendingCount=0;
  headerAvatarKey='';
@@ -2242,6 +2245,7 @@ function profileReset(){
  $('profilePhotoForm').reset();
 }
 function profileReviewStatus(result){
+ profilePromptAccount=result.profile_account;try{profilePromptSkipped=profilePromptSkipped||sessionStorage.getItem('profile-reminder:'+profilePromptAccount)==='dismissed';}catch{}
  renderHeaderAvatar(result.profile_account,result.profile_photo_revision);
  profileWelcome.hidden=profilePromptSkipped||!!result.profile_photo_revision||!!result.profile_photo_pending;
  const photos=result.pending_photos||0, schedule=result.pending_schedule||0;
@@ -4432,16 +4436,33 @@ function workJobAssignmentBind(form,data){
 // BEGIN PIN KEYPAD
 // PIN sign-in uses our keypad, not the phone's software keyboard.
 (()=>{
+ const modes=new WeakMap();
  const inputs=()=>[...document.querySelectorAll('#deskPinForm [name=pin],#opsStaffPin,#quickClockForm [name=pin]')];
  const isTouch=()=>document.documentElement.dataset.mobileView==='mobile'||matchMedia('(pointer:coarse)').matches||matchMedia('(max-width:740px)').matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
- function sync(){for(const input of inputs()){input.inputMode='none';input.readOnly=isTouch();input.setAttribute('virtualkeyboardpolicy','manual');}}
- window.PinKeypad={isTouch,sync};
+ function configure(input){
+  if(input.dataset.pinDigits)return;
+  const toggle=document.createElement('button');toggle.type='button';toggle.className='staffPinLegacy';
+  function mode(digits){
+   input.minLength=0;input.maxLength=digits;input.minLength=digits;input.pattern='[0-9]{'+digits+'}';input.value='';input.dataset.pinDigits=String(digits);
+   toggle.textContent=digits===4?'Use existing six-digit PIN':'Use four-digit PIN';toggle.setAttribute('aria-pressed',String(digits===6));
+   if(input.id==='opsStaffPin')document.querySelector('#opsPinHelp').textContent='Enter your '+digits+'-digit staff PIN. Sign-in starts automatically.';
+  }
+  toggle.onclick=()=>{mode(input.dataset.pinDigits==='4'?6:4);input.focus();};input.closest('label').after(toggle);modes.set(input,mode);mode(4);
+ }
+ function sync(){for(const input of inputs()){configure(input);input.inputMode='none';input.readOnly=isTouch();input.setAttribute('virtualkeyboardpolicy','manual');}}
+ const length=input=>Number(input.dataset.pinDigits||4);
+ window.PinKeypad={isTouch,sync,length,reset(input){configure(input);modes.get(input)?.(4);}};
+ document.addEventListener('input',event=>{
+  const input=event.target;if(!inputs().includes(input)||input.disabled)return;sync();
+  input.value=input.value.replace(/[^0-9]/g,'').slice(0,length(input));
+  if(input.value.length===length(input))input.form.requestSubmit(input.form.querySelector('button[type=submit],button.primary:not([type])'));
+ });
  const quick=document.querySelector('#quickClockForm [name=pin]');
  if(quick){
   const keys=document.createElement('div');keys.className='staffPinKeys';keys.setAttribute('aria-label','Time Clock PIN keypad');quick.closest('label').after(keys);
   for(const key of ['1','2','3','4','5','6','7','8','9','Clear','0','⌫']){
    const button=document.createElement('button');button.type='button';button.textContent=key;if(key==='⌫')button.setAttribute('aria-label','Delete last digit');
-   button.onclick=()=>{quick.value=key==='Clear'?'':key==='⌫'?quick.value.slice(0,-1):(quick.value+key).slice(0,6);quick.dispatchEvent(new Event('input',{bubbles:true}));};keys.append(button);
+   button.onclick=()=>{quick.value=key==='Clear'?'':key==='⌫'?quick.value.slice(0,-1):(quick.value+key).slice(0,length(quick));quick.dispatchEvent(new Event('input',{bubbles:true}));};keys.append(button);
   }
  }
  document.addEventListener('focusin',event=>{if(inputs().includes(event.target))sync();});
@@ -4449,7 +4470,7 @@ function workJobAssignmentBind(form,data){
   const input=event.target;if(!inputs().includes(input)||!input.readOnly||event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
   if(!/^[0-9]$/.test(event.key)&&!['Backspace','Enter'].includes(event.key))return;
   event.preventDefault();if(event.key==='Enter'){if(!event.repeat)input.form.requestSubmit(input.form.querySelector('button[type=submit],button.primary:not([type])'));return;}
-  input.value=event.key==='Backspace'?input.value.slice(0,-1):(input.value+event.key).slice(0,6);input.dispatchEvent(new Event('input',{bubbles:true}));
+  if(input.disabled)return;input.value=event.key==='Backspace'?input.value.slice(0,-1):(input.value+event.key).slice(0,length(input));input.dispatchEvent(new Event('input',{bubbles:true}));
  });
  new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-mobile-view']});
  window.addEventListener('resize',sync);sync();queueMicrotask(sync);
@@ -4603,6 +4624,56 @@ onlineRequestsDialog.addEventListener('click',event=>{
 })();
 
 // END OPS HEADER
+// BEGIN OPS MOBILE
+// One stationary mobile navigation bar, with the same controls as Time & Schedule.
+(()=>{
+ if(!['/','/mobile','/mobile/'].includes(location.pathname))return;
+ const previousSync=workDockSync,previousClick=workDock.onclick;
+ const menu=document.createElement('dialog');menu.id='opsMobilePages';
+ menu.innerHTML='<div class="dialogTop"><h2>More</h2><button type="button" data-close aria-label="Close page choices">✕</button></div><div class="opsMobilePageChoices"></div><div class="actions"><button type="button" data-tools>Time & Schedule tools</button><button type="button" data-signout>Sign out</button></div>';
+ document.body.append(menu);menu.querySelector('[data-close]').onclick=()=>menu.close();
+ menu.querySelector('[data-tools]').onclick=()=>{menu.close();workOpen(false,'more');};
+ menu.querySelector('[data-signout]').onclick=()=>{menu.close();$('opsBottomSignOut').click();};
+ const pages=()=>window.opsAvailablePages?.()||[];
+ const mobile=()=>isMobileView()&&!!user&&$('auth').hidden&&!workQuick;
+ function sync(){
+  previousSync();const active=mobile();document.body.classList.toggle('opsMobileNavigation',active);
+  for(const button of workDock.querySelectorAll('button'))button.hidden=false;
+  if(!active){menu.close();return;}
+  const allowed=pages(),work=allowed.some(p=>p.id==='workforce'),messages=allowed.some(p=>p.id==='comms');
+  workDock.hidden=false;workDock.setAttribute('aria-label','Mobile navigation');
+  for(const button of workDock.querySelectorAll('[data-work-view="mine"],[data-work-view="requests"]'))button.hidden=!work;
+  workDock.querySelector('[data-work-message]').hidden=!messages;
+  workDock.querySelector('[data-work-view="home"]').hidden=!allowed.length;
+  if(document.body.dataset.section!=='workforce'){
+   for(const button of workDock.querySelectorAll('button'))button.setAttribute('aria-current',button.hasAttribute('data-work-message')&&document.body.dataset.section==='comms'?'page':'false');
+  }
+ }
+ workDockSync=sync;window.syncOpsMobileDock=sync;
+ workDock.onclick=event=>{
+  if(!mobile())return previousClick(event);
+  const button=event.target.closest('button');if(!button)return;
+  if(button.dataset.workView==='more'){
+   const choices=menu.querySelector('.opsMobilePageChoices');choices.replaceChildren();
+   for(const page of pages()){
+    const option=document.createElement('button');option.type='button';option.textContent=page.label;option.dataset.opsSection=page.id;
+    option.setAttribute('aria-current',document.body.dataset.section===page.id?'page':'false');
+    option.onclick=()=>{menu.close();storeSection(page.id);};choices.append(option);
+   }
+   menu.querySelector('[data-tools]').hidden=!pages().some(p=>p.id==='workforce');menu.showModal();return;
+  }
+  if(button.dataset.workView==='home'&&!pages().some(p=>p.id==='workforce')){
+   const target=pages()[0];if(target)storeSection(target.id);return;
+  }
+  previousClick(event);
+ };
+ window.addEventListener('resize',sync);
+ new MutationObserver(sync).observe($('auth'),{attributes:true,attributeFilter:['hidden']});
+ new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-mobile-view']});
+ sync();
+})();
+
+// END OPS MOBILE
 // BEGIN OPS ACCESS
 // STORE OPS sign-in and navigation. OFFICE's shared workspaces retain their own navigation.
 (()=>{
@@ -4625,7 +4696,7 @@ onlineRequestsDialog.addEventListener('click',event=>{
  switcher.onclick=()=>{if(submitting)return;method=method==='pin'?'password':'pin';pinForm.reset();passwordForm.reset();$('authError').textContent=$('opsPinError').textContent='';loginMode(true);};
  for(const key of ['1','2','3','4','5','6','7','8','9','Clear','0','⌫']){
   const button=document.createElement('button');button.type='button';button.textContent=key;if(key==='⌫')button.setAttribute('aria-label','Delete last digit');
-  button.onclick=()=>{const field=pinForm.elements.pin;if(key==='Clear')field.value='';else if(key==='⌫')field.value=field.value.slice(0,-1);else if(field.value.length<6)field.value+=key;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();};pinForm.querySelector('.opsPinKeys').append(button);
+  button.onclick=()=>{const field=pinForm.elements.pin;if(key==='Clear')field.value='';else if(key==='⌫')field.value=field.value.slice(0,-1);else if(field.value.length<(window.PinKeypad?.length(field)||4))field.value+=key;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();};pinForm.querySelector('.opsPinKeys').append(button);
  }
  pinForm.onsubmit=async event=>{
   event.preventDefault();if(submitting)return;if(!/^(?:[0-9]{4}|[0-9]{6})$/.test(pinForm.elements.pin.value)){$('opsPinError').textContent='Enter your 4- or 6-digit staff PIN.';return;}submitting=true;$('opsPinError').textContent='';
@@ -4658,6 +4729,7 @@ onlineRequestsDialog.addEventListener('click',event=>{
  }
  function allow(section){if(!user)return requireSignIn();if(nested||available(section))return true;toast('Your role does not have access to this page. Ask an administrator to update your access in OFFICE.');return false;}
  window.opsPageAllowed=allow;
+ window.opsAvailablePages=()=>options?.options||[['dispatch','Dispatch'],['workforce','Time & Schedule'],['comms','Communications'],['receipts','Receipts & Accounting'],['print','Dashboard'],['paging','Paging'],['settings','Settings']].filter(([id])=>available(id)).map(([id,label])=>({id,label}));
  function inside(task){const previous=nested;nested=true;$('opsNoPages')?.setAttribute('hidden','');try{return task();}finally{nested=previous;}}
  const priorSection=storeSection;
  storeSection=function(section){section=section===true?'paging':section===false?'dispatch':section;if(!allow(section))return;if(section==='comms')return commOpen();if(section==='settings')return inside(()=>{priorSection('dispatch');tab('settings');});return inside(()=>priorSection(section));};
@@ -4671,6 +4743,7 @@ onlineRequestsDialog.addEventListener('click',event=>{
   $('appearanceMenu').hidden=$('settingsTab').hidden=!available('settings');
   $('chooseStartSection').hidden=!user||options?.allow_choice===false||!options?.options.length;
   footer.hidden=!user||!auth.hidden;footer.querySelector('[data-ops-signed-in]').textContent=user?'Signed in as '+user.name:'';
+  window.syncOpsMobileDock?.();
  }
  const beforePermissions=applyPermissions;applyPermissions=function(...args){const result=beforePermissions(...args);navigation();return result;};
  const beforeSignedIn=updateSignedInUser;updateSignedInUser=function(...args){const result=beforeSignedIn(...args);navigation();return result;};

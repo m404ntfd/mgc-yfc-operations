@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import json,unittest,uuid
 from test_retail_workflows import WorkflowTests
 import server
@@ -50,6 +51,7 @@ class TrainingTests(unittest.TestCase):
   staff=self.f.client('b');self.f.call('login',dict(name='Employee',password='testpassword'),staff)
   self.assertEqual(self.f.call('pos/cash-advance',dict(payload,request=uuid.uuid4().hex),staff)[0],403)
  def test_cashier_can_reprint_own_training_receipts_without_report_access(self):
+  clock_in_test_user(self.f.call,'Employee')
   p=self.product();staff=self.f.client('staff')
   self.f.call('admin/permissions',dict(name='Employee',grants={'use_pos':True},can_create=False,see_requests=False))
   self.f.call('login',dict(name='Employee',password='testpassword'),staff)

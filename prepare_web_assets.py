@@ -111,7 +111,7 @@ def prepare(root=None):
   target=root/'static'/filename;content=target.read_text(encoding='utf-8')
   content=re.sub(r'\n*'+re.escape(begin)+'.*?'+re.escape(end)+r'\n*','\n',content,flags=re.S)
   target.write_text(content.rstrip()+'\n'+begin+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n'+end+'\n',encoding='utf-8')
- for filename,module,begin,end in [('app.js','ops-access.js','// BEGIN OPS ACCESS','// END OPS ACCESS'),('style.css','ops-access.css','/* BEGIN OPS ACCESS */','/* END OPS ACCESS */'),('app.js','ops-management.js','// BEGIN OPS MANAGEMENT','// END OPS MANAGEMENT'),('style.css','ops-management.css','/* BEGIN OPS MANAGEMENT */','/* END OPS MANAGEMENT */')]:
+ for filename,module,begin,end in [('app.js','ops-mobile.js','// BEGIN OPS MOBILE','// END OPS MOBILE'),('style.css','ops-mobile.css','/* BEGIN OPS MOBILE */','/* END OPS MOBILE */'),('app.js','ops-access.js','// BEGIN OPS ACCESS','// END OPS ACCESS'),('style.css','ops-access.css','/* BEGIN OPS ACCESS */','/* END OPS ACCESS */'),('app.js','ops-management.js','// BEGIN OPS MANAGEMENT','// END OPS MANAGEMENT'),('style.css','ops-management.css','/* BEGIN OPS MANAGEMENT */','/* END OPS MANAGEMENT */')]:
   target=root/'static'/filename;content=target.read_text(encoding='utf-8')
   content=re.sub(r'\n*'+re.escape(begin)+'.*?'+re.escape(end)+r'\n*','\n',content,flags=re.S)
   target.write_text(content.rstrip()+'\n'+begin+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n'+end+'\n',encoding='utf-8')

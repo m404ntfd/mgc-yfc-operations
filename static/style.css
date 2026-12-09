@@ -231,6 +231,8 @@ body{background:var(--page-background,#faf6f5);min-height:100vh;color:var(--page
 #comms .primary,#commPushWelcome .primary,#commAlert {color:var(--comhub-ink);background:var(--comhub-brand);border-color:var(--comhub-brand)}
 #comms .primary:hover,#commPushWelcome .primary:hover,#commAlert:hover {background:#b6df38;border-color:#b6df38}
 #commAlert {display:block;margin:0 0 10px auto}
+#commPushWelcome {color:#282b36}
+:root[data-theme=dark] #commPushWelcome {color:#e6edf5}
 #storeMenuButton.commHasUnread::after {content:'';display:inline-block;margin-left:.45rem;width:.55rem;height:.55rem;border-radius:50%;background:var(--comhub-brand);vertical-align:middle}
 .userSettingsTabs {margin-top:8px}
 @media (max-width:720px) {
@@ -667,7 +669,7 @@ body[data-section=signin]>header{border-top-color:#16834b}
 #workDock {display:none}#workDock[hidden]{display:none!important}
 body.employeeWorkspace>header {background:#15567e!important;color:white!important}
 body.employeeWorkspace>header :is(#signedInUser,#connection,#currentSection,.operationsTitle) {color:inherit!important}
-body.employeeWorkspace #profileWelcome {display:none!important}
+body.employeeWorkspace #profileWelcome {margin-bottom:16px}
 body.employeeWorkspace main>.bottomActions {display:none!important}
 #workforce :is([data-work-panel=requests],[data-work-panel=availability],[data-work-panel=my-cards])>h3 {display:none}
 .workTeamDay h4 {margin:12px 0;font-size:.95rem}
@@ -724,6 +726,15 @@ body.employeeWorkspace main>.bottomActions {display:none!important}
 :root body[data-retail-theme^="glass-"] #workDock{background:#f8fbfd;color:#19334a;border-color:#7897af}
 :root body[data-retail-theme^="glass-"] #workDock button[aria-current=page]{background:#d7e6f2!important;color:#19334a!important}
 @media(prefers-reduced-motion:reduce){.workShiftStrip{scroll-behavior:auto}}
+/* Optional profile photo reminder is independent of the page content. */
+#profileWelcome{color:#282b36;position:relative;margin-bottom:20px}
+:root[data-theme=dark] #profileWelcome{color:#e6edf5}
+.profileWelcomeHeading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.profileWelcomeHeading h2{margin:0}
+#profileWelcomeClose{flex:none;min-width:44px;padding:8px}
+#profileWelcome .actions{position:static;background:transparent;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:12px;padding-bottom:0}
+#profileWelcome .actions button{flex:0 1 auto}
+.staffPinLegacy{margin:0 0 12px;min-height:44px}
 /* BEGIN GLASS THEME */
 /* Readable report cards in every theme; printed pages remain white. */
 @media screen {
@@ -1166,6 +1177,26 @@ body[data-section=signin]>header.opsHeader :is(.opsNavigation,.storeMenu){displa
 }
 
 /* END OPS HEADER */
+/* BEGIN OPS MOBILE */
+body.opsMobileNavigation main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+body.opsMobileNavigation #opsSignOutFooter{margin-bottom:calc(104px + env(safe-area-inset-bottom))}
+body.opsMobileNavigation #workDock:not([hidden]){position:fixed;display:flex;left:10px;right:10px;bottom:calc(9px + env(safe-area-inset-bottom));z-index:35;padding:6px;background:#fff;color:#203648;border:1px solid #c9dce7;border-radius:23px;box-shadow:0 4px 28px #10223024;margin:0;gap:4px;overflow:visible}
+body.opsMobileNavigation #workDock button{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:17px;background:transparent;color:inherit;min-height:52px;padding:5px 2px;font-size:.68rem;line-height:1.2}
+#workDock button[hidden],#opsMobilePages [hidden]{display:none!important}
+body.opsMobileNavigation #workDock button[aria-current=page]{background:#e4f2fa;color:#135d85;font-weight:750}
+:root[data-theme=dark] body.opsMobileNavigation #workDock{background:#172a39;color:#e9f3fa;border-color:#3d586b}
+:root[data-theme=dark] body.opsMobileNavigation #workDock button[aria-current=page]{background:#284b62;color:#9cdafa}
+:root body.opsMobileNavigation[data-retail-theme^="glass-"] #workDock{background:#f8fbfd;color:#19334a;border-color:#7897af}
+:root body.opsMobileNavigation[data-retail-theme^="glass-"] #workDock button[aria-current=page]{background:#d7e6f2!important;color:#19334a!important}
+body.opsMobileNavigation.insideNativePos #workDock{bottom:calc(75px + env(safe-area-inset-bottom))}
+body.opsMobileNavigation.insideNativePos main{padding-bottom:180px}
+#opsMobilePages{width:min(520px,calc(100vw - 24px))}
+.opsMobilePageChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.opsMobilePageChoices button{min-height:56px;overflow-wrap:anywhere}
+.opsMobilePageChoices [aria-current=page]{outline:2px solid currentColor;outline-offset:2px}
+#opsMobilePages .actions{position:static;flex-wrap:wrap;gap:12px}
+
+/* END OPS MOBILE */
 /* BEGIN OPS ACCESS */
 #opsPinLogin{width:100%;max-width:420px;margin:0 auto;display:grid;gap:12px}
 #opsPinLogin[hidden],#opsSignOutFooter[hidden]{display:none}

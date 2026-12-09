@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import unittest,json,uuid,os
 from unittest.mock import patch
 from test_retail_workflows import WorkflowTests
@@ -18,6 +19,7 @@ class CheckoutTests(WorkflowTests):
   self.f.call('admin/permissions',dict(name='Employee',grants={'use_pos':True},can_create=False,see_requests=False));client=self.f.client('employee');self.f.call('login',dict(name='Employee',password='testpassword'),client)
   self.assertEqual(self.post('checkout-settings-save',client=client,**config)[0],403)
  def test_round_due_low_tender_and_replay(self):
+  clock_in_test_user(self.f.call,'Employee')
   policy=self.f.call('pos/policies')[1]['policy'];self.ok('policies-save',**dict(policy,cash_rounding='nearest5'))
   p=self.product(price=1002,taxable=False);cart=self.add(self.cart(),p)
   args=dict(cart=cart['id'],revision=cart['revision'],tender=1000,request=uuid.uuid4().hex)

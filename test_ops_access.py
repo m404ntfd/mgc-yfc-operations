@@ -1,3 +1,4 @@
+from test_ui_helpers import seed_legacy_test_pin
 """Isolated STORE OPS login, role page choices and employee starting-page policy."""
 import unittest
 from unittest.mock import patch
@@ -18,7 +19,7 @@ class OpsAccessTests(unittest.TestCase):
   with server.connect() as c:
    self.assertEqual(c.execute("SELECT COUNT(*) FROM audit WHERE actor='Employee' AND action='Signed in to STORE OPS using PIN'").fetchone()[0],1)
   self.ok('logout',{},client);self.assertIsNone(self.ok('session',client=client)['user'])
-  self.ok('admin/clock-pin',dict(name='Employee',pin='123456'));self.ok('ops-pin-login',{'pin':'123456'},client)
+  seed_legacy_test_pin('Employee','123456');self.ok('ops-pin-login',{'pin':'123456'},client)
   for value in ['123','12345','1234567',1234,'１２３４']:
    self.assertEqual(f.call('ops-pin-login',{'pin':value},f.client('q'))[0],400)
   with server.connect() as c:c.execute("INSERT OR REPLACE INTO account_lockouts(name,failures,locked_at) VALUES('Employee',5,123)")

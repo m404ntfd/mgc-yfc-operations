@@ -21,6 +21,8 @@ def run():
             def choose(page,view):
                 direct=view if view in ('home','mine','requests','more') else 'more'
                 page.locator('nav [data-work-view="'+direct+'"]:visible').first.click()
+                if page.locator('#opsMobilePages').is_visible():
+                    page.locator('#opsMobilePages [data-tools]').click()
                 if direct!=view:
                     page.locator('[data-work-panel=more] [data-work-view="'+view+'"]').click()
 
@@ -181,7 +183,7 @@ def run():
             staff.locator('#headerClock').click()
             expect(staff.locator('#workClockState')).to_have_text('Clocked out')
 
-            self_pin={'name':'Staff','pin':'714286'}
+            self_pin={'name':'Staff','pin':'7142'}
             assert Fixture.call('admin/clock-pin',self_pin)[0]==200
             kiosk=browser.new_context(viewport={'width':390,'height':900},reduced_motion='reduce')
             kiosk.grant_permissions(['geolocation'],origin=origin)
@@ -190,12 +192,10 @@ def run():
             quick.on('pageerror',lambda error:errors.append(str(error)))
             quick.goto(origin)
             quick.locator('#loginTimeClock').click()
-            for digit in '000000':quick.locator('.staffPinKeys').get_by_role('button',name=digit,exact=True).click()
-            quick.locator('#quickClockForm button.primary').click()
-            expect(quick.locator('#quickClockError')).to_contain_text('could not be used')
+            for digit in '0000':quick.locator('.staffPinKeys').get_by_role('button',name=digit,exact=True).click()
+            expect(quick.locator('#quickClockError')).to_contain_text('Incorrect staff PIN')
             quick.locator('.staffPinKeys').get_by_role('button',name='Clear',exact=True).click()
             for digit in self_pin['pin']:quick.locator('.staffPinKeys').get_by_role('button',name=digit,exact=True).click()
-            quick.locator('#quickClockForm button.primary').click()
             expect(quick.locator('#workClockState')).to_have_text('Clocked out')
             expect(quick.locator('[data-work-view=mine]:visible')).to_have_count(0)
             assert quick.request.get(origin+'/api/workforce/team').status==401

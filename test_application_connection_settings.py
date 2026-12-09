@@ -21,8 +21,8 @@ class ConnectionSettingsTests(unittest.TestCase):
         self.assertEqual(self.f.call('session',client=guest)[1]['connection_settings'],settings)
         self.assertEqual(self.f.call('connection-settings',{'timeout_seconds':5,'revision':1},guest)[0],403)
         self.assertEqual(self.f.call('connection-settings')[1],settings)
-        self.assertEqual(self.f.call('admin/clock-pin',{'name':'Employee','pin':'654321'})[0],200)
-        code,pin=self.f.call('pos-pin-login',{'pin':'654321'},self.f.client('p'))
+        self.assertEqual(self.f.call('admin/clock-pin',{'name':'Employee','pin':'6543'})[0],200)
+        code,pin=self.f.call('pos-pin-login',{'pin':'6543'},self.f.client('p'))
         self.assertEqual(code,200);self.assertEqual(pin['connection_settings'],settings)
 
     def test_invalid_or_stale_edits_do_not_replace_policy(self):

@@ -1,14 +1,15 @@
 """Exercise live login media and the receipts shortcut."""
 from test_ui_helpers import password_login_page
-import test_server
+import test_server,os
 from playwright.sync_api import sync_playwright, expect
 
 def run():
  F=test_server.Tests; F.setUpClass()
  try:
   F.call('setup',{'name':'Admin','password':'testpassword'})
+  assert F.call('mobile-settings',{'revision':0,'intro_enabled':True})[0]==200
   with sync_playwright() as p:
-   b=p.chromium.launch()
+   b=p.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'))
    for width in (390,1280):
     page=b.new_page(viewport={'width':width,'height':850});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(f'http://127.0.0.1:{F.port}');expect(page.locator('#auth')).to_be_visible()

@@ -39,7 +39,7 @@ def run():
    ops=context(True);p=page(ops,'/mobile');pin=p.locator('#opsStaffPin')
    expect(pin).to_be_visible();expect(pin).to_have_attribute('inputmode','none');assert pin.evaluate('(e)=>e.readOnly')
    p.locator('#opsLoginSwitch').click();expect(p.locator('#login [name=name]')).to_be_focused();expect(p.locator('#login [name=name]')).to_be_editable()
-   p.locator('#opsLoginSwitch').click();keypad(p,'.opsPinKeys');p.locator('#opsPinLogin [type=submit]').click()
+   p.locator('#opsLoginSwitch').click();keypad(p,'.opsPinKeys')
    gate=p.locator('#workAccessDialog');expect(gate).to_be_visible();assert periods()==[]
    p.screenshot(path=str(out/'STORE-OPS-Clock-In-Mobile.png'))
    gate.locator('[data-work-access-check]').click();expect(gate).to_be_visible();assert periods()==[]
@@ -54,14 +54,14 @@ def run():
    p.locator('#opsBottomSignOut').click();expect(pin).to_be_visible()
    # Quick Time Clock remains usable off-clock and has its own keypad.
    p.locator('#loginTimeClock').click();quick=p.locator('#quickClockForm input');expect(quick).to_have_attribute('inputmode','none');assert quick.evaluate('(e)=>e.readOnly')
-   keypad(p,'.staffPinKeys');quick.focus();quick.press('Enter');expect(p.locator('#workQuickBack')).to_be_visible();assert len(periods())==1
+   keypad(p,'.staffPinKeys');expect(p.locator('#workQuickBack')).to_be_visible();assert len(periods())==1
    ops.close()
    # DESK is still gated even with the independent STORE OPS exemption.
    desk=context(True);p=page(desk,'/pos');pin=p.locator('#deskPinForm [name=pin]');expect(pin).to_be_visible();assert pin.evaluate('(e)=>e.readOnly')
    p.locator('#deskPasswordToggle').click();expect(p.locator('#login [name=name]')).to_be_focused();expect(p.locator('#login [name=name]')).to_be_editable();p.locator('#deskPasswordToggle').click()
-   keypad(p,'.deskKeypad');p.locator('#deskPinForm button.primary').click();gate=p.locator('#workAccessDialog');expect(gate).to_be_visible()
+   keypad(p,'.deskKeypad');gate=p.locator('#workAccessDialog');expect(gate).to_be_visible()
    gate.locator('[data-work-access-out]').click();expect(pin).to_be_visible();expect(gate).to_be_hidden()
-   keypad(p,'.deskKeypad');p.locator('#deskPinForm button.primary').click();expect(gate).to_be_visible();gate.locator('[data-work-access-in]').click()
+   keypad(p,'.deskKeypad');expect(gate).to_be_visible();gate.locator('[data-work-access-in]').click()
    expect(p.locator('#posCatalog')).to_be_visible();expect(gate).to_be_hidden();p.set_viewport_size({'width':1920,'height':1080})
    p.locator('[data-pos-product="'+product+'"]').click();expect(p.locator('#posCart')).to_contain_text('Sample product');before=cart_rows()
    clock_out();p.evaluate('()=>WorkAccess.check()');expect(gate).to_be_visible();assert cart_rows()==before
@@ -69,7 +69,7 @@ def run():
    gate.locator('[data-work-access-in]').click();expect(gate).to_be_hidden();expect(p.locator('#posCart')).to_contain_text('Sample product');assert cart_rows()==before
    desk.close();clock_out()
    # Real keyboard entry continues to work on desktop.
-   desktop=context();p=page(desktop,'/pos');pin=p.locator('#deskPinForm [name=pin]');expect(pin).to_be_editable();pin.fill('0123');pin.press('Enter');expect(p.locator('#workAccessDialog')).to_be_visible();desktop.close()
+   desktop=context();p=page(desktop,'/pos');pin=p.locator('#deskPinForm [name=pin]');expect(pin).to_be_editable();pin.fill('0123');expect(p.locator('#workAccessDialog')).to_be_visible();desktop.close()
    # OFFICE access is independent of timecard status on multiple devices.
    # view_pos_sales alone previously fell through a conflicting DESK permission check.
    call('admin/permissions',dict(name='Second',admin=False,grants={'view_pos_sales':True}))

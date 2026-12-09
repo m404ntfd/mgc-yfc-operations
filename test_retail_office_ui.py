@@ -46,7 +46,7 @@ def run():
    f.call('admin/permissions',dict(name='Employee',grants={'manage_users':True},can_create=False,see_requests=False))
    restricted=b.new_page();restricted.goto(origin+'/office');password_login_page(restricted).locator('#login [name=name]').fill('Employee');restricted.locator('#login [name=password]').fill('testpassword');restricted.locator('#login button').click();expect(office_setting(restricted,'users')).to_be_visible();expect(office_setting(restricted,'catalog')).to_have_count(0)
    office_setting(restricted,'users').click();expect(restricted.locator('#officeUserRows')).to_contain_text('Office sample staff')
-   noaccess=b.new_page();noaccess.goto(origin+'/office');password_login_page(noaccess).locator('#login [name=name]').fill('Office sample staff');noaccess.locator('#login [name=password]').fill('testpassword');noaccess.locator('#login button').click();expect(noaccess.locator('#authError')).to_contain_text('OFFICE requires');expect(noaccess.locator('#posRoot')).to_be_hidden()
+   noaccess=b.new_page();noaccess.goto(origin+'/office');password_login_page(noaccess).locator('#login [name=name]').fill('Office sample staff');noaccess.locator('#login [name=password]').fill('testpassword');noaccess.locator('#login button').click();expect(noaccess.locator('#authError')).to_contain_text('OFFICE access permission is required.');expect(noaccess.locator('#posRoot')).to_be_hidden()
    for width,height in [(1366,768),(1024,768)]:
     p.set_viewport_size({'width':width,'height':height});assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
    assert not errors,errors;b.close()

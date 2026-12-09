@@ -67,6 +67,13 @@ class ApplicationAccessTests(unittest.TestCase):
    self.assertEqual(self.call('workforce/team',app='office',client=client)[0],200)
    self.assertTrue(self.call('workforce/team',app='ops',client=client)[1]['clock_required'])
   with server.connect() as c:self.assertEqual(c.execute('SELECT count(*) FROM work_periods').fetchone()[0],0)
+ def test_revoked_office_permission_still_allows_sign_out(self):
+  self.grants(manage_staff_schedule=True);self.login('office')
+  self.assertEqual(self.call('workforce/team',app='office')[0],200)
+  self.grants(view_schedule=True)
+  self.assertEqual(self.call('workforce/team',app='office')[0],403)
+  self.assertEqual(self.call('logout',{},app='office')[0],200)
+  self.assertIsNone(self.call('session',app='office')[1]['user'])
  def test_geofence_still_applies_and_clock_out_retains_sale(self):
   self.login('pos')
   self.assertEqual(self.f.call('workforce/site',dict(name='Test site',latitude=30.69,longitude=-88.04,radius=150))[0],200)

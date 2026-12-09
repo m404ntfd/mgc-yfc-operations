@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import unittest,json,datetime as dt,time,uuid,urllib.request,urllib.error
 from unittest.mock import patch
 from test_update_coordination import CoordinatorFixture
@@ -66,6 +67,7 @@ class CustomerTests(unittest.TestCase):
    server.customer_schedule(c)
    self.assertEqual(c.execute('SELECT COUNT(*) FROM customer_delivery').fetchone()[0],6)
  def test_display_privacy_isolation_timeout_and_revocation(self):
+  clock_in_test_user(self.f.call,'Employee')
   self.save('display',enabled=True);paired=self.post('display-pair');token=paired['token'];self.assertEqual(self.display(token)[1]['state'],'idle')
   cart=self.post('new')['cart'];cart=self.post('add',cart=cart['id'],revision=cart['revision'],name='Sample product',category='Retail',price=1234,quantity=2,taxable=True)['cart']
   self.f.call('pos/display-state',dict(token=token,cart=cart['id'],sale=None));code,data=self.display(token);self.assertEqual(code,200);self.assertEqual(data['total'],2641);self.assertNotIn('owner',data);self.assertNotIn('settings',data)
