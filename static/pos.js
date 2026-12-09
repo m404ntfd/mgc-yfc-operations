@@ -159,19 +159,22 @@ async function api(path,data,options={}){
  }catch(e){if(!e.status&&!window.deskConnectionMonitor)$('connection').textContent='Connection interrupted';throw e;}
  finally{if(mutation)writeCount--;}
 }
+let bootGeneration=0;
 async function boot(){
+ const generation=++bootGeneration;
  try{
-  const s=await api('session');user=s.user;if(!user)window.WorkAccess?.signOut();
+  const s=await api('session');if(generation!==bootGeneration)return;user=s.user;if(!user)window.WorkAccess?.signOut();
   $('auth').hidden=!!user;$('posRoot').hidden=!user;$('signOut').hidden=!user;$('cashier').textContent=user?.name||'';
   if(s.setup){$('authError').textContent='Set up the Operations server first, then sign in here.';return;}
   if(!user)return;
   await loadRetailTheme();
+  if(generation!==bootGeneration)return;
   if(officeMode?!['view_all_receipts','view_cash_advances','manage_pos','manage_store_credit','view_pos_sales','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users','reset_passwords','rename_users','approve_pos_adjustments','transfer_pos_sales','refund_pos_sales','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests','manage_staff_schedule','backup_settings','create_backups','check_updates','configure_updates','install_updates','view_audit','manage_vehicles'].some(can):!can('use_pos')){$('posRoot').hidden=true;$('auth').hidden=false;$('authError').textContent=officeMode?'OFFICE requires retail, accounting, staff management, or reporting permission.':'Ask an administrator to grant Point of Sale access to your role.';return;}
   if(window.WorkAccess&&!window.WorkAccess.enter(s.work_access,true)){$('posRoot').hidden=true;return;}
   $('navSetup').hidden=true;$('posSetupShortcut').hidden=true;
   for(const [id,allowed]of [['linkClock',true],['linkReservations',can('view_schedule')],['linkPaging',can('send_pages')]]){$(id).setAttribute('aria-disabled',String(!allowed));$(id).tabIndex=allowed?0:-1;}
-  if(can('use_pos'))await posLoad();if(officeMode){officeRender();if(['#retail-users','#retail-roles'].includes(location.hash))await officeAction(location.hash==='#retail-roles'?'roles':'users');if(location.hash==='#terminals'&&can('manage_pos'))await retailEditor('terminals');}
- }catch(e){$('authError').textContent=e.message;}
+  if(can('use_pos'))await posLoad();if(generation!==bootGeneration)return;if(officeMode){officeRender();if(['#retail-users','#retail-roles'].includes(location.hash))await officeAction(location.hash==='#retail-roles'?'roles':'users');if(location.hash==='#terminals'&&can('manage_pos'))await retailEditor('terminals');}
+ }catch(e){if(generation===bootGeneration)$('authError').textContent=e.message;}
 }
 function showFlow(mandatory=false){
  if(!flow)return;

@@ -19,6 +19,7 @@ Pickup and delivery confirmations now cover manually added appointments as well 
 - Mobile PIN entry uses the on-screen number buttons without opening the device keyboard. Username/password entry continues to support the normal keyboard.
 - Existing drafts and sales remain in place when the clock-in prompt appears.
 - Users can still sign out if their OFFICE permissions are revoked during an active session.
+- A delayed startup response cannot replace a newer successful sign-in in OFFICE, DESK, or STORE OPS.
 - The mobile notification prompt keeps readable text and background colors across themes.
 
 ## Mobile experience
