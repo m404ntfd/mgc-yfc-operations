@@ -1,3 +1,21 @@
+def clock_in_test_user(call,name,password='testpassword'):
+ """Explicitly prepare clocked-in staff for tests unrelated to clock policy."""
+ import http.cookiejar,urllib.request
+ client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+ # CoordinatorFixture pairs its opener with a connection ID; the legacy HTTP
+ # fixture accepts the opener directly. Use its native client shape.
+ fixture=getattr(call,'__self__',None)
+ if fixture is not None and hasattr(fixture,'client') and not isinstance(fixture,type):
+  client=fixture.client('clock-'+name)
+ status,result=call('login',dict(name=name,password=password),client)
+ assert status==200,result
+ status,access=call('account/work-access',client=client)
+ assert status==200,access
+ if not access['clocked_in']:
+  status,result=call('workforce/punch',dict(action='in'),client)
+  assert status==200,result
+ return client
+
 def select_saved_sale(page,ident):
  page.locator('#posFindCart').click()
  page.locator('[data-saved-sale="'+ident+'"]').click()

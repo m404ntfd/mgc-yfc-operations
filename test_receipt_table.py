@@ -3,6 +3,7 @@ import base64, http.cookiejar, sqlite3, unittest, urllib.request
 from contextlib import closing
 from pathlib import Path
 import test_server as fixture
+from test_ui_helpers import clock_in_test_user
 
 
 class ReceiptTableTests(unittest.TestCase):
@@ -19,6 +20,7 @@ class ReceiptTableTests(unittest.TestCase):
    call('user',dict(name=name,password='testpassword'))
    clients[name]=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
    call('login',dict(name=name,password='testpassword'),clients[name])
+   clock_in_test_user(call,name)
   call('admin/permissions',dict(name='Accounting',grants={'view_all_receipts':True}))
   for i,name in enumerate(['Zulu.pdf','bravo.pdf','Alpha.pdf','delta.pdf','Echo.pdf','foxtrot.pdf']):
    data=dict(id=f'{i+1:032x}',category='Office' if i%2 else 'Thrift Mart',filename=name,body=base64.b64encode(b'%PDF-1.4 receipt').decode(),total_cents=2475,reimbursement_required=i%2==0)

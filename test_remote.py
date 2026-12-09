@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import json,sys,tempfile,unittest,zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -35,6 +36,7 @@ class RemoteTests(test_server.Tests):
   with self.assertRaisesRegex(ValueError,'administrator'):employee.login('Employee','testpassword')
   # Verify access independently of the remote UI.
   employee.request('login',{'name':'Employee','password':'testpassword'})
+  clock_in_test_user(self.call,'Employee')
   for path in ('admin/backup','admin/backup-now','admin/backup-settings','admin/restart'):
    with self.assertRaisesRegex(ValueError,'Administrator'):employee.request(path,{})
  def test_workflow(self):pass # base workflow is tested by its own class
@@ -53,6 +55,7 @@ class PasswordTests(test_server.Tests):
   base=f'127.0.0.1:{self.port}'
   employee=Client(base);employee.request('login',{'name':'Worker','password':'OriginalWorkerPass'})
   employee2=Client(base);employee2.request('login',{'name':'Worker','password':'OriginalWorkerPass'})
+  clock_in_test_user(self.call,'Worker','OriginalWorkerPass')
   admin2=Client(base);admin2.login('Boss','OriginalBossPass')
   payload={'name':'Worker','password':'ReplacementWorkerPass','confirm':'ReplacementWorkerPass'}
   with self.assertRaisesRegex(ValueError,'Administrator'):employee.request('admin/password',payload)

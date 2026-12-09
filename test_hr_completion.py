@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import unittest,uuid,base64,io,json,urllib.request
 from pypdf import PdfReader
 from test_hr_catalog import HrCatalogTests
@@ -17,6 +18,7 @@ class CompletionTests(HrCatalogTests):
   notices=self.ok('notifications');self.assertEqual(len(notices),1);self.assertEqual(notices[0]['enrollment'],r['id'])
   self.assertEqual(self.call('notifications',client=employee)[0],401)
   self.assertEqual(self.call('employee-file?id='+r['id'],client=employee)[0],401)
+  clock_in_test_user(self.f.call,'Employee')
   reviewer=self.f.client('r');self.f.call('login',dict(name='Employee',password='testpassword'),reviewer)
   self.assertEqual(self.call('notifications',client=reviewer)[0],403)
   with server.connect() as c:c.execute('INSERT INTO user_grants VALUES(?,?) ON CONFLICT(name) DO UPDATE SET body=excluded.body',('Employee',json.dumps({'manage_hr':True})))

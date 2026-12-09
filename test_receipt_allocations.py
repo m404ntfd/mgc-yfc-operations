@@ -46,6 +46,8 @@ class ReceiptAllocationTests(unittest.TestCase):
    self.assertEqual(c.execute('SELECT body FROM receipts').fetchone()[0],b'%PDF-1.4 original')
 
  def test_access_is_checked_on_every_read_and_save(self):
+  from test_ui_helpers import clock_in_test_user
+  clock_in_test_user(self.f.call,'Employee')
   person=self.f.client('b');self.f.call('login',dict(name='Employee',password='testpassword'),person)
   for data in [None,self.payload]:self.assertEqual(self.f.call(self.path,data,person)[0],403)
   guest=self.f.client('g')

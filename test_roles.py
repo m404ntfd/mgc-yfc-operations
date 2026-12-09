@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import unittest,http.cookiejar,urllib.request
 import test_server
 class RoleTests(unittest.TestCase):
@@ -10,6 +11,7 @@ class RoleTests(unittest.TestCase):
   for name in ('Employee','RoleEditor'):call('user',{'name':name,'password':'testpassword'})
   clients={name:urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())) for name in ('Employee','RoleEditor')}
   for name,client in clients.items():call('login',{'name':name,'password':'testpassword'},client)
+  for name in clients:clock_in_test_user(call,name)
   self.assertEqual(call('roles',client=clients['Employee'])[0],403)
   catalog=call('roles')[1];self.assertIn('manage_roles',catalog['groups']['Application Settings']);self.assertIn('submit_receipts',catalog['groups']['Receipts & Accounting'])
   role=call('roles',{'name':'Receipt Staff','grants':{'submit_receipts':True}})[1]['id']

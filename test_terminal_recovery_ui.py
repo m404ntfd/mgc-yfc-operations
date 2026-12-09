@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """Native recovery controls with isolated records and mocked native navigation."""
 import json,os,uuid
 from pathlib import Path
@@ -12,6 +13,9 @@ def run():
   code,result=f.call('pos/'+action,dict(data,request=uuid.uuid4().hex));assert code==200,(action,result);return result
  try:
   post('settings',store='Thrift Mart · SAMPLE',tax_bps=0,confirmed=True)
+  staff_client=clock_in_test_user(f.call,'Employee')
+  grants=f.call('session',client=staff_client)[1]['user']['grants']
+  f.call('admin/permissions',dict(name='Employee',grants=dict(grants,use_pos=True,view_pos_sales=True)))
   with sync_playwright() as pw:
    browser=pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM') or None);errors=[]
    for number,app in enumerate(('office','pos'),4):

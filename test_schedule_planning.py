@@ -8,11 +8,13 @@ from uuid import uuid4
 
 import server
 from test_update_coordination import CoordinatorFixture
+from test_ui_helpers import clock_in_test_user
 
 
 class SchedulePlanningTests(unittest.TestCase):
     def setUp(self):
         self.f=CoordinatorFixture();self.addCleanup(self.f.close)
+        clock_in_test_user(self.f.call,'Employee')
         self.staff=self.f.client('schedule-employee')
         self.f.call('login',dict(name='Employee',password='testpassword'),self.staff)
         self.people={p['name']:p['id'] for p in self.f.call('workforce/team')[1]['people']}
@@ -56,6 +58,7 @@ class SchedulePlanningTests(unittest.TestCase):
         f.call('workforce/shift',data)
         left=self.rows()[-1];right=f.call('workforce/team?week='+sunday)[1]['shifts'][0]
         self.assertEqual(left['week_net_seconds']+right['week_net_seconds'],7.5*3600)
+        self.assertEqual(f.call('workforce/punch',dict(action='out'),self.staff)[0],200)
         with server.connect() as c:
             period=c.execute('INSERT INTO work_periods(account,start) VALUES(?,?)',(self.people['Employee'],1000)).lastrowid
             c.execute('INSERT INTO work_breaks(period,start) VALUES(?,?)',(period,1100));c.commit()

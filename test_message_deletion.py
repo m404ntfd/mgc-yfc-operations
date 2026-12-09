@@ -6,12 +6,14 @@ import unittest
 
 import server
 from test_update_coordination import CoordinatorFixture
+from test_ui_helpers import clock_in_test_user
 
 
 class MessageDeletionTests(unittest.TestCase):
     def test_conversation_deletion_is_personal_durable_and_preserves_new_messages(self):
         f = CoordinatorFixture()
         self.addCleanup(f.close)
+        for name in ('Employee','Second'): clock_in_test_user(f.call,name)
         employee, second = f.client('employee'), f.client('second')
         f.call('login', dict(name='Employee', password='testpassword'), employee)
         f.call('login', dict(name='Second', password='testpassword'), second)
@@ -65,6 +67,7 @@ class MessageDeletionTests(unittest.TestCase):
     def test_empty_conversation_reopening_invalid_cutoffs_and_upgrade_backup(self):
         f = CoordinatorFixture()
         self.addCleanup(f.close)
+        for name in ('Employee','Second'): clock_in_test_user(f.call,name)
         employee = f.client('employee')
         f.call('login', dict(name='Employee', password='testpassword'), employee)
         people = {p['name']: p['id'] for p in f.call('comms/inbox')[1]['team']}
@@ -92,6 +95,7 @@ class MessageDeletionTests(unittest.TestCase):
     def test_direct_and_group_deletions_preserve_other_users_and_admin_history(self):
         f = CoordinatorFixture()
         self.addCleanup(f.close)
+        for name in ('Employee','Second'): clock_in_test_user(f.call,name)
         clients = {}
         for name in ('Employee', 'Second'):
             client = f.client(name)
@@ -99,6 +103,7 @@ class MessageDeletionTests(unittest.TestCase):
             clients[name] = client
         outsider = f.client('outsider')
         f.call('user', dict(name='Outsider', password='testpassword'))
+        clock_in_test_user(f.call,'Outsider')
         f.call('login', dict(name='Outsider', password='testpassword'), outsider)
         people = {p['name']: p['id'] for p in f.call('comms/inbox')[1]['team']}
         employee = clients['Employee']

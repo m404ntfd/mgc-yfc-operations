@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 from test_ui_helpers import password_login_page
 import os
 from test_server import Tests as F
@@ -6,6 +7,7 @@ def run():
  F.setUpClass()
  try:
   F.call('setup',{'name':'Admin','password':'testpassword'});F.call('user',{'name':'Employee','password':'testpassword'})
+  clock_in_test_user(F.call,'Employee')
   with sync_playwright() as p:
    b=p.chromium.launch(**({'executable_path':os.environ['TEST_CHROMIUM']} if os.environ.get('TEST_CHROMIUM') else {}))
    for width in (390,1280):

@@ -21,6 +21,7 @@ def run():
                 page.on('pageerror',lambda e:errors.append(str(e)))
                 page.goto(origin)
                 password_login_page(page).locator('#login [name=name]').fill(name);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
+                if name=='Staff':page.locator('[data-work-access-in]').click()
                 expect(page.locator('#sectionChooser')).to_be_visible();page.locator('#sectionChooserForm button').click()
                 if page.locator('#profileWelcomeSkip').is_visible():page.locator('#profileWelcomeSkip').click()
                 return page

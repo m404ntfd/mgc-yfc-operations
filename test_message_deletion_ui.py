@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """Exercise personal message deletion on desktop/mobile and across concurrent logins."""
 from test_ui_helpers import password_login_page
 import base64
@@ -11,6 +12,7 @@ from test_ui_helpers import office_setting
 
 def run():
     f = CoordinatorFixture()
+    clock_in_test_user(f.call,'Employee')
     output = Path('output/preview')
     output.mkdir(parents=True, exist_ok=True)
     try:
@@ -39,6 +41,7 @@ def run():
                     expect(page.locator('#login')).to_be_hidden()
                     if name not in landing_chosen:
                         expect(page.locator('#sectionChooser')).to_be_visible()
+                        page.locator('#sectionChooserForm [value=workforce]').check()
                         page.locator('#sectionChooserForm button').click()
                         expect(page.locator('#sectionChooser')).to_be_hidden()
                         landing_chosen.add(name)

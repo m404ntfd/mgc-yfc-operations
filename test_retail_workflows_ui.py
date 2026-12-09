@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 from test_ui_helpers import office_setting
 from test_ui_helpers import password_login_page
 import os,uuid,datetime as dt,json
@@ -15,6 +16,7 @@ try:
  post('product-save',name='Weekend gift bundle',category='Packages',price=899,taxable=True,rules={'components':[{'product':products[0]['id'],'quantity':1},{'product':products[1]['id'],'quantity':1}]})
  post('product-save',name='Open price sample',category='Retail',price=100,taxable=True,rules={})
  post('catalog-options-save',revision=0,categories=['Retail','Packages','Clothing'],printing=['Counter'],taxes=[])
+ clock_in_test_user(f.call,'Employee')
  with sync_playwright() as pw:
   b=pw.chromium.launch(**({'executable_path':os.environ['TEST_CHROMIUM']} if os.environ.get('TEST_CHROMIUM') else {}));ctx=b.new_context(viewport={'width':1440,'height':1000});p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)));origin=f'http://127.0.0.1:{f.port}';out=Path(os.environ.get('TEST_ARTIFACTS','test-artifacts'));out.mkdir(parents=True,exist_ok=True)
   p.goto(origin+'/office');password_login_page(p).locator('#login [name=name]').fill('Admin');p.locator('#login [name=password]').fill('testpassword');p.locator('#login button').click();expect(office_setting(p,'product-tools')).to_be_visible()

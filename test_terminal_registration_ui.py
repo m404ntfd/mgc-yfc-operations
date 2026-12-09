@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """First-time desktop enrollment, persistent status, selection and update work guards."""
 import json,os
 from pathlib import Path
@@ -6,6 +7,9 @@ from test_computer_updates import ComputerTests
 from test_ui_helpers import password_login_page
 f=ComputerTests();f.setUp()
 try:
+ staff_client=clock_in_test_user(f.f.call,'Employee')
+ grants=f.f.call('session',client=staff_client)[1]['user']['grants']
+ f.f.call('admin/permissions',dict(name='Employee',grants=dict(grants,use_pos=True,view_pos_sales=True)))
  with sync_playwright() as pw:
   browser=pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'));errors=[]
   for number,(app,path,name) in enumerate([('office','/office','Thrift Mart Office'),('pos','/pos?kiosk=1','Thrift Mart Checkout'),('ops','/','Binopoly OPS')],1):

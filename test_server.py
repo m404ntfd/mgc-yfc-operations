@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import http.client
 import http.cookiejar,json,os,socket,subprocess,sys,tempfile,time,unittest,urllib.request,urllib.error
 from pathlib import Path
@@ -77,6 +78,7 @@ class Tests(unittest.TestCase):
   self.assertEqual(self.call('save',{**job,'start':'2026-10-28T10:00','end':'2026-10-28T11:00'})[0],200)
   employee=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
   self.assertEqual(self.call('login',{'name':'Alex','password':'testpassword'},employee)[0],200)
+  clock_in_test_user(self.call,'Alex')
   self.assertEqual(self.call('vehicle',{'name':'Truck 2'},employee)[0],403)
   self.assertEqual(self.call('update-config',{'repository':'other/repo'},employee)[0],403)
   self.assertEqual(self.call('update-install',{'version':'0.2.1'},employee)[0],403)
@@ -119,6 +121,7 @@ class Tests(unittest.TestCase):
   self.assertEqual(self.call('admin/permissions',{'name':'Requester','can_create':False,'see_requests':True})[0],200)
   requester=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
   self.assertEqual(self.call('login',{'name':'Requester','password':'testpassword'},requester)[0],200)
+  clock_in_test_user(self.call,'Requester')
   self.assertEqual(self.call('save',{**job,'status':'Requested','start':'2026-12-01T09:00','end':'2026-12-01T10:00'},requester)[0],200)
   requested=self.call('state',client=requester)[1]
   self.assertFalse(requested['permissions']['can_create'])

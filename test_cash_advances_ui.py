@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 from test_ui_helpers import office_setting
 """DESK payment entry/recovery and OFFICE advance report with sample employees."""
 import os,time
@@ -12,6 +13,7 @@ def run():
  fixture=CashAdvanceTests();fixture.setUp();f=fixture.f;out=Path('output/preview');out.mkdir(parents=True,exist_ok=True)
  server.POS_UPDATE_RELEASE=server.OFFICE_UPDATE_RELEASE={'version':'0.0.0','checked':time.time(),'attempted':time.time(),'checking':False}
  try:
+  clock_in_test_user(f.call,'Employee')
   with sync_playwright() as pw:
    browser=pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'));p=browser.new_page(viewport={'width':1440,'height':1000});errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('dialog',lambda d:d.accept())
    origin=f'http://127.0.0.1:{f.port}'

@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """Isolated shift closure, payment boundary, legacy recovery and audit preservation."""
 import datetime as dt
 import json
@@ -20,6 +21,7 @@ class RegisterShiftTests(unittest.TestCase):
   self.product=self.post('product-save',name='Sample book',category='Books',price=200,taxable=True)['ids'][0]
   self.f.call('admin/permissions',dict(name='Employee',grants={'use_pos':True},can_create=False,see_requests=False))
   self.employee=self.f.client('e');self.f.call('login',dict(name='Employee',password='testpassword'),self.employee)
+  clock_in_test_user(self.f.call,'Employee')
  def tearDown(self):self.clock.stop();self.f.close()
  def call(self,path,data=None,client=None):return self.f.call('pos/'+path,data,client)
  def post(self,path,client=None,**data):

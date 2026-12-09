@@ -15,6 +15,7 @@ def run():
         call=Fixture.call
         call('setup',dict(name='Admin',password='testpassword'))
         call('user',dict(name='Staff',password='testpassword'))
+        call('admin/permissions',dict(name='Staff',grants={'view_schedule':True,'use_ops_without_clocking_in':True}))
         people=call('workforce/team')[1]['people'];staff_id=next(p['id'] for p in people if p['name']=='Staff')
         call('workforce/assignment',dict(name='Staff',jobs=['Host','Trainer'],primary_job='Host',sites=[],primary_site=None,require_location=False))
         week=call('workforce/overview')[1]['week']

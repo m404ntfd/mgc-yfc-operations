@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import json,sqlite3
 from test_pos import PosTests
 import server
@@ -18,6 +19,7 @@ class CreditTests(PosTests):
    for statement in ['UPDATE pos_credit_ledger SET amount=1','DELETE FROM pos_credit_ledger']:
     with self.assertRaises(sqlite3.IntegrityError):c.execute(statement)
  def test_invalid_adjustment_stale_balance_and_permissions(self):
+  clock_in_test_user(self.f.call,'Employee')
   a=self.account();self.assertEqual(self.adjust(a,100,reason='')[0],400)
   self.assertEqual(self.adjust(a,100,direction='subtract')[0],400)
   self.assertEqual(self.adjust(a,100.1)[0],400)

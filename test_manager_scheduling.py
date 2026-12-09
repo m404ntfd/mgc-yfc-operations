@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """Manager review context must be scoped, read-only, and correct across midnight."""
 import datetime as dt
 from contextlib import closing
@@ -15,6 +16,7 @@ class ManagerSchedulingTests(unittest.TestCase):
         call('setup',dict(name='Admin',password='testpassword'))
         call('account/landing',dict(section='receipts'))
         call('user',dict(name='Staff',password='testpassword'))
+        clock_in_test_user(call,'Staff')
         staff=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         call('login',dict(name='Staff',password='testpassword'),staff)
         self.assertIn('workforce',[o['id'] for o in call('account/landing',client=staff)[1]['options']])
@@ -35,6 +37,7 @@ class ManagerSchedulingTests(unittest.TestCase):
             client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
             call('login',dict(name=name,password='testpassword'),client)
             clients[name]=client
+            if name!='Staff':clock_in_test_user(call,name)
         role=call('roles',dict(name='Scheduler',grants={'manage_staff_schedule':True}))[1]['id']
         for name in ('Manager','Peer'):call('admin/user-role',dict(name=name,role_id=role))
         staff,manager,peer=(clients[n] for n in ('Staff','Manager','Peer'))
@@ -44,9 +47,9 @@ class ManagerSchedulingTests(unittest.TestCase):
         # Overnight carry-in, exact boundaries, and a later shift with no overlap.
         for start,end in [(previous+'T22:00',date+'T02:00'),(date+'T02:00',date+'T04:00'),(date+'T09:00',date+'T17:00')]:
             self.assertEqual(call('workforce/shift',dict(account=account,start=start,end=end,job='Retail',location='Thrift Mart'))[0],200)
+        self.assertEqual(call('workforce/punch',dict(action='in'),staff)[0],200)
         call('workforce/request',dict(kind='time-off',start=date,end=date,from_time='01:00',until_time='02:00'),staff)
         request=call('workforce/requests',client=staff)[1]['requests'][0]
-        self.assertEqual(call('workforce/punch',dict(action='in'),staff)[0],200)
         self.assertEqual(call('workforce/punch',dict(action='start_break'),staff)[0],200)
         path='workforce/request-impact?id='+str(request['id'])
         self.assertEqual(call(path,client=staff)[0],403)

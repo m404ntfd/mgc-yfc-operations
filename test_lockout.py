@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 from contextlib import closing
 """Account lockout and delegated-unlock integration tests."""
 import http.cookiejar, urllib.request, sqlite3, subprocess, sys, os, time
@@ -13,6 +14,7 @@ class LockoutTests(ServerFixture):
   stranger=client();helper=client()
   self.assertEqual(self.call('admin/lockouts',client=stranger)[0],401)
   self.assertEqual(self.call('login',{'name':'Helper','password':'1234'},helper)[0],200)
+  clock_in_test_user(self.call,'Helper','1234')
   self.assertEqual(self.call('admin/unlock-user',{'name':'Brad'},helper)[0],403)
   self.assertEqual(self.call('admin/login-security',{'max_attempts':3})[0],200)
   for value in [0,101,True,2.5,'5',None]:self.assertEqual(self.call('admin/login-security',{'max_attempts':value})[0],400)
@@ -30,6 +32,7 @@ class LockoutTests(ServerFixture):
   self.assertEqual(self.call('login',{'name':'Brad','password':'1234'},stranger)[0],423)
   self.assertEqual(self.call('login',{'name':'Admin','password':'testpassword'})[0],200)
   self.assertEqual(self.call('login',{'name':'Helper','password':'1234'},helper)[0],200)
+  clock_in_test_user(self.call,'Helper','1234')
   self.assertEqual(self.call('login',{'name':'Other','password':'1234'},stranger)[0],200)
   self.assertEqual(self.call('admin/permissions',{'name':'Helper','grants':{'unlock_users':True}})[0],200)
   self.assertEqual(self.call('admin/login-security',{'max_attempts':20},helper)[0],403)

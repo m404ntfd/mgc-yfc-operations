@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """Employee advances use isolated databases and exact cents; never live cash/data."""
 import datetime as dt,json,sqlite3,unittest,uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -25,6 +26,7 @@ class CashAdvanceTests(unittest.TestCase):
   p=self.f.call('pos/programs')[1]['programs'];self.ok('programs-save',**dict(p,drawers=True))
   return self.ok('drawer-open',terminal=self.terminal,opening=10000)['drawer']
  def test_permissions_amounts_employee_and_context(self):
+  clock_in_test_user(self.f.call,'Employee')
   staff=self.f.client('b');self.f.call('login',dict(name='Employee',password='testpassword'),staff)
   args=self.payload()
   self.assertEqual(self.f.call('pos/cash-advance',args,staff)[0],403)

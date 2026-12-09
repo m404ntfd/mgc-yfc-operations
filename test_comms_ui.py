@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """Staff messaging and incoming alerts across separate browser sessions."""
 from test_ui_helpers import password_login_page
 import re
@@ -12,6 +13,7 @@ def run():
     try:
         Fixture.call('setup', {'name':'Admin', 'password':'testpassword'})
         Fixture.call('user', {'name':'Alex', 'password':'testpassword'})
+        clock_in_test_user(Fixture.call,'Alex')
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'),args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
             base = f'http://127.0.0.1:{Fixture.port}'

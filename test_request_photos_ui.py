@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """Protected request photos stay inside the signed-in app; synthetic data only."""
 from test_ui_helpers import password_login_page
 import base64
@@ -19,6 +20,8 @@ def seed_photos(f):
     assert f.call('vehicle', {'name': 'Test truck'})[0] == 200
     assert f.call('admin/permissions', {'name': 'Employee', 'can_create': False, 'see_requests': True})[0] == 200
     assert f.call('admin/permissions', {'name': 'Second', 'can_create': False, 'see_requests': True})[0] == 200
+    clock_in_test_user(f.call,'Employee')
+    clock_in_test_user(f.call,'Second')
     employee = f.client('p')
     assert f.call('login', {'name': 'Employee', 'password': 'testpassword'}, employee)[0] == 200
     assert f.call('save', {'customer': 'Sample request', 'type': 'Pickup', 'status': 'Requested', 'photos': photos}, employee)[0] == 200

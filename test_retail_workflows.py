@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import unittest,uuid,json,sqlite3,time,datetime as dt
 from urllib.parse import urlencode
 from test_update_coordination import CoordinatorFixture
@@ -66,6 +67,7 @@ class WorkflowTests(unittest.TestCase):
    with self.assertRaises(sqlite3.IntegrityError):c.execute('DELETE FROM retail_sale_events')
    with self.assertRaises(sqlite3.IntegrityError):c.execute('UPDATE pos_sales SET body=\'{}\'')
  def test_manager_queue_stale_approval_transfer_and_permissions(self):
+  clock_in_test_user(self.f.call,'Employee')
   self.f.call('admin/permissions',dict(name='Employee',grants={'use_pos':True},can_create=False,see_requests=False));e=self.f.client('e');self.f.call('login',dict(name='Employee',password='testpassword'),e)
   p=self.product();code,result=self.post('new',client=e);cart=result['cart'];cart=self.post('add',client=e,cart=cart['id'],revision=cart['revision'],product=p['id'],quantity=1)[1]['cart']
   args=dict(cart=cart['id'],revision=cart['revision'],mode='discount',amount=100,index=None,reason='Customer adjustment');r=self.post('adjustment-request',client=e,**args)[1]

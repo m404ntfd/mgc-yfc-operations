@@ -1,5 +1,6 @@
 """Receipt access remains server-enforced; viewing/exporting cannot change records."""
 import base64
+from test_ui_helpers import clock_in_test_user
 from contextlib import closing
 import http.cookiejar
 import sqlite3
@@ -23,6 +24,7 @@ class OfficeReceiptTests(unittest.TestCase):
    call('user',dict(name=name,password='testpassword'))
    clients[name]=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
    call('login',dict(name=name,password='testpassword'),clients[name])
+   clock_in_test_user(call,name)
   call('admin/permissions',dict(name='Accounting',grants={'view_all_receipts':True,'submit_receipts':False}))
   call('admin/receipt-categories',dict(categories=['Ministry']))
   body=b'%PDF-1.4\noriginal receipt'

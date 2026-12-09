@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """STORE OPS navigation, report layout, OFFICE settings and safe app-only updates."""
 from test_ui_helpers import password_login_page
 import os
@@ -10,6 +11,7 @@ from test_theme_contrast import AUDIT
 def run():
  f=CoordinatorFixture();out=Path('output/preview/ops-management');out.mkdir(parents=True,exist_ok=True)
  try:
+  clock_in_test_user(f.call,'Employee')
   with sync_playwright() as pw:
    browser=pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'));errors=[]
    page=browser.new_page(viewport={'width':1920,'height':1080},reduced_motion='reduce')

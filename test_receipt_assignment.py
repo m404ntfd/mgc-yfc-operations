@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import unittest,base64,http.cookiejar,urllib.request
 import test_server
 class ReceiptAssignmentTests(unittest.TestCase):
@@ -15,6 +16,7 @@ class ReceiptAssignmentTests(unittest.TestCase):
   self.assertEqual(call('receipt-submit',dict(data,assignee=employee_id,reimbursement_required=True),guest)[0],200)
   self.assertIsNone(call('session',client=guest)[1]['user']);self.assertEqual(call('receipt-file/'+'e'*32,client=guest)[0],401)
   employee=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()));call('login',{'name':'Employee','password':'testpassword'},employee)
+  clock_in_test_user(call,'Employee')
   record=call('receipts',client=employee)[1]['receipts'][0];self.assertEqual(record['actor'],'Employee');self.assertEqual(record['guest_assigned'],1);self.assertEqual(record['reimbursement_required'],1)
   self.assertEqual(call('receipt-submit',dict(data,id='d'*32,assignee=people[0]['id']),employee)[0],200)
   record=call('receipts',client=employee)[1]['receipts'][0];self.assertEqual(record['actor'],'Employee');self.assertEqual(record['guest_assigned'],0);self.assertEqual(record['reimbursement_required'],0)

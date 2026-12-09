@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import hashlib,json,tempfile,unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
@@ -101,6 +102,7 @@ class ApprovalTests(unittest.TestCase):
  def setUp(self):self.f=CoordinatorFixture();server.POS_KIOSK_APPROVALS.clear();server.POS_WINDOW_LOCK_APPROVALS.clear()
  def tearDown(self):self.f.close();server.POS_KIOSK_APPROVALS.clear();server.POS_WINDOW_LOCK_APPROVALS.clear()
  def test_minimize_lock_admin_delegation_binding_and_no_passcode_privilege(self):
+  clock_in_test_user(self.f.call,'Employee')
   f=self.f;body=dict(device='a'*32,nonce='b'*64,enabled=True);employee=f.client('b');anonymous=f.client('c')
   f.call('login',dict(name='Employee',password='testpassword'),employee)
   self.assertEqual(f.call('pos/window-lock-approval',body,anonymous)[0],401)
@@ -125,6 +127,7 @@ class ApprovalTests(unittest.TestCase):
    self.assertEqual(c.execute("SELECT count(*) FROM audit WHERE action LIKE 'Authorized DESK minimize lock%'").fetchone()[0],2)
 
  def test_minimize_lock_approvals_recheck_roles_expiry_and_signout(self):
+  clock_in_test_user(self.f.call,'Employee')
   f=self.f;body=dict(device='a'*32,nonce='b'*64,enabled=True);employee=f.client('b');anonymous=f.client('c')
   f.call('login',dict(name='Employee',password='testpassword'),employee)
   with server.connect() as c:

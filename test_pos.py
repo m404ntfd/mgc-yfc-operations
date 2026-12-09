@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import json
 import unittest
 import server
@@ -38,6 +39,7 @@ class PosTests(unittest.TestCase):
   self.assertEqual(self.add(cart)[0],409)
   self.assertEqual(self.post('card',cart=saved['id'],revision=saved['revision'])[0],400)
  def test_permission_and_ownership(self):
+  clock_in_test_user(self.f.call,'Employee')
   cart=self.configured();employee=self.f.client('b');self.f.call('login',dict(name='Employee',password='testpassword'),employee)
   self.assertEqual(self.f.call('pos/overview',client=employee)[0],403)
   # Use the existing permissions API, not direct role overrides.

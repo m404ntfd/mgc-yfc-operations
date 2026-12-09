@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import json,time,unittest
 from unittest.mock import patch
 from test_update_coordination import CoordinatorFixture
@@ -7,6 +8,7 @@ class OnlineRequestTests(unittest.TestCase):
  def setUp(self):
   self.f=CoordinatorFixture();self.guest=self.f.client('g');self.employee=self.f.client('e')
   self.f.call('login',dict(name='Employee',password='testpassword'),self.employee)
+  clock_in_test_user(self.f.call,'Employee')
  def tearDown(self):self.f.close()
  def test_durations_expiry_restart_and_manual_resume(self):
   self.assertFalse(self.f.call('online-requests',client=self.guest)[1]['paused'])

@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import base64,http.cookiejar,json,os,sqlite3,subprocess,sys,time,unittest,urllib.request
 from pathlib import Path
 from unittest.mock import patch
@@ -18,6 +19,7 @@ class Revision29Tests(unittest.TestCase):
    call('user',{'name':name,'password':'testpassword'})
    client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()));clients[name]=client
    self.assertEqual(call('login',{'name':name,'password':'testpassword'},client)[0],200)
+   clock_in_test_user(call,name)
   call('admin/permissions',{'name':'Accounting','grants':{'view_all_receipts':True}})
   for i,name in enumerate(('Alice','Bob','Guest',None)):
    payload={'total_cents':2475,'id':str(i)*32,'category':'Office','filename':('office' if name=='Alice' else 'other')+'.pdf','body':base64.b64encode(b'%PDF-1.4 test').decode()}
@@ -40,6 +42,7 @@ class Revision29Tests(unittest.TestCase):
   self.assertEqual(call('admin/remove-user',{'name':'Alice'})[0],200)
   call('user',{'name':'Alice','password':'newpassword'})
   call('login',{'name':'Alice','password':'newpassword'},clients['Alice'])
+  clock_in_test_user(call,'Alice','newpassword')
   self.assertEqual(call('receipts',client=clients['Alice'])[1]['total'],0)
   self.assertEqual(call('login',{'name':'Admin','password':'testpassword','local_admin':True,'local_control_token':'wrong'})[0],403)
   with sqlite3.connect(Path(F.tmp.name)/'schedule.db') as connection:

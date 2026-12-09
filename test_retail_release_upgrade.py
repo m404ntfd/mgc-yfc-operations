@@ -77,10 +77,11 @@ with server.connect() as c:
  if hasattr(server,'mobiz_cipher'):
   encrypted=server.mobiz_cipher(c,create=True).encrypt(json.dumps({'client_id':'FIXTURE_ONLY_CLIENT','client_secret':'FIXTURE_ONLY_SECRET'}).encode())
   c.execute('INSERT INTO dispatch_mobiz_connection VALUES(1,3,?,1234)',(encrypted,))
-  settings=dict(server.DISPATCH_SMS_DEFAULTS,on_way_enabled=True,completed_enabled=True,on_way_message='Original on-way message',completed_message='Original thank-you message')
+  settings=dict(server.DISPATCH_SMS_DEFAULTS,scheduled_enabled=True,on_way_enabled=True,completed_enabled=True,scheduled_message='Original confirmation wording',on_way_message='Original on-way message',completed_message='Original thank-you message')
   c.execute('INSERT INTO dispatch_sms_settings VALUES(1,4,?)',(json.dumps(settings),))
-  for ident,event,status in [('old-on-way','on_way','accepted'),('old-thank-you','completed','unknown')]:
+  for ident,event,status in [('old-confirmation','scheduled','accepted'),('old-on-way','on_way','accepted'),('old-thank-you','completed','unknown')]:
    c.execute('INSERT INTO dispatch_sms_messages VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(ident,'Pickup',event,'automatic','auto:Pickup:'+event,8,'+12285550100','Original sent wording',status,100,101,'Existing employee','','Original delivery detail'))
+  c.execute('INSERT INTO dispatch_sms_confirmation_context VALUES(?,?,?)',('old-confirmation','2026-11-15T09:00','2026-11-15T10:00'))
 """],cwd=target,env=environment,check=True)
 texting_key=target/'data/dispatch-sms-encryption.key'
 original_texting_key=texting_key.read_bytes() if texting_key.exists() else None

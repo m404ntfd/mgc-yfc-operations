@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import unittest,base64
 from test_update_coordination import CoordinatorFixture
 class ReviewTests(unittest.TestCase):
@@ -5,6 +6,7 @@ class ReviewTests(unittest.TestCase):
   f=CoordinatorFixture()
   try:
    other=f.client('review-employee');f.call('login',dict(name='Employee',password='testpassword'),other)
+   clock_in_test_user(f.call,'Employee')
    people=f.call('comms/inbox')[1]['team'];employee=next(p['id'] for p in people if p['name']=='Employee')
    thread=f.call('comms/create',dict(kind='dm',members=[employee]))[1]['id']
    ident=f.call('comms/send',dict(thread=thread,text='Retained sample',filename='sample.txt',file=base64.b64encode(b'sample-only').decode()))[1]['id']

@@ -56,7 +56,8 @@ def run():
    grants={key:key=='manage_vehicles' for key in server.PERMISSIONS}
    assert f.call('admin/permissions',{'name':'Employee','grants':grants,'can_create':False,'see_requests':False})[0]==200
    login('Employee');open_setting('vehicles');expect(page.locator('#officeOpsVehicleList')).to_contain_text('Truck 2')
-   restricted=f.client('v');assert f.call('login',{'name':'Employee','password':'testpassword'},restricted)[0]==200
+   restricted=f.client('v');restricted[0].addheaders.append(('X-Dispatch-Application','office'))
+   assert f.call('login',{'name':'Employee','password':'testpassword'},restricted)[0]==200
    assert f.call('vehicles',client=restricted)[0]==200
    for path in ['state','audit','updates','admin/backup-settings']:assert f.call(path,client=restricted)[0] in [403,404],path
    assert f.call('page-colors',{'pages':{}},restricted)[0]==403

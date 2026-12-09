@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """Exercise communication membership, unread state, and attachment privacy."""
 import base64
 import http.cookiejar
@@ -23,6 +24,7 @@ class CommunicationTests(unittest.TestCase):
             client = urllib.request.build_opener(
                 urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
             self.assertEqual(call('login', dict(name=name, password=password), client)[0], 200)
+            clock_in_test_user(call,name,password)
             return client
 
         for name in ('Alex', 'Blair', 'Casey'):

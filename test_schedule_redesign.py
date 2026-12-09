@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 """Integration checks for schedule copying and private employee views."""
 import datetime as dt
 import http.cookiejar
@@ -12,6 +13,7 @@ class ScheduleRedesignTests(unittest.TestCase):
         call=Fixture.call
         call('setup',dict(name='Admin',password='testpassword'))
         call('user',dict(name='Staff',password='testpassword'))
+        clock_in_test_user(call,'Staff')
         employee=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         call('login',dict(name='Staff',password='testpassword'),employee)
         overview=call('workforce/overview',client=employee)[1]
@@ -42,6 +44,7 @@ class ScheduleRedesignTests(unittest.TestCase):
         call=Fixture.call
         call('setup',dict(name='Admin',password='testpassword'))
         call('user',dict(name='Staff',password='testpassword'))
+        clock_in_test_user(call,'Staff')
         client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         call('login',dict(name='Staff',password='testpassword'),client)
         team=call('workforce/team')[1]

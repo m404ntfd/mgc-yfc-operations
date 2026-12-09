@@ -1,3 +1,4 @@
+from test_ui_helpers import clock_in_test_user
 import unittest,uuid,datetime as dt,json
 import server
 from test_retail_workflows import WorkflowTests
@@ -30,6 +31,7 @@ class PickupTests(WorkflowTests):
   self.assertEqual(self.post('pickup-followup',sale=sale['id'],revision=1,action='slip')[0],409)
   self.assertEqual(self.post('product-save',name='Bad',category='Retail',price=100,taxable=True,rules={'pickup_slip':'yes'})[0],400)
  def test_receipt_ownership_and_schedule_permission(self):
+  clock_in_test_user(self.f.call,'Employee')
   self.f.call('admin/permissions',dict(name='Employee',grants={'use_pos':True},can_create=False,see_requests=False))
   e=self.f.client('pickup-employee');self.f.call('login',dict(name='Employee',password='testpassword'),e)
   sale=self.paid();self.assertEqual(self.f.call('pos/pickup-followup?sale='+str(sale['id']),client=e)[0],404)
