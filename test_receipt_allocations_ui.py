@@ -103,7 +103,7 @@ def run():
       page.screenshot(path=str(out/f'allocations-{theme}-mobile-lines.png'))
    page.set_viewport_size({'width':1920,'height':1080})
    F.call('admin/permissions',dict(name='Accounting',grants={'view_all_receipts':False,'submit_receipts':True}))
-   form.locator('[name=tax_rate]').fill('6.000');form.locator('button[type=submit]').click();expect(form.locator('[role=status]')).to_contain_text('Permission')
+   form.locator('[name=tax_rate]').fill('6.000');form.locator('button[type=submit]').click();expect(form.locator('[role=status]')).to_contain_text('OFFICE access permission is required.')
    assert F.call('receipt-allocation/'+ident)[1]['tax_millis']==7000
    assert not errors,errors;browser.close()
  finally:F.tearDownClass()

@@ -4,7 +4,7 @@ import base64
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 from test_server import Tests as F
-from test_ui_helpers import office_setting
+from test_ui_helpers import office_setting,clock_in_test_user
 
 def pdf_sample():
  objects=[b'<< /Type /Catalog /Pages 2 0 R >>',b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
@@ -19,6 +19,7 @@ def run():
  try:
   F.call('setup',dict(name='Admin',password='testpassword'));F.call('admin/receipt-categories',dict(categories=['Office']))
   for name in ('Accounting','Other'):F.call('user',dict(name=name,password='testpassword'))
+  clock_in_test_user(F.call,'Other')
   F.call('admin/permissions',dict(name='Accounting',grants={'view_all_receipts':True,'submit_receipts':True}))
   png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWQ0AAAAASUVORK5CYII=')
   for ident,name,body in [('a'*32,'Sample.png',png),('b'*32,'Sample.pdf',pdf_sample())]:
