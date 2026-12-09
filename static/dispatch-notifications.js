@@ -1,7 +1,7 @@
 // Server text delivery with per-message history and explicit resend confirmation.
 // Opening a phone compose window is never recorded as a successful send.
-async function dispatchTextMessage(jobId,pickMessage=false){
- if(!user||!can('text_contacts'))return;
+async function dispatchTextMessage(jobId,pickMessage=false,messageEvent=''){
+ if(!user||!(can('text_contacts')||(messageEvent==='scheduled'&&(can('create_appointments')||can('review_requests')))))return;
  document.querySelector('#dispatchTextDialog')?.remove();
  const account=user.name,dialog=document.createElement('dialog');dialog.id='dispatchTextDialog';
  dialog.setAttribute('aria-labelledby','dispatchTextTitle');
@@ -44,7 +44,7 @@ async function dispatchTextMessage(jobId,pickMessage=false){
   dialog.querySelector('[data-close]').focus();
  }
  try{
-  const info=await api('dispatch-notifications/message?job_id='+encodeURIComponent(jobId));if(!alive()){close();return;}
+  const info=messageEvent?await api('dispatch-notifications/preview',{job_id:jobId,event:messageEvent}):await api('dispatch-notifications/message?job_id='+encodeURIComponent(jobId));if(!alive()){close();return;}
   choices=info.presets||[];confirmationAvailable=!!info.confirmation_available;if(pickMessage)picker();else confirmation(info);
  }catch(error){if(alive())dialog.querySelector('[role=status]').textContent='Unable to check message history. '+error.message;}
 }
@@ -57,11 +57,15 @@ jobCard=function(job){
   const issue=['failed','unknown'].includes(entry.status)&&entry.detail?`<br>${esc(entry.detail)}`:'';
   return `<p class="dispatchTextSummary">${event==='scheduled'?'Confirmation text':event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
  }).join('');
- return dispatchOriginalJobCard(job).replace('</article>',details+'</article>');
+ let card=dispatchOriginalJobCard(job);
+ if(job.phone&&!job.request&&['Scheduled','Confirmed'].includes(job.status)&&can('view_schedule')&&(can('create_appointments')||can('review_requests'))){
+  card=card.replace('<div class="contactActions">','<div class="contactActions"><button class="dispatchResendConfirmation" type="button">Resend confirmation</button>');
+ }
+ return card.replace('</article>',details+'</article>');
 };
 document.addEventListener('click',event=>{
- const link=event.target.closest('.textCustomer,.dispatchChooseText');if(!link)return;
+ const link=event.target.closest('.textCustomer,.dispatchChooseText,.dispatchResendConfirmation');if(!link)return;
  const jobId=link.closest('[data-appointment]')?.dataset.appointment;if(!jobId)return;
- event.preventDefault();event.stopPropagation();dispatchTextMessage(jobId,link.classList.contains('dispatchChooseText'));
+ event.preventDefault();event.stopPropagation();dispatchTextMessage(jobId,link.classList.contains('dispatchChooseText'),link.classList.contains('dispatchResendConfirmation')?'scheduled':'');
 },true);
 new MutationObserver(()=>{if(!user||!$('auth').hidden)document.querySelector('#dispatchTextDialog')?.remove();}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});

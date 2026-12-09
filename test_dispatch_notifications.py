@@ -17,6 +17,10 @@ class DispatchNotificationsTests(unittest.TestCase):
         self.provider.start()
         self.addCleanup(self.provider.stop)
         self.addCleanup(self.f.close)
+        # SMS authorization tests run as staff who have explicitly clocked in.
+        employee = self.f.client('clock')
+        self.f.call('login', dict(name='Employee', password='testpassword'), employee)
+        self.assertEqual(self.f.call('workforce/punch', dict(action='in'), employee)[0], 200)
         self.assertEqual(self.f.call('vehicle', {'name': 'Test truck'})[0], 200)
         self.job_data = dict(type='Pickup', customer='Sample Customer', phone='(228) 555-0100',
                              address='Test address', items='Test box', vehicle='Test truck',
@@ -123,6 +127,119 @@ class DispatchNotificationsTests(unittest.TestCase):
         self.assertEqual(len(self.f.call('state')[1]['requests']), 0)
         self.assertEqual(len(self.f.call('state')[1]['jobs']), 3)
         self.sender.send.assert_not_called()
+
+    def test_manual_pickup_and_delivery_confirm_once_with_full_address(self):
+        self.enable(scheduled_enabled=True)
+        for number, kind in enumerate(('Pickup', 'Delivery'), 3):
+            payload = dict(self.job_data, type=kind, customer='Manual '+kind,
+                           start=f'2099-06-0{number}T09:00', end=f'2099-06-0{number}T10:00',
+                           street='123 Sample Street', city='Gulfport', state='MS', zip='39501')
+            self.assertEqual(self.f.call('save', payload)[0], 200)
+            entry = self.entries()[-1]
+            self.assertEqual((entry['event'], entry['mode']), ('scheduled', 'automatic'))
+            self.assertIn(kind.lower(), entry['message'])
+            self.assertIn(f'06/0{number}/2099, 9:00 AM–10:00 AM', entry['message'])
+            self.assertIn('123 Sample Street, Gulfport, MS 39501', entry['message'])
+            self.assertTrue(server.dispatch_sms_process_one())
+            for status in ('Confirmed', 'Canceled', 'Scheduled', 'Scheduled'):
+                job = next(j for j in self.f.call('state')[1]['jobs'] if j['id'] == entry['job_id'])
+                self.assertEqual(self.f.call('save', dict(job, status=status, notes='Edited note'))[0], 200)
+                self.assertFalse(server.dispatch_sms_process_one())
+            server.init()
+        self.assertEqual(self.sender.send.call_count, 2)
+        self.assertEqual(len(self.entries()), 2)
+
+    def test_first_scheduled_status_change_and_disabled_milestone_are_consumed(self):
+        # This fixture appointment was created Scheduled with automatic texts off.
+        self.enable(scheduled_enabled=True)
+        for status in ('Canceled', 'Scheduled'):
+            self.assertEqual(self.status(status)[0], 200)
+        self.assertEqual(self.entries(), [])
+        payload = dict(self.job_data, customer='Not yet scheduled', status='Requested',
+                       start='2099-06-03T09:00', end='2099-06-03T10:00')
+        self.assertEqual(self.f.call('save', payload)[0], 200)
+        job = next(j for j in self.f.call('state')[1]['jobs'] if j['customer'] == payload['customer'])
+        change = dict(id=job['id'], revision=job['revision'], status='Scheduled')
+        self.assertEqual(self.f.call('status', change)[0], 200)
+        self.assertEqual(self.f.call('status', change)[0], 409)
+        self.assertEqual(len(self.entries()), 1)
+        self.assertTrue(server.dispatch_sms_process_one())
+        self.assertEqual(self.sender.send.call_count, 1)
+
+    def test_legacy_template_kept_and_missing_confirmation_details_appended(self):
+        template = 'Thank you, {customer}. Your {type} is booked.'
+        self.enable(scheduled_enabled=True, scheduled_message=template)
+        self.assertEqual(self.f.call('save', dict(self.job_data, start='2099-06-03T09:00', end='2099-06-03T10:00'))[0], 200)
+        message = self.entries()[0]['message']
+        for detail in ('Thank you, Sample Customer.', 'Date: 06/03/2099', 'Time: 9:00 AM–10:00 AM', 'Address: Test address'):
+            self.assertIn(detail, message)
+        self.assertEqual(self.f.call('dispatch-notifications/settings')[1]['settings']['scheduled_message'], template)
+        self.assertTrue(message.endswith(server.DISPATCH_SMS_CONTACT_NOTE))
+
+    def test_changed_address_stops_queued_confirmation_and_requires_manual_resend(self):
+        self.enable(scheduled_enabled=True)
+        request, _ = self.pending_request()
+        self.assertEqual(self.approve_request(request)[0], 200)
+        self.job_id = request['id']
+        job = next(j for j in self.f.call('state')[1]['jobs'] if j['id'] == self.job_id)
+        self.assertEqual(self.f.call('save', dict(job, address='456 Correct Street'))[0], 200)
+        self.assertTrue(server.dispatch_sms_process_one())
+        self.assertEqual(self.entries()[0]['status'], 'failed')
+        self.assertIn('address changed', self.entries()[0]['detail'])
+        self.sender.send.assert_not_called()
+        info = self.preview('scheduled')
+        payload = dict(job_id=self.job_id, event='scheduled', revision=info['revision'],
+                       message_version=info['message_version'], request_id='corrected-address-0001')
+        self.assertEqual(self.f.call('dispatch-notifications/send', payload)[0], 200)
+        self.assertTrue(server.dispatch_sms_process_one())
+        self.assertIn('456 Correct Street', self.sender.send.call_args[0][0]['message'])
+        self.assertEqual(self.sender.send.call_count, 1)
+
+    def test_confirmation_permissions_allow_creators_or_approvers_only_for_confirmation(self):
+        employee = self.f.client('confirmation-permission')
+        self.f.call('login', dict(name='Employee', password='testpassword'), employee)
+        for index, grant in enumerate(('create_appointments', 'review_requests')):
+            grants = {key:key in ('view_schedule', grant) for key in server.PERMISSIONS}
+            self.assertEqual(self.f.call('admin/permissions', dict(name='Employee', grants=grants))[0], 200)
+            code, info = self.f.call('dispatch-notifications/preview', dict(job_id=self.job_id, event='scheduled'), employee)
+            self.assertEqual(code, 200, info)
+            self.assertEqual(info['presets'], [])
+            payload = dict(job_id=self.job_id, event='scheduled', revision=info['revision'],
+                           message_version=info['message_version'], request_id='permission-resend-000'+str(index),
+                           resend=info['confirmation_required'], confirm_id=info['confirm_id'])
+            self.assertEqual(self.f.call('dispatch-notifications/send', payload, employee)[0], 200)
+            self.assertEqual(self.f.call('dispatch-notifications/send', payload, employee)[0], 200)
+            self.assertTrue(server.dispatch_sms_process_one())
+            for event in ('on_way', 'completed', 'preset:not-allowed'):
+                for endpoint in ('preview', 'send'):
+                    self.assertEqual(self.f.call('dispatch-notifications/'+endpoint, dict(payload, event=event), employee)[0], 403)
+            grants[grant] = False
+            self.f.call('admin/permissions', dict(name='Employee', grants=grants))
+            self.assertEqual(self.f.call('dispatch-notifications/send', payload, employee)[0], 403)
+        self.assertEqual(self.sender.send.call_count, 2)
+
+    def test_schedule_upgrade_adds_only_metadata_and_never_sends_past_appointments(self):
+        self.enable(scheduled_enabled=True)
+        request, _ = self.pending_request()
+        names = ('jobs', 'photos', 'audit', 'dispatch_sms_settings', 'dispatch_sms_messages', 'work_periods')
+        with server.connect() as c:
+            # Simulate the database schema before this feature existed.
+            c.execute('DROP TABLE dispatch_sms_first_scheduled')
+            c.execute('DROP TABLE dispatch_sms_confirmation_addresses')
+            before = {name:[tuple(row) for row in c.execute('SELECT * FROM '+name)] for name in names}
+        server.init()
+        server.init()
+        with server.connect() as c:
+            for name, rows in before.items():
+                self.assertEqual([tuple(row) for row in c.execute('SELECT * FROM '+name)], rows)
+            self.assertIsNotNone(c.execute('SELECT 1 FROM dispatch_sms_first_scheduled WHERE job_id=?', (self.job_id,)).fetchone())
+            self.assertIsNone(c.execute('SELECT 1 FROM dispatch_sms_first_scheduled WHERE job_id=?', (request['id'],)).fetchone())
+        for status in ('Canceled', 'Scheduled'):
+            self.assertEqual(self.status(status)[0], 200)
+        self.assertEqual(self.entries(), [])
+        self.assertEqual(self.approve_request(request)[0], 200)
+        self.assertTrue(server.dispatch_sms_process_one())
+        self.assertEqual(self.sender.send.call_count, 1)
 
     def entries(self):
         with server.connect() as c:

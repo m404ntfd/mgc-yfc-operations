@@ -1218,7 +1218,7 @@ body:not(.officeReceiptsEmbed):not(.officeOpsSettingsEmbed) #receiptCategoriesOp
 #dispatchTextDialog select,#dispatchTextDialog textarea{box-sizing:border-box;width:100%;min-height:48px;padding:12px;font:inherit;color:var(--text,#19334a);background:var(--panel,#fff);border:1px solid var(--line,#bdcddd);border-radius:8px}
 #dispatchTextDialog textarea{resize:vertical}
 #dispatchTextDialog .dispatchTextHint{font-size:14px;color:inherit}
-.job .dispatchChooseText{min-height:44px;padding:10px 14px;font:inherit}
+.job .dispatchChooseText,.job .dispatchResendConfirmation{min-height:44px;padding:10px 14px;font:inherit}
 #dispatchTextDialog::backdrop{background:#0008}
 .job .dispatchTextSummary{grid-column:1/-1;padding:10px 14px;margin:4px 0;border:1px solid var(--line,#bdcddd);border-radius:8px;line-height:1.5;overflow-wrap:anywhere}
 .job.collapsed .dispatchTextSummary{display:none}

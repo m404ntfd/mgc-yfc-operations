@@ -36,6 +36,7 @@ def run():
             form.locator('[name=scheduled_enabled]').check();form.locator('[name=on_way_enabled]').check();form.locator('[name=completed_enabled]').check()
             form.locator('[name=scheduled_message]').fill('Hi {customer}, your {type} is confirmed for {date} from {time} to {end_time}.')
             expect(form.locator('[data-preview=scheduled]')).to_contain_text('12/15/2026 from 9:00 AM to 10:00 AM')
+            expect(form.locator('[data-preview=scheduled]')).to_contain_text('Address: 123 Sample Street, Gulfport, MS 39501')
             expect(form.locator('[data-preview=scheduled]')).to_contain_text(server.DISPATCH_SMS_CONTACT_NOTE)
             form.locator('[name=on_way_message]').fill('Hi {customer}, our Thrift Mart team is on the way for your {type}. Thank you!')
             expect(form.locator('[data-preview=on_way]')).to_contain_text('Hi Jordan,')
@@ -118,6 +119,7 @@ def run():
             # resend available in the existing reviewed-message picker.
             f.call('admin/permissions',dict(name='Employee',can_create=False,see_requests=True))
             requester=f.client('r');f.call('login',dict(name='Employee',password='testpassword'),requester)
+            assert f.call('workforce/punch',dict(action='in'),requester)[0]==200
             assert f.call('save',dict(type='Delivery',customer='Casey confirmation preview',status='Requested'),requester)[0]==200
             request=f.call('state')[1]['requests'][0]
             assert f.call('save',dict(request,phone='2285550100',address='Sample address',items='Preview only',vehicle='White truck',start=day+'T13:00',end=day+'T14:00',status='Scheduled'))[0]==200
@@ -125,13 +127,56 @@ def run():
             page.evaluate('refresh()')
             card=page.locator('[data-appointment="'+request['id']+'"]')
             expect(card.locator('.dispatchTextSummary')).to_contain_text('Confirmation text: Accepted by texting service')
-            card.locator('[data-toggle-appointment]').click();card.locator('.dispatchChooseText').click()
-            dialog.locator('select').select_option('scheduled');dialog.locator('[data-review]').click()
+            card.locator('[data-toggle-appointment]').click();card.locator('.dispatchResendConfirmation').click()
             expect(dialog.locator('h2')).to_have_text('Text Appointment Confirmation')
             expect(dialog.locator('blockquote')).to_contain_text('from 1:00 PM to 2:00 PM')
+            expect(dialog.locator('blockquote')).to_contain_text('Address: Sample address')
             expect(dialog.locator('[data-send]')).to_have_text('Yes, resend message')
             page.screenshot(path=str(out/'appointment-confirmation-mobile.png'))
             dialog.locator('[data-close]').click();assert sender.send.call_count==5
+            # A manually entered delivery queues the same confirmation automatically.
+            page.locator('#addDelivery').click();job_form=page.locator('#jobForm')
+            for name,value in dict(customer='Manual delivery preview',phone='2285550100',street='123 Sample Street',city='Gulfport',state='MS',zip='39501',items='Preview only',start=day+'T15:00',end=day+'T16:00').items():
+                field=job_form.locator('[name='+name+']')
+                if name=='state':field.select_option(value)
+                else:field.fill(value)
+            page.locator('#save').click();expect(page.locator('#editor')).not_to_be_visible()
+            manual=next(j for j in f.call('state')[1]['jobs'] if j['customer']=='Manual delivery preview')
+            assert server.dispatch_sms_process_one();assert sender.send.call_count==6
+            sent=sender.send.call_args[0][0]
+            assert sent['event']=='scheduled' and '3:00 PM to 4:00 PM' in sent['message'] and '123 Sample Street, Gulfport, MS 39501' in sent['message']
+            # An appointment creator without general texting permission gets
+            # only the direct confirmation action, with a reviewed resend.
+            grants={key:key in ('view_schedule','create_appointments') for key in server.PERMISSIONS}
+            assert f.call('admin/permissions',dict(name='Employee',grants=grants))[0]==200
+            assert f.call('admin/ops-start',dict(name='Employee',section='dispatch',allow_choice=False,revision=0))[0]==200
+            staff_context=browser.new_context(viewport={'width':390,'height':844},reduced_motion='reduce')
+            staff=staff_context.new_page();staff.on('pageerror',lambda e:errors.append(str(e)))
+            staff.goto(f'http://127.0.0.1:{f.port}/mobile/');staff.locator('#opsLoginSwitch').click()
+            staff.locator('#login [name=name]').fill('Employee');staff.locator('#login [name=password]').fill('testpassword');staff.locator('#login button.primary').click()
+            staff_card=staff.locator('[data-appointment="'+manual['id']+'"]');expect(staff_card).to_be_visible()
+            staff_card.locator('[data-toggle-appointment]').click()
+            expect(staff_card.locator('.dispatchResendConfirmation')).to_be_visible()
+            expect(staff_card.locator('.textCustomer')).to_be_hidden();expect(staff_card.locator('.dispatchChooseText')).to_have_count(0)
+            staff_card.locator('.dispatchResendConfirmation').click();staff_dialog=staff.locator('#dispatchTextDialog')
+            expect(staff_dialog).to_contain_text('already been sent');expect(staff_dialog.locator('blockquote')).to_contain_text('123 Sample Street, Gulfport, MS 39501')
+            expect(staff_dialog.locator('[data-send]')).to_have_text('Yes, resend message')
+            assert staff_dialog.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
+            staff.screenshot(path=str(out/'scheduled-confirmation-mobile.png'))
+            staff.set_viewport_size({'width':1440,'height':1000});staff.screenshot(path=str(out/'scheduled-confirmation-desktop.png'))
+            staff_dialog.locator('[data-close]').click();assert sender.send.call_count==6
+            staff_card.locator('.dispatchResendConfirmation').click();staff_dialog.locator('[data-send]').click()
+            expect(staff_dialog.locator('[data-result]')).to_contain_text('Message queued')
+            staff_dialog.locator('[data-close]').click();staff_card.locator('.dispatchResendConfirmation').click()
+            expect(staff_dialog).to_contain_text('already waiting');expect(staff_dialog.locator('[data-send]')).to_have_count(0)
+            staff_dialog.locator('[data-close]').click();assert server.dispatch_sms_process_one();assert sender.send.call_count==7
+            grants.update(create_appointments=False,review_requests=True)
+            f.call('admin/permissions',dict(name='Employee',grants=grants));staff.evaluate('refresh()')
+            expect(staff_card.locator('.dispatchResendConfirmation')).to_be_visible()
+            grants['review_requests']=False
+            f.call('admin/permissions',dict(name='Employee',grants=grants));staff.evaluate('refresh()')
+            expect(staff_card.locator('.dispatchResendConfirmation')).to_have_count(0)
+            staff_context.close()
             assert not errors,errors
             browser.close()
     finally:f.close()
