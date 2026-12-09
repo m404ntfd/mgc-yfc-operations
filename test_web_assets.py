@@ -11,7 +11,7 @@ class WebAssetTests(unittest.TestCase):
    for name in updater.FILES:
     target=root/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(source/name,target)
    for path in [source/'assets/home-icons.json',source/'assets/receipt-pdf.json',source/'assets/hr-reference-forms.json',source/'assets/hr-source-forms.json',*sorted((source/'assets').glob('plug-*.b64'))]:shutil.copyfile(path,root/'assets'/path.name)
-   for name in ('ops-access.js','ops-access.css','dispatch-notifications.js','dispatch-notifications.css','ops-header.js','ops-header.css','ops-management.js','ops-management.css','office-ops-settings.js','office-ops-settings.css','office-receipts.js','receipt-workspace.js','receipt-workspace.css'):shutil.copyfile(source/'static'/name,root/'static'/name)
+   for name in ('ops-mobile.js','ops-mobile.css','ops-access.js','ops-access.css','dispatch-notifications.js','dispatch-notifications.css','ops-header.js','ops-header.css','ops-management.js','ops-management.css','office-ops-settings.js','office-ops-settings.css','office-receipts.js','receipt-workspace.js','receipt-workspace.css'):shutil.copyfile(source/'static'/name,root/'static'/name)
    for name in ('pos.html','pos.js','pos.css','customer-office.js','customer-display.html','customer-display.js','customer-display.css','report-center.js','office-expansion.js','thrift-retail.js','retail-stores.js','fulfillment-print.js','pickup-followup.js','delivery-workspace.js','office-security.js','report-document.css','glass-theme.css','terminal-registration.js','terminal-registration.css','catalog-editor.js','cash-advances.js','office-updates.js','giving-office.js','office-status.js','office-search.js','office-navigation.js','office-navigation.css','desk-touch.js','desk-touch.css','desk-checkout.js','desk-checkout.css','hr-browser.js','hr.html','hr.js','hr.css'):shutil.copyfile(source/'static'/name,root/'static'/name)
    shutil.copyfile(source/'customer_services.py',root/'customer_services.py')
    shutil.copyfile(source/'job_catalog.py',root/'job_catalog.py')
@@ -28,6 +28,8 @@ class WebAssetTests(unittest.TestCase):
    shutil.copyfile(source/'thrift_retail.py',root/'thrift_retail.py')
    for name in ('retail_stores.py','retail_fulfillment.py','catalog_setup.py','hr_onboarding.py','hr_browser.py','giving.py','checkout.py'):shutil.copyfile(source/name,root/name)
    prepare(root)
+   self.assertIn((source/'static/ops-mobile.js').read_text(encoding='utf-8'),(root/'static/app.js').read_text(encoding='utf-8'))
+   self.assertIn((source/'static/ops-mobile.css').read_text(encoding='utf-8'),(root/'static/style.css').read_text(encoding='utf-8'))
    module=ast.parse((root/'server.py').read_text(encoding='utf-8'))
    assignment=next(node for node in module.body if isinstance(node,ast.Assign) and any(isinstance(target,ast.Name) and target.id=='WEB_ASSETS' for target in node.targets))
    assets=ast.literal_eval(assignment.value)
