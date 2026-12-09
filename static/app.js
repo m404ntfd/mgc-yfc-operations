@@ -8,7 +8,7 @@
  let preferences=read(),dialog=null,sequence=0,active=null,failed=false,logoutPending=false;
  let authenticated=false,serverSettingsSeen=false,nativeReady=false,nativeLoading=null,nativeWrites=Promise.resolve(),settingsRefresh=null,refreshNeeded=false,refreshAfter=0;
  let serverRevision=-1,clientConnection='';
- const connectionHeaders=()=>({'X-Dispatch':'1',...(clientConnection?{'X-Dispatch-Connection':clientConnection}:{})});
+ const connectionHeaders=()=>({'X-Dispatch':'1','X-Dispatch-Application':app,...(clientConnection?{'X-Dispatch-Connection':clientConnection}:{})});
  try{logoutPending=localStorage.getItem(logoutKey)==='1';}catch{}
  const timeout=()=>Number.isInteger(preferences.timeout_seconds)&&preferences.timeout_seconds>=1&&preferences.timeout_seconds<=120?preferences.timeout_seconds:10;
  const rings='<span class="connectionRings" role="img" aria-label="Youth for Christ three rings"><i></i><i></i><i></i></span>';
@@ -165,7 +165,7 @@ setServerConnection(true);setInterval(pollServerConnection,15000);pollServerConn
 const localDate=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 $('date').value=localDate(new Date());
 $('mobileLink').href=location.origin+'/mobile';$('mobileLink').textContent=location.origin+'/mobile';
-async function api(path,data,options={}){let r;try{r=await window.ConnectionStatus.request(path,{method:data?'POST':'GET',headers:{'X-Dispatch-Connection':connectionId,...(data?{'Content-Type':'application/json','X-Dispatch':'1'}:{})},body:data?JSON.stringify(data):undefined,signal:options.signal||AbortSignal.timeout(20000)});if(r.status>=500)throw Error('Server unavailable');setServerConnection(true);}catch(e){setServerConnection(false);throw e;}const v=await r.json();if(!r.ok){if(r.status===401&&user){user=null;updateSignedInUser();clearInterval(timer);$('app').hidden=true;$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('auth').hidden=false;$('editor').close();$('passwordDialog').close();$('statusDialog').close();}throw Object.assign(Error(v.error||'Request failed'),{status:r.status,attemptsRemaining:v.attempts_remaining,details:v});}return v;}
+async function api(path,data,options={}){let r;try{r=await window.ConnectionStatus.request(path,{method:data?'POST':'GET',headers:{'X-Dispatch-Connection':connectionId,'X-Dispatch-Application':location.pathname.startsWith('/office')?'office':'ops',...(data?{'Content-Type':'application/json','X-Dispatch':'1'}:{})},body:data?JSON.stringify(data):undefined,signal:options.signal||AbortSignal.timeout(20000)});if(r.status>=500)throw Error('Server unavailable');setServerConnection(true);}catch(e){setServerConnection(false);throw e;}const v=await r.json();if(!r.ok){if(v.clock_required)window.WorkAccess?.enter(v.work_access);if(r.status===401)window.WorkAccess?.signOut();if(r.status===401&&user){user=null;updateSignedInUser();clearInterval(timer);$('app').hidden=true;$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('auth').hidden=false;$('editor').close();$('passwordDialog').close();$('statusDialog').close();}throw Object.assign(Error(v.error||'Request failed'),{status:r.status,attemptsRemaining:v.attempts_remaining,details:v});}return v;}
 let toastTimer;
 function toast(message,action){
  const notice=$('toast');
@@ -196,8 +196,8 @@ function showSignIn(){
  $('auth').hidden=false;
  if(window.opsLoginMode)window.opsLoginMode(true);else $('login').elements.name.focus();
 }
-async function boot(){try{const s=await api('session');if(location.hash==='#login'){if(s.user){await api('logout',{pushDevice:commPushId()});s.user=null;}history.replaceState(null,'',location.pathname+location.search);}setup=s.setup;user=s.user;window.opsLoginMode?.();if(user){if($('toast').querySelector('button'))$('toast').hidden=true;const pref=await api('account/appearance');window.appAppearance.set(pref.mode);$('appearanceMode').value=pref.mode;}lockRepository();if(!user){if(typeof stopPaging==='function')stopPaging();$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('sectionChooser').close();expandedAppointments.clear();$('requestsList').hidden=true;}updateSignedInUser();$('authTitle').textContent=setup?'Set up your store':'Welcome back';$('authHelp').textContent=setup?(s.local?'Create the administrator account. Then add your vehicles and employees.':'Open http://localhost:8080 on the server computer to create the first account.'):'Sign in to your operations workspace.';$('auth').hidden=!!user;$('app').hidden=!user;$('connection').textContent=user?'Connected to store':'Store server online';if(user){$('settingsTab').hidden=false;$('serverUpdateButton').hidden=!user.admin;if(!user.admin)tab('day');if(can('view_schedule'))await refresh();else applyPermissions();clearInterval(timer);timer=setInterval(()=>{if(can('view_schedule'))refresh().catch(()=>{});},10000);if(location.hash==='#settings'){if(window.opsPageAllowed&&!window.opsPageAllowed('settings')){history.replaceState(null,'',location.pathname+location.search);await chooseLanding();return;}tab('settings');if(can('check_updates'))settingsSection(2);history.replaceState(null,'',location.pathname+location.search);}else if(location.hash==='#comms'){history.replaceState(null,'',location.pathname+location.search);if(window.opsPageAllowed&&!window.opsPageAllowed('comms'))await chooseLanding();else await commOpen();}else await chooseLanding();}}catch(e){$('connection').textContent='Server unavailable';$('offline').hidden=false;toast(e.message);}}
-async function refresh(){try{state=await api('state');user.can_create=state.permissions.can_create;user.see_requests=state.permissions.see_requests;user.grants=state.permissions.grants;user.ops_pages=state.permissions.ops_pages;renderRequests();$('connection').textContent='Connected · '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});$('offline').hidden=true;const value=$('filter').value;$('filter').innerHTML='<option value="">All vehicles</option>'+state.vehicles.map(v=>`<option>${esc(v)}</option>`).join('');$('filter').value=value;render();applyPermissions();checkUpdateNotice();$('vehicles').innerHTML=state.vehicles.map(v=>`<div class="listRow">${esc(v)}</div>`).join('')||'<p>No vehicles yet.</p>';renderUserList();}catch(e){if(e.message.includes('Schedule access required')){$('connection').textContent='Connected · schedule permission required';$('offline').hidden=true;toast('Ask an administrator to enable View schedule, search and filter in your employee permissions.');}else{$('connection').textContent='Disconnected';$('offline').hidden=false;}throw e;}}
+async function boot(){try{const s=await api('session');if(location.hash==='#login'){if(s.user){await api('logout',{pushDevice:commPushId()});s.user=null;}history.replaceState(null,'',location.pathname+location.search);}setup=s.setup;user=s.user;if(!user)window.WorkAccess?.signOut();window.opsLoginMode?.();if(user){if($('toast').querySelector('button'))$('toast').hidden=true;const pref=await api('account/appearance');window.appAppearance.set(pref.mode);$('appearanceMode').value=pref.mode;}lockRepository();if(!user){if(typeof stopPaging==='function')stopPaging();$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('sectionChooser').close();expandedAppointments.clear();$('requestsList').hidden=true;}updateSignedInUser();$('authTitle').textContent=setup?'Set up your store':'Welcome back';$('authHelp').textContent=setup?(s.local?'Create the administrator account. Then add your vehicles and employees.':'Open http://localhost:8080 on the server computer to create the first account.'):'Sign in to your operations workspace.';$('auth').hidden=!!user;$('app').hidden=!user;$('connection').textContent=user?'Connected to store':'Store server online';if(user){if(window.WorkAccess&&!window.WorkAccess.enter(s.work_access,true)){$('app').hidden=true;return;}$('settingsTab').hidden=false;$('serverUpdateButton').hidden=!user.admin;if(!user.admin)tab('day');if(can('view_schedule'))await refresh();else applyPermissions();clearInterval(timer);timer=setInterval(()=>{if(can('view_schedule'))refresh().catch(()=>{});},10000);if(location.hash==='#settings'){if(window.opsPageAllowed&&!window.opsPageAllowed('settings')){history.replaceState(null,'',location.pathname+location.search);await chooseLanding();return;}tab('settings');if(can('check_updates'))settingsSection(2);history.replaceState(null,'',location.pathname+location.search);}else if(location.hash==='#comms'){history.replaceState(null,'',location.pathname+location.search);if(window.opsPageAllowed&&!window.opsPageAllowed('comms'))await chooseLanding();else await commOpen();}else await chooseLanding();}}catch(e){$('connection').textContent='Server unavailable';$('offline').hidden=false;toast(e.message);}}
+async function refresh(){try{state=await api('state');user.can_create=state.permissions.can_create;user.see_requests=state.permissions.see_requests;user.grants=state.permissions.grants;user.ops_pages=state.permissions.ops_pages;renderRequests();$('connection').textContent='Connected · '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});$('offline').hidden=true;const value=$('filter').value;$('filter').innerHTML='<option value="">All vehicles</option>'+state.vehicles.map(v=>`<option>${esc(v)}</option>`).join('');$('filter').value=value;render();applyPermissions();checkUpdateNotice();$('vehicles').innerHTML=state.vehicles.map(v=>`<div class="listRow">${esc(v)}</div>`).join('')||'<p>No vehicles yet.</p>';renderUserList();}catch(e){if(e.details?.clock_required){$('connection').textContent='Connected · clock-in required';$('offline').hidden=true;}else if(e.message.includes('Schedule access required')){$('connection').textContent='Connected · schedule permission required';$('offline').hidden=true;toast('Ask an administrator to enable View schedule, search and filter in your employee permissions.');}else{$('connection').textContent='Disconnected';$('offline').hidden=false;}throw e;}}
 function filtered(){const q=can('show_search')?$('search').value.toLowerCase():'';return state.jobs.filter(j=>(!$('statusFilter').value||j.status===$('statusFilter').value)&&(!can('show_vehicle_filter')||!$('filter').value||j.vehicle===$('filter').value)&&(!q||Object.values(j).join(' ').toLowerCase().includes(q)));}
 function timeLabel(s){return new Date(s).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});}
 function shiftDate(date,days){const d=new Date(date+'T12:00');d.setDate(d.getDate()+days);return localDate(d);}
@@ -2094,7 +2094,7 @@ loginClock.textContent='Time Clock';
 $('login').querySelector('button.primary').after(loginClock);
 loginClock.onkeydown=e=>{if(e.key===' '){e.preventDefault();loginClock.click();}};
 const quickClockDialog=document.createElement('dialog');
-quickClockDialog.innerHTML='<form id="quickClockForm"><h2>Time Clock</h2><label>Time Clock PIN<input name="pin" type="password" inputmode="numeric" autocomplete="off" pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" required></label><p id="quickClockError" role="alert"></p><div class="actions"><button type="button" id="quickClockCancel">Cancel</button><button class="primary">Open Time Clock</button></div></form>';
+quickClockDialog.innerHTML='<form id="quickClockForm"><h2>Time Clock</h2><label>Time Clock PIN<input name="pin" type="password" inputmode="none" readonly autocomplete="off" pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" required></label><p id="quickClockError" role="alert"></p><div class="actions"><button type="button" id="quickClockCancel">Cancel</button><button class="primary">Open Time Clock</button></div></form>';
 document.body.append(quickClockDialog);
 loginClock.onclick=e=>{
  e.preventDefault();
@@ -2105,7 +2105,8 @@ loginClock.onclick=e=>{
 $('quickClockCancel').onclick=()=>quickClockDialog.close();
 $('quickClockForm').onsubmit=async e=>{
  e.preventDefault();
- const form=e.currentTarget,button=e.submitter;
+ const form=e.currentTarget,button=e.submitter||e.currentTarget.querySelector('button.primary');
+ if(!/^(?:[0-9]{4}|[0-9]{6})$/.test(form.elements.pin.value)){$('quickClockError').textContent='Enter your 4- or 6-digit staff PIN.';return;}
  button.disabled=true;
  $('quickClockError').textContent='';
  try{
@@ -4352,6 +4353,108 @@ function workJobAssignmentBind(form,data){
 })();
 
 // END RECEIPT WORKSPACE
+// BEGIN WORK ACCESS
+// A server-backed clock-in gate. It never discards the current sale or forms.
+(()=>{
+ const app=location.pathname.startsWith('/office')?'office':location.pathname.startsWith('/pos')?'pos':'ops';
+ let dialog=null,state=null,busy=false,checking=false,needsBoot=false;
+ function close(){dialog?.close();}
+ function show(access){
+  state=access;
+  if(!dialog){
+   dialog=document.createElement('dialog');dialog.id='workAccessDialog';dialog.className='workAccessDialog';
+   dialog.setAttribute('aria-labelledby','workAccessTitle');dialog.addEventListener('cancel',event=>event.preventDefault());
+   dialog.innerHTML='<h2 id="workAccessTitle">Clock in to continue</h2><p data-work-access-person></p><p>You must be clocked in to use this application.</p><p data-work-access-status role="status"></p><div class="workAccessActions"><button type="button" class="primary" data-work-access-in>Clock In</button><button type="button" data-work-access-check>Check Again</button><button type="button" data-work-access-out>Sign Out</button></div>';
+   document.body.append(dialog);
+   dialog.querySelector('[data-work-access-in]').onclick=punch;
+   dialog.querySelector('[data-work-access-check]').onclick=()=>check();
+   dialog.querySelector('[data-work-access-out]').onclick=()=>{
+    if(busy)return;
+    if(app==='pos'&&unfinished()){
+     dialog.querySelector('[data-work-access-status]').textContent='You have unfinished entries. Clock in to finish or save your work before signing out.';return;
+    }
+    // Existing sign-out handlers retain their unfinished-work confirmations.
+    (document.getElementById(app==='pos'?'signOut':'opsBottomSignOut')||document.getElementById('logout'))?.click();
+   };
+  }
+  dialog.querySelector('[data-work-access-person]').textContent=access.name+' · '+(app==='pos'?'DESK':'STORE OPS');
+  dialog.querySelector('[data-work-access-status]').textContent=access.require_location?'Your assigned work-site location will be checked when you clock in.':'';
+  if(!dialog.open){dialog.showModal();dialog.querySelector('[data-work-access-in]').focus();}
+ }
+ function enter(access,startup=false){
+  if(app==='office'||!access){close();return true;}
+  state=access;
+  if(access.allowed){close();return true;}
+  needsBoot=needsBoot||startup;show(access);return false;
+ }
+ async function resume(access){
+  if(!enter(access))return;
+  if(needsBoot){needsBoot=false;await boot();}
+ }
+ async function check(){
+  if(checking||busy||typeof user==='undefined'||!user||app==='office')return;
+  checking=true;
+  try{await resume(await api('account/work-access'));}
+  catch(error){if(dialog?.open)dialog.querySelector('[data-work-access-status]').textContent=error.message;}
+  finally{checking=false;}
+ }
+ function position(){
+  if(!window.isSecureContext||!navigator.geolocation)throw Error('Use the secure Operations address and allow location access to clock in.');
+  return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy}),()=>reject(Error('Allow location access at your assigned work site, then try again.')),{enableHighAccuracy:true,maximumAge:0,timeout:15000}));
+ }
+ async function punch(){
+  if(busy||!user)return;busy=true;
+  const person=user;for(const button of dialog.querySelectorAll('button'))button.disabled=true;
+  const status=dialog.querySelector('[data-work-access-status]');status.textContent='Checking your clock status…';
+  try{
+   state=await api('account/work-access');
+   if(!state.allowed){
+    const data={action:'in'};
+    if(state.require_location){status.textContent='Checking your location…';data.position=await position();}
+    if(user!==person)return;
+    await api('workforce/punch',data);
+   }
+   await resume(await api('account/work-access'));
+  }catch(error){
+   status.textContent=error.message;
+   // Another device may have clocked the same employee in while we checked.
+   if(error.status===409)try{await resume(await api('account/work-access'));}catch{}
+  }finally{busy=false;for(const button of dialog.querySelectorAll('button'))button.disabled=false;}
+ }
+ window.WorkAccess={enter,check,signOut:()=>{needsBoot=false;state=null;close();}};
+ setInterval(()=>{if(!document.hidden)check();},10000);
+ window.addEventListener('focus',()=>check());
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
+})();
+
+// END WORK ACCESS
+// BEGIN PIN KEYPAD
+// PIN sign-in uses our keypad, not the phone's software keyboard.
+(()=>{
+ const inputs=()=>[...document.querySelectorAll('#deskPinForm [name=pin],#opsStaffPin,#quickClockForm [name=pin]')];
+ const isTouch=()=>document.documentElement.dataset.mobileView==='mobile'||matchMedia('(pointer:coarse)').matches||matchMedia('(max-width:740px)').matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+ function sync(){for(const input of inputs()){input.inputMode='none';input.readOnly=isTouch();input.setAttribute('virtualkeyboardpolicy','manual');}}
+ window.PinKeypad={isTouch,sync};
+ const quick=document.querySelector('#quickClockForm [name=pin]');
+ if(quick){
+  const keys=document.createElement('div');keys.className='staffPinKeys';keys.setAttribute('aria-label','Time Clock PIN keypad');quick.closest('label').after(keys);
+  for(const key of ['1','2','3','4','5','6','7','8','9','Clear','0','⌫']){
+   const button=document.createElement('button');button.type='button';button.textContent=key;if(key==='⌫')button.setAttribute('aria-label','Delete last digit');
+   button.onclick=()=>{quick.value=key==='Clear'?'':key==='⌫'?quick.value.slice(0,-1):(quick.value+key).slice(0,6);quick.dispatchEvent(new Event('input',{bubbles:true}));};keys.append(button);
+  }
+ }
+ document.addEventListener('focusin',event=>{if(inputs().includes(event.target))sync();});
+ document.addEventListener('keydown',event=>{
+  const input=event.target;if(!inputs().includes(input)||!input.readOnly||event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
+  if(!/^[0-9]$/.test(event.key)&&!['Backspace','Enter'].includes(event.key))return;
+  event.preventDefault();if(event.key==='Enter'){if(!event.repeat)input.form.requestSubmit(input.form.querySelector('button[type=submit],button.primary:not([type])'));return;}
+  input.value=event.key==='Backspace'?input.value.slice(0,-1):(input.value+event.key).slice(0,6);input.dispatchEvent(new Event('input',{bubbles:true}));
+ });
+ new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-mobile-view']});
+ window.addEventListener('resize',sync);sync();queueMicrotask(sync);
+})();
+
+// END PIN KEYPAD
 // BEGIN ONLINE REQUESTS
 /* Shared availability is server-owned; browser timers never decide acceptance. */
 function onlineRequestsMarkup(){
@@ -4437,7 +4540,7 @@ onlineRequestsDialog.addEventListener('click',event=>{
  if(!['/','/mobile','/mobile/'].includes(location.pathname))return;
  const passwordForm=$('login'),auth=$('auth');
  const pinForm=document.createElement('form');pinForm.id='opsPinLogin';pinForm.autocomplete='off';
- pinForm.innerHTML='<h2>Welcome back</h2><label for="opsStaffPin">Staff PIN<input id="opsStaffPin" name="pin" type="password" inputmode="numeric" pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" required autocomplete="off" aria-describedby="opsPinHelp"></label><p id="opsPinHelp">Enter your 4- or 6-digit staff PIN.</p><div class="opsPinKeys" aria-label="PIN keypad"></div><button type="submit" class="primary">Sign in</button><p id="opsPinError" role="alert"></p>';
+ pinForm.innerHTML='<h2>Welcome back</h2><label for="opsStaffPin">Staff PIN<input id="opsStaffPin" name="pin" type="password" inputmode="none" readonly pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" required autocomplete="off" aria-describedby="opsPinHelp"></label><p id="opsPinHelp">Enter your 4- or 6-digit staff PIN.</p><div class="opsPinKeys" aria-label="PIN keypad"></div><button type="submit" class="primary">Sign in</button><p id="opsPinError" role="alert"></p>';
  const switcher=document.createElement('button');switcher.id='opsLoginSwitch';switcher.type='button';
  passwordForm.before(pinForm,switcher);
  // Keep quick Time Clock available with either sign-in method.
@@ -4446,6 +4549,7 @@ onlineRequestsDialog.addEventListener('click',event=>{
  function loginMode(focus=false){
   const pin=!setup&&method==='pin';pinForm.hidden=!pin;passwordForm.hidden=pin;switcher.hidden=!!setup;
   switcher.textContent=pin?'Use username and password':'Use staff PIN';switcher.setAttribute('aria-expanded',String(!pin));
+  window.PinKeypad?.sync();
   if(focus&&!auth.hidden)(pin?pinForm.elements.pin:passwordForm.elements.name).focus();
  }
  window.opsLoginMode=loginMode;
@@ -4455,7 +4559,7 @@ onlineRequestsDialog.addEventListener('click',event=>{
   button.onclick=()=>{const field=pinForm.elements.pin;if(key==='Clear')field.value='';else if(key==='⌫')field.value=field.value.slice(0,-1);else if(field.value.length<6)field.value+=key;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();};pinForm.querySelector('.opsPinKeys').append(button);
  }
  pinForm.onsubmit=async event=>{
-  event.preventDefault();if(submitting)return;submitting=true;$('opsPinError').textContent='';
+  event.preventDefault();if(submitting)return;if(!/^(?:[0-9]{4}|[0-9]{6})$/.test(pinForm.elements.pin.value)){$('opsPinError').textContent='Enter your 4- or 6-digit staff PIN.';return;}submitting=true;$('opsPinError').textContent='';
   const pin=pinForm.elements.pin.value;for(const control of pinForm.elements)control.disabled=true;switcher.disabled=true;
   try{await api('ops-pin-login',{pin});pinForm.reset();await boot();}
   catch(error){pinForm.reset();$('opsPinError').textContent=error.message;}

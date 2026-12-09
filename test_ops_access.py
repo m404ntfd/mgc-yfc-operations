@@ -28,6 +28,7 @@ class OpsAccessTests(unittest.TestCase):
 
  def test_role_pages_starting_page_and_safe_fallback(self):
   f=self.f;employee=f.client('e');self.ok('login',dict(name='Employee',password='testpassword'),employee)
+  self.ok('workforce/punch',{'action':'in'},employee)
   legacy=self.ok('account/landing',client=employee);self.assertTrue(legacy['allow_choice']);self.assertIn('dispatch',[o['id'] for o in legacy['options']])
   role=self.ok('roles',dict(name='Dispatch team',grants={'view_schedule':True},ops_pages=['dispatch','workforce','print']))['id']
   self.ok('admin/user-role',dict(name='Employee',role_id=role))
@@ -58,6 +59,7 @@ class OpsAccessTests(unittest.TestCase):
   f=self.f
   role=self.ok('roles',dict(name='Limited manager',grants={'manage_roles':True,'manage_users':True},ops_pages=['workforce']))['id']
   self.ok('admin/user-role',dict(name='Employee',role_id=role));limited=f.client('l');self.ok('login',dict(name='Employee',password='testpassword'),limited)
+  self.ok('workforce/punch',{'action':'in'},limited)
   self.assertEqual(f.call('roles',dict(name='Escalation',grants={},ops_pages=['dispatch']),limited)[0],403)
   self.ok('roles',dict(name='Allowed',grants={},ops_pages=['workforce']),limited)
   self.assertEqual(f.call('admin/ops-start?name=Admin',client=limited)[0],403)

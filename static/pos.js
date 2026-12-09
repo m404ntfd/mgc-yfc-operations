@@ -8,7 +8,7 @@
  let preferences=read(),dialog=null,sequence=0,active=null,failed=false,logoutPending=false;
  let authenticated=false,serverSettingsSeen=false,nativeReady=false,nativeLoading=null,nativeWrites=Promise.resolve(),settingsRefresh=null,refreshNeeded=false,refreshAfter=0;
  let serverRevision=-1,clientConnection='';
- const connectionHeaders=()=>({'X-Dispatch':'1',...(clientConnection?{'X-Dispatch-Connection':clientConnection}:{})});
+ const connectionHeaders=()=>({'X-Dispatch':'1','X-Dispatch-Application':app,...(clientConnection?{'X-Dispatch-Connection':clientConnection}:{})});
  try{logoutPending=localStorage.getItem(logoutKey)==='1';}catch{}
  const timeout=()=>Number.isInteger(preferences.timeout_seconds)&&preferences.timeout_seconds>=1&&preferences.timeout_seconds<=120?preferences.timeout_seconds:10;
  const rings='<span class="connectionRings" role="img" aria-label="Youth for Christ three rings"><i></i><i></i><i></i></span>';
@@ -151,9 +151,9 @@ async function api(path,data,options={}){
  const form=submittedForm,stamp=form?snapshot(form):null,mutation=!!data&&!['account/activity','account/connection','pos-update/heartbeat','office-update/heartbeat','pos/display-state','computers/self'].includes(path)&&!path.startsWith('update-flow');
  if(mutation)writeCount++;
  try{
-  const r=await window.ConnectionStatus.request(path,{method:data?'POST':'GET',headers:{'X-Dispatch-Connection':connectionId,...(data?{'Content-Type':'application/json','X-Dispatch':'1'}:{})},body:data?JSON.stringify(data):undefined,signal:options.signal||AbortSignal.timeout(20000)});
+  const r=await window.ConnectionStatus.request(path,{method:data?'POST':'GET',headers:{'X-Dispatch-Connection':connectionId,'X-Dispatch-Application':officeMode?'office':'pos',...(data?{'Content-Type':'application/json','X-Dispatch':'1'}:{})},body:data?JSON.stringify(data):undefined,signal:options.signal||AbortSignal.timeout(20000)});
   const value=await r.json();if(!window.deskConnectionMonitor)$('connection').textContent='Connected to Operations';
-  if(!r.ok){if(r.status===401){$('cashAdvanceDialog')?.close();$('creditDialog')?.close();user=null;$('posRoot').hidden=true;$('auth').hidden=false;$('cashier').textContent='';}throw Object.assign(Error(value.error||'Request failed'),{status:r.status});}
+  if(!r.ok){if(value.clock_required)window.WorkAccess?.enter(value.work_access);if(r.status===401){window.WorkAccess?.signOut();$('cashAdvanceDialog')?.close();$('creditDialog')?.close();user=null;$('posRoot').hidden=true;$('auth').hidden=false;$('cashier').textContent='';}throw Object.assign(Error(value.error||'Request failed'),{status:r.status});}
   if(mutation&&form&&stamp===snapshot(form))changedForms.delete(form);
   return value;
  }catch(e){if(!e.status&&!window.deskConnectionMonitor)$('connection').textContent='Connection interrupted';throw e;}
@@ -161,15 +161,15 @@ async function api(path,data,options={}){
 }
 async function boot(){
  try{
-  const s=await api('session');user=s.user;
+  const s=await api('session');user=s.user;if(!user)window.WorkAccess?.signOut();
   $('auth').hidden=!!user;$('posRoot').hidden=!user;$('signOut').hidden=!user;$('cashier').textContent=user?.name||'';
   if(s.setup){$('authError').textContent='Set up the Operations server first, then sign in here.';return;}
   if(!user)return;
   await loadRetailTheme();
-  if(!can('use_pos')&&!(officeMode&&['view_all_receipts','view_cash_advances','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users','reset_passwords','rename_users','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests','manage_staff_schedule','backup_settings','create_backups','check_updates','configure_updates','install_updates','view_audit','manage_vehicles'].some(can))){$('posRoot').hidden=true;$('auth').hidden=false;$('authError').textContent='Ask an administrator to grant Point of Sale access to your role.';return;}
+  if(officeMode?!['view_all_receipts','view_cash_advances','manage_pos','manage_store_credit','view_pos_sales','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users','reset_passwords','rename_users','approve_pos_adjustments','transfer_pos_sales','refund_pos_sales','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests','manage_staff_schedule','backup_settings','create_backups','check_updates','configure_updates','install_updates','view_audit','manage_vehicles'].some(can):!can('use_pos')){$('posRoot').hidden=true;$('auth').hidden=false;$('authError').textContent=officeMode?'OFFICE requires retail, accounting, staff management, or reporting permission.':'Ask an administrator to grant Point of Sale access to your role.';return;}
+  if(window.WorkAccess&&!window.WorkAccess.enter(s.work_access,true)){$('posRoot').hidden=true;return;}
   $('navSetup').hidden=true;$('posSetupShortcut').hidden=true;
   for(const [id,allowed]of [['linkClock',true],['linkReservations',can('view_schedule')],['linkPaging',can('send_pages')]]){$(id).setAttribute('aria-disabled',String(!allowed));$(id).tabIndex=allowed?0:-1;}
-  if(officeMode&&!['view_all_receipts','view_cash_advances','manage_pos','manage_store_credit','view_pos_sales','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users','reset_passwords','rename_users','approve_pos_adjustments','transfer_pos_sales','refund_pos_sales','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests','manage_staff_schedule','backup_settings','create_backups','check_updates','configure_updates','install_updates','view_audit','manage_vehicles'].some(can)){$('posRoot').hidden=true;$('auth').hidden=false;$('authError').textContent='OFFICE requires retail, accounting, staff management, or reporting permission.';return;}
   if(can('use_pos'))await posLoad();if(officeMode){officeRender();if(['#retail-users','#retail-roles'].includes(location.hash))await officeAction(location.hash==='#retail-roles'?'roles':'users');if(location.hash==='#terminals'&&can('manage_pos'))await retailEditor('terminals');}
  }catch(e){$('authError').textContent=e.message;}
 }
@@ -848,15 +848,15 @@ function retailReportCenter(root,mode='sales'){
 // BEGIN OFFICE EXPANSION
 // Shared directory editing and report navigation.
 if(!officeMode){
- const pin=document.createElement('form');pin.id='deskPinForm';pin.innerHTML='<h2>Staff PIN sign-in</h2><p>Enter your four-digit staff PIN. Existing six-digit PINs also work. Your PIN is managed in OFFICE and shared with Time Clock.</p><label>PIN<input name="pin" type="password" inputmode="numeric" pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" autocomplete="off" required></label><div class="deskKeypad"></div><button class="primary">Sign in</button><button type="button" id="deskPasswordToggle">Username & password</button><p id="deskPinError" role="alert"></p>';$('login').before(pin);$('login').hidden=true;
+ const pin=document.createElement('form');pin.id='deskPinForm';pin.innerHTML='<h2>Staff PIN sign-in</h2><p>Enter your four-digit staff PIN. Existing six-digit PINs also work. Your PIN is managed in OFFICE and shared with Time Clock.</p><label>PIN<input name="pin" type="password" inputmode="none" readonly pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" autocomplete="off" required></label><div class="deskKeypad"></div><button class="primary">Sign in</button><button type="button" id="deskPasswordToggle">Username & password</button><p id="deskPinError" role="alert"></p>';$('login').before(pin);$('login').hidden=true;
  for(const n of ['1','2','3','4','5','6','7','8','9','Clear','0','⌫']){const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>{const input=pin.elements.pin;input.value=n==='Clear'?'':n==='⌫'?input.value.slice(0,-1):(input.value+n).slice(0,6);};pin.querySelector('.deskKeypad').append(b);}
  $('deskPasswordToggle').onclick=()=>{$('login').hidden=!$('login').hidden;if($('login').hidden)restorePinFocus();else $('login').elements.name.focus();};
- pin.onsubmit=async e=>{e.preventDefault();try{await api('pos-pin-login',{pin:pin.elements.pin.value});pin.reset();$('deskPinError').textContent='';await boot();}catch(e){pin.reset();pin.elements.pin.focus();$('deskPinError').textContent=e.message;}};
+ pin.onsubmit=async e=>{e.preventDefault();if(!/^(?:[0-9]{4}|[0-9]{6})$/.test(pin.elements.pin.value)){$('deskPinError').textContent='Enter your 4- or 6-digit staff PIN.';return;}try{await api('pos-pin-login',{pin:pin.elements.pin.value});pin.reset();$('deskPinError').textContent='';await boot();}catch(e){pin.reset();pin.elements.pin.focus();$('deskPinError').textContent=e.message;}};
  const previousBoot=boot;boot=async function(){await previousBoot();if(!user){$('login').hidden=true;pin.reset();restorePinFocus();}};
  window.deskPinReady=()=>!user&&!$('auth').hidden&&$('login').hidden&&pin.getClientRects().length>0&&!document.querySelector('dialog[open]');
  window.focusDeskPin=()=>{if(window.deskPinReady())pin.elements.pin.focus({preventScroll:true});};
  let nativePinFocusPending=false;
- function restorePinFocus(){window.focusDeskPin();requestAnimationFrame(()=>{if(!window.deskPinReady())return;window.focusDeskPin();const focus=window.pywebview?.api?.focus_pin;if(focus&&!nativePinFocusPending){nativePinFocusPending=true;Promise.resolve(focus()).catch(()=>{}).finally(()=>nativePinFocusPending=false);}});}
+ function restorePinFocus(){window.focusDeskPin();requestAnimationFrame(()=>{if(!window.deskPinReady())return;window.focusDeskPin();const focus=window.pywebview?.api?.focus_pin;if(focus&&!window.PinKeypad?.isTouch()&&!nativePinFocusPending){nativePinFocusPending=true;Promise.resolve(focus()).catch(()=>{}).finally(()=>nativePinFocusPending=false);}});}
  for(const event of ['focus','pageshow','pywebviewready'])window.addEventListener(event,restorePinFocus);
  document.addEventListener('close',e=>{if(e.target.id==='serverConnectionDialog')restorePinFocus();},true);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)restorePinFocus();});
@@ -3452,3 +3452,105 @@ if(!officeMode){
 }
 
 // END CLOVER PILOT
+// BEGIN WORK ACCESS
+// A server-backed clock-in gate. It never discards the current sale or forms.
+(()=>{
+ const app=location.pathname.startsWith('/office')?'office':location.pathname.startsWith('/pos')?'pos':'ops';
+ let dialog=null,state=null,busy=false,checking=false,needsBoot=false;
+ function close(){dialog?.close();}
+ function show(access){
+  state=access;
+  if(!dialog){
+   dialog=document.createElement('dialog');dialog.id='workAccessDialog';dialog.className='workAccessDialog';
+   dialog.setAttribute('aria-labelledby','workAccessTitle');dialog.addEventListener('cancel',event=>event.preventDefault());
+   dialog.innerHTML='<h2 id="workAccessTitle">Clock in to continue</h2><p data-work-access-person></p><p>You must be clocked in to use this application.</p><p data-work-access-status role="status"></p><div class="workAccessActions"><button type="button" class="primary" data-work-access-in>Clock In</button><button type="button" data-work-access-check>Check Again</button><button type="button" data-work-access-out>Sign Out</button></div>';
+   document.body.append(dialog);
+   dialog.querySelector('[data-work-access-in]').onclick=punch;
+   dialog.querySelector('[data-work-access-check]').onclick=()=>check();
+   dialog.querySelector('[data-work-access-out]').onclick=()=>{
+    if(busy)return;
+    if(app==='pos'&&unfinished()){
+     dialog.querySelector('[data-work-access-status]').textContent='You have unfinished entries. Clock in to finish or save your work before signing out.';return;
+    }
+    // Existing sign-out handlers retain their unfinished-work confirmations.
+    (document.getElementById(app==='pos'?'signOut':'opsBottomSignOut')||document.getElementById('logout'))?.click();
+   };
+  }
+  dialog.querySelector('[data-work-access-person]').textContent=access.name+' · '+(app==='pos'?'DESK':'STORE OPS');
+  dialog.querySelector('[data-work-access-status]').textContent=access.require_location?'Your assigned work-site location will be checked when you clock in.':'';
+  if(!dialog.open){dialog.showModal();dialog.querySelector('[data-work-access-in]').focus();}
+ }
+ function enter(access,startup=false){
+  if(app==='office'||!access){close();return true;}
+  state=access;
+  if(access.allowed){close();return true;}
+  needsBoot=needsBoot||startup;show(access);return false;
+ }
+ async function resume(access){
+  if(!enter(access))return;
+  if(needsBoot){needsBoot=false;await boot();}
+ }
+ async function check(){
+  if(checking||busy||typeof user==='undefined'||!user||app==='office')return;
+  checking=true;
+  try{await resume(await api('account/work-access'));}
+  catch(error){if(dialog?.open)dialog.querySelector('[data-work-access-status]').textContent=error.message;}
+  finally{checking=false;}
+ }
+ function position(){
+  if(!window.isSecureContext||!navigator.geolocation)throw Error('Use the secure Operations address and allow location access to clock in.');
+  return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>resolve({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy}),()=>reject(Error('Allow location access at your assigned work site, then try again.')),{enableHighAccuracy:true,maximumAge:0,timeout:15000}));
+ }
+ async function punch(){
+  if(busy||!user)return;busy=true;
+  const person=user;for(const button of dialog.querySelectorAll('button'))button.disabled=true;
+  const status=dialog.querySelector('[data-work-access-status]');status.textContent='Checking your clock status…';
+  try{
+   state=await api('account/work-access');
+   if(!state.allowed){
+    const data={action:'in'};
+    if(state.require_location){status.textContent='Checking your location…';data.position=await position();}
+    if(user!==person)return;
+    await api('workforce/punch',data);
+   }
+   await resume(await api('account/work-access'));
+  }catch(error){
+   status.textContent=error.message;
+   // Another device may have clocked the same employee in while we checked.
+   if(error.status===409)try{await resume(await api('account/work-access'));}catch{}
+  }finally{busy=false;for(const button of dialog.querySelectorAll('button'))button.disabled=false;}
+ }
+ window.WorkAccess={enter,check,signOut:()=>{needsBoot=false;state=null;close();}};
+ setInterval(()=>{if(!document.hidden)check();},10000);
+ window.addEventListener('focus',()=>check());
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
+})();
+
+// END WORK ACCESS
+// BEGIN PIN KEYPAD
+// PIN sign-in uses our keypad, not the phone's software keyboard.
+(()=>{
+ const inputs=()=>[...document.querySelectorAll('#deskPinForm [name=pin],#opsStaffPin,#quickClockForm [name=pin]')];
+ const isTouch=()=>document.documentElement.dataset.mobileView==='mobile'||matchMedia('(pointer:coarse)').matches||matchMedia('(max-width:740px)').matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+ function sync(){for(const input of inputs()){input.inputMode='none';input.readOnly=isTouch();input.setAttribute('virtualkeyboardpolicy','manual');}}
+ window.PinKeypad={isTouch,sync};
+ const quick=document.querySelector('#quickClockForm [name=pin]');
+ if(quick){
+  const keys=document.createElement('div');keys.className='staffPinKeys';keys.setAttribute('aria-label','Time Clock PIN keypad');quick.closest('label').after(keys);
+  for(const key of ['1','2','3','4','5','6','7','8','9','Clear','0','⌫']){
+   const button=document.createElement('button');button.type='button';button.textContent=key;if(key==='⌫')button.setAttribute('aria-label','Delete last digit');
+   button.onclick=()=>{quick.value=key==='Clear'?'':key==='⌫'?quick.value.slice(0,-1):(quick.value+key).slice(0,6);quick.dispatchEvent(new Event('input',{bubbles:true}));};keys.append(button);
+  }
+ }
+ document.addEventListener('focusin',event=>{if(inputs().includes(event.target))sync();});
+ document.addEventListener('keydown',event=>{
+  const input=event.target;if(!inputs().includes(input)||!input.readOnly||event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
+  if(!/^[0-9]$/.test(event.key)&&!['Backspace','Enter'].includes(event.key))return;
+  event.preventDefault();if(event.key==='Enter'){if(!event.repeat)input.form.requestSubmit(input.form.querySelector('button[type=submit],button.primary:not([type])'));return;}
+  input.value=event.key==='Backspace'?input.value.slice(0,-1):(input.value+event.key).slice(0,6);input.dispatchEvent(new Event('input',{bubbles:true}));
+ });
+ new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-mobile-view']});
+ window.addEventListener('resize',sync);sync();queueMicrotask(sync);
+})();
+
+// END PIN KEYPAD

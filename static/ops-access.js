@@ -3,7 +3,7 @@
  if(!['/','/mobile','/mobile/'].includes(location.pathname))return;
  const passwordForm=$('login'),auth=$('auth');
  const pinForm=document.createElement('form');pinForm.id='opsPinLogin';pinForm.autocomplete='off';
- pinForm.innerHTML='<h2>Welcome back</h2><label for="opsStaffPin">Staff PIN<input id="opsStaffPin" name="pin" type="password" inputmode="numeric" pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" required autocomplete="off" aria-describedby="opsPinHelp"></label><p id="opsPinHelp">Enter your 4- or 6-digit staff PIN.</p><div class="opsPinKeys" aria-label="PIN keypad"></div><button type="submit" class="primary">Sign in</button><p id="opsPinError" role="alert"></p>';
+ pinForm.innerHTML='<h2>Welcome back</h2><label for="opsStaffPin">Staff PIN<input id="opsStaffPin" name="pin" type="password" inputmode="none" readonly pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" required autocomplete="off" aria-describedby="opsPinHelp"></label><p id="opsPinHelp">Enter your 4- or 6-digit staff PIN.</p><div class="opsPinKeys" aria-label="PIN keypad"></div><button type="submit" class="primary">Sign in</button><p id="opsPinError" role="alert"></p>';
  const switcher=document.createElement('button');switcher.id='opsLoginSwitch';switcher.type='button';
  passwordForm.before(pinForm,switcher);
  // Keep quick Time Clock available with either sign-in method.
@@ -12,6 +12,7 @@
  function loginMode(focus=false){
   const pin=!setup&&method==='pin';pinForm.hidden=!pin;passwordForm.hidden=pin;switcher.hidden=!!setup;
   switcher.textContent=pin?'Use username and password':'Use staff PIN';switcher.setAttribute('aria-expanded',String(!pin));
+  window.PinKeypad?.sync();
   if(focus&&!auth.hidden)(pin?pinForm.elements.pin:passwordForm.elements.name).focus();
  }
  window.opsLoginMode=loginMode;
@@ -21,7 +22,7 @@
   button.onclick=()=>{const field=pinForm.elements.pin;if(key==='Clear')field.value='';else if(key==='⌫')field.value=field.value.slice(0,-1);else if(field.value.length<6)field.value+=key;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();};pinForm.querySelector('.opsPinKeys').append(button);
  }
  pinForm.onsubmit=async event=>{
-  event.preventDefault();if(submitting)return;submitting=true;$('opsPinError').textContent='';
+  event.preventDefault();if(submitting)return;if(!/^(?:[0-9]{4}|[0-9]{6})$/.test(pinForm.elements.pin.value)){$('opsPinError').textContent='Enter your 4- or 6-digit staff PIN.';return;}submitting=true;$('opsPinError').textContent='';
   const pin=pinForm.elements.pin.value;for(const control of pinForm.elements)control.disabled=true;switcher.disabled=true;
   try{await api('ops-pin-login',{pin});pinForm.reset();await boot();}
   catch(error){pinForm.reset();$('opsPinError').textContent=error.message;}

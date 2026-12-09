@@ -20,9 +20,12 @@ class WorkforceTests(unittest.TestCase):
             call('user',dict(name=name,password='testpassword'))
             client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
             self.assertEqual(call('login',dict(name=name,password='testpassword'),client)[0],200)
+            # These scheduling/timecard cases explicitly exercise authorized off-clock access.
+            grants=call('session',client=client)[1]['user']['grants']
+            call('admin/permissions',dict(name=name,admin=False,grants=dict(grants,use_ops_without_clocking_in=True)))
             clients[name]=client
         manager,staff,other=(clients[name] for name in ('Manager','Staff','Other'))
-        role=call('roles',dict(name='Scheduler',grants={'manage_staff_schedule':True}))[1]['id']
+        role=call('roles',dict(name='Scheduler',grants={'manage_staff_schedule':True,'use_ops_without_clocking_in':True}))[1]['id']
         self.assertEqual(call('admin/user-role',dict(name='Manager',role_id=role))[0],200)
         self.assertEqual(call('workforce/team',client=staff)[0],403)
         self.assertEqual(call('workforce/sites',client=manager)[0],403)
@@ -77,7 +80,7 @@ class WorkforceTests(unittest.TestCase):
         self.assertEqual(absences,[dict(account=staff_id,day=monday,kind='availability',start='08:00',end='12:00')])
 
         self.assertEqual(call('workforce/payroll?start=2025-01-05',client=staff)[0],403)
-        bookkeeper=call('roles',dict(name='Bookkeeper',grants={'export_payroll':True}))[1]['id']
+        bookkeeper=call('roles',dict(name='Bookkeeper',grants={'export_payroll':True,'use_ops_without_clocking_in':True}))[1]['id']
         self.assertEqual(call('admin/user-role',dict(name='Staff',role_id=bookkeeper))[0],200)
         self.assertEqual(call('workforce/payroll?start=2025-01-05',client=staff)[0],200)
         self.assertEqual(call('workforce/time-cards',client=staff)[0],403)
@@ -121,7 +124,7 @@ class WorkforceTests(unittest.TestCase):
         self.assertEqual(call('workforce/punch',dict(action='out',position=near),staff)[0],200)
         self.assertEqual(call('workforce/overview',client=staff)[1]['clock']['state'],'out')
         self.assertEqual(call('workforce/time-cards',client=manager)[0],403)
-        self.assertEqual(call('roles',dict(id=role,name='Scheduler',grants={'manage_staff_schedule':True,'edit_time_cards':True}))[0],200)
+        self.assertEqual(call('roles',dict(id=role,name='Scheduler',grants={'manage_staff_schedule':True,'edit_time_cards':True,'use_ops_without_clocking_in':True}))[0],200)
         card=next(card for card in call('workforce/time-cards',client=manager)[1]['cards'] if card['name']=='Staff')
         earlier=(datetime.datetime.fromisoformat(card['start'])-datetime.timedelta(minutes=1)).isoformat()
         correction=dict(id=card['id'],revision=card['revision'],start=earlier,end=card['end'],
@@ -158,7 +161,7 @@ class WorkforceTests(unittest.TestCase):
         add=dict(account=staff_id,start=past.isoformat(timespec='seconds'),
                  end=(past+datetime.timedelta(hours=1)).isoformat(timespec='seconds'),reason='Missed punches')
         self.assertEqual(call('workforce/add-time-card',add,manager)[0],403)
-        add_role=call('roles',dict(name='Manual punches',grants={'add_time_cards':True}))[1]['id']
+        add_role=call('roles',dict(name='Manual punches',grants={'add_time_cards':True,'use_ops_without_clocking_in':True}))[1]['id']
         self.assertEqual(call('admin/user-role',dict(name='Manager',role_id=add_role))[0],200)
         self.assertEqual(call('workforce/add-time-card',add,manager)[0],200)
         self.assertEqual(call('workforce/add-time-card',add,manager)[0],409)

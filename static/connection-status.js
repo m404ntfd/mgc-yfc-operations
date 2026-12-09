@@ -6,7 +6,7 @@
  let preferences=read(),dialog=null,sequence=0,active=null,failed=false,logoutPending=false;
  let authenticated=false,serverSettingsSeen=false,nativeReady=false,nativeLoading=null,nativeWrites=Promise.resolve(),settingsRefresh=null,refreshNeeded=false,refreshAfter=0;
  let serverRevision=-1,clientConnection='';
- const connectionHeaders=()=>({'X-Dispatch':'1',...(clientConnection?{'X-Dispatch-Connection':clientConnection}:{})});
+ const connectionHeaders=()=>({'X-Dispatch':'1','X-Dispatch-Application':app,...(clientConnection?{'X-Dispatch-Connection':clientConnection}:{})});
  try{logoutPending=localStorage.getItem(logoutKey)==='1';}catch{}
  const timeout=()=>Number.isInteger(preferences.timeout_seconds)&&preferences.timeout_seconds>=1&&preferences.timeout_seconds<=120?preferences.timeout_seconds:10;
  const rings='<span class="connectionRings" role="img" aria-label="Youth for Christ three rings"><i></i><i></i><i></i></span>';

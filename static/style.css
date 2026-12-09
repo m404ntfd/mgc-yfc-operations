@@ -1091,6 +1091,15 @@ body.receiptAllocationExpanded>main{visibility:hidden}
 @media(max-width:600px){.receiptPreviewTools{gap:4px;padding:4px}.receiptPreviewTools span{display:none}#receiptViewer>header{padding-bottom:4px}#receiptViewer h2{font-size:18px;margin:4px 0}#receiptViewerStatus{font-size:12px;margin:6px 0}#receiptViewer footer{padding-top:6px}#receiptViewer footer button{min-height:40px}}
 
 /* END RECEIPT WORKSPACE */
+/* BEGIN WORK ACCESS */
+.workAccessDialog{width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);box-sizing:border-box;padding:24px;border-radius:16px;color:var(--rt-text,var(--text,#19334a));background:var(--rt-surface,var(--panel,#fff));border:1px solid var(--rt-border,var(--border,#8da4ba))}
+.workAccessDialog::backdrop{background:rgba(0,0,0,.65)}
+.workAccessActions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.workAccessActions button{min-height:48px;flex:1 1 130px}
+.staffPinKeys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.staffPinKeys button{min-height:52px;font-size:1.15rem;touch-action:manipulation}
+
+/* END WORK ACCESS */
 /* BEGIN ONLINE REQUESTS */
 .onlineRequestsControl{border:1px solid #bca96a;border-radius:10px;background:#fff3cf;margin-top:14px;padding:14px;display:flex;align-items:center;flex-wrap:wrap;gap:12px;color:#322500!important}
 .onlineRequestsControl>div{flex:0 0 100%;display:grid;gap:5px}

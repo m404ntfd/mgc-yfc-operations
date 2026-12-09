@@ -15,6 +15,8 @@ class WebAssetTests(unittest.TestCase):
    for name in ('pos.html','pos.js','pos.css','customer-office.js','customer-display.html','customer-display.js','customer-display.css','report-center.js','office-expansion.js','thrift-retail.js','retail-stores.js','fulfillment-print.js','pickup-followup.js','delivery-workspace.js','office-security.js','report-document.css','glass-theme.css','terminal-registration.js','terminal-registration.css','catalog-editor.js','cash-advances.js','office-updates.js','giving-office.js','office-status.js','office-search.js','office-navigation.js','office-navigation.css','desk-touch.js','desk-touch.css','desk-checkout.js','desk-checkout.css','hr-browser.js','hr.html','hr.js','hr.css'):shutil.copyfile(source/'static'/name,root/'static'/name)
    shutil.copyfile(source/'customer_services.py',root/'customer_services.py')
    shutil.copyfile(source/'job_catalog.py',root/'job_catalog.py')
+   shutil.copyfile(source/'application_access.py',root/'application_access.py')
+   for name in ('work-access.js','work-access.css','pin-keypad.js'):shutil.copyfile(source/'static'/name,root/'static'/name)
    for name in ('job-assignment.js','job-assignment.css'):shutil.copyfile(source/'static'/name,root/'static'/name)
    shutil.copyfile(source/'static/connection-status.js',root/'static/connection-status.js')
    shutil.copyfile(source/'static/checkout-roundup.css',root/'static/checkout-roundup.css')

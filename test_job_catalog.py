@@ -17,6 +17,7 @@ class JobCatalogTests(unittest.TestCase):
 
     def test_create_edit_remove_restore_and_access(self):
         staff=self.f.client('staff');self.f.call('login',dict(name='Employee',password='testpassword'),staff)
+        self.assertEqual(self.f.call('workforce/punch',dict(action='in'),staff)[0],200)
         self.assertEqual(self.f.call('workforce/jobs',client=staff)[0],403)
         for action in ('add','edit','remove','restore'):
             self.assertEqual(self.f.call('workforce/jobs',dict(action=action,name='Unapproved'),staff)[0],403)

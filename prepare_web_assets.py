@@ -67,6 +67,16 @@ def prepare(root=None):
  css=root/'static/pos.css';content=css.read_text(encoding='utf-8');content=re.sub(r'\n*/\* BEGIN CLOVER PILOT \*/.*?/\* END CLOVER PILOT \*/\n*','\n',content,flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN CLOVER PILOT */\n'+(root/'static/clover-pilot.css').read_text(encoding='utf-8')+'\n/* END CLOVER PILOT */\n',encoding='utf-8')
  css=root/'static/style.css';content=css.read_text(encoding='utf-8');content=re.sub(r'\n*/\* BEGIN RECEIPT WORKSPACE \*/.*?/\* END RECEIPT WORKSPACE \*/\n*','\n',content,flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN RECEIPT WORKSPACE */\n'+(root/'static/receipt-workspace.css').read_text(encoding='utf-8')+'\n/* END RECEIPT WORKSPACE */\n',encoding='utf-8')
  css=root/'static/pos.css';content=re.sub(r'\n*/\* BEGIN OPS MANAGEMENT \*/.*?/\* END OPS MANAGEMENT \*/\n*','\n',css.read_text(encoding='utf-8'),flags=re.S);css.write_text(content.rstrip()+'\n/* BEGIN OPS MANAGEMENT */\n'+(root/'static/ops-management.css').read_text(encoding='utf-8')+'\n/* END OPS MANAGEMENT */\n',encoding='utf-8')
+ for filename in ('app.js','pos.js'):
+  target=root/'static'/filename;content=target.read_text(encoding='utf-8')
+  for module,marker in [('work-access.js','WORK ACCESS'),('pin-keypad.js','PIN KEYPAD')]:
+   content=re.sub(r'\n*// BEGIN '+marker+r'.*?// END '+marker+r'\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN '+marker+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n// END '+marker+'\n'
+  target.write_text(content,encoding='utf-8')
+ for filename in ('style.css','pos.css'):
+  target=root/'static'/filename;content=re.sub(r'\n*/\* BEGIN WORK ACCESS \*/.*?/\* END WORK ACCESS \*/\n*','\n',target.read_text(encoding='utf-8'),flags=re.S)
+  target.write_text(content.rstrip()+'\n/* BEGIN WORK ACCESS */\n'+(root/'static/work-access.css').read_text(encoding='utf-8')+'\n/* END WORK ACCESS */\n',encoding='utf-8')
+ source=re.sub(r'\n*# BEGIN APPLICATION ACCESS.*?# END APPLICATION ACCESS\n*','\n',source,flags=re.S)
+ source=source.replace('def work_assignment(c,account):','# BEGIN APPLICATION ACCESS\n'+(root/'application_access.py').read_text(encoding='utf-8')+'\n# END APPLICATION ACCESS\n\ndef work_assignment(c,account):',1)
  pos={name:(root/'static'/name).read_text(encoding='utf-8') for name in ('pos.html','pos.js','pos.css','customer-display.html','customer-display.js','customer-display.css','hr.html','hr.js','hr.css')}
  source,count=re.subn(r'^POS_ASSETS=.* # prepared POS application assets$',lambda _: 'POS_ASSETS='+repr(pos)+' # prepared POS application assets',source,flags=re.M)
  if count!=1:raise ValueError('POS asset marker missing')
