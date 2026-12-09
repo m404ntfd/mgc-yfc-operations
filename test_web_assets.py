@@ -17,6 +17,7 @@ class WebAssetTests(unittest.TestCase):
    shutil.copyfile(source/'job_catalog.py',root/'job_catalog.py')
    shutil.copyfile(source/'application_access.py',root/'application_access.py')
    for name in ('work-access.js','work-access.css','pin-keypad.js'):shutil.copyfile(source/'static'/name,root/'static'/name)
+   for name in ('shift-time-picker.js','shift-time-picker.css'):shutil.copyfile(source/'static'/name,root/'static'/name)
    for name in ('job-assignment.js','job-assignment.css'):shutil.copyfile(source/'static'/name,root/'static'/name)
    shutil.copyfile(source/'static/connection-status.js',root/'static/connection-status.js')
    shutil.copyfile(source/'static/checkout-roundup.css',root/'static/checkout-roundup.css')

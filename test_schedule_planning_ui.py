@@ -1,5 +1,5 @@
 """Exercise job-restricted dragging, planned breaks and every conflict decision."""
-from test_ui_helpers import password_login_page
+from test_ui_helpers import password_login_page,fill_shift_datetime
 import datetime as dt
 import os
 from pathlib import Path
@@ -16,7 +16,7 @@ def run():
             f.call('workforce/assignment',dict(name=name,jobs=jobs,primary_job=jobs[0],sites=[],primary_site=None,require_location=False))
         week=(dt.date.fromisoformat(f.call('workforce/overview')[1]['week'])+dt.timedelta(days=7)).isoformat()
         day=(dt.date.fromisoformat(week)+dt.timedelta(days=1)).isoformat()
-        second=f.client('second');f.call('login',dict(name='Second',password='testpassword'),second)
+        second=f.client('second');f.call('login',dict(name='Second',password='testpassword'),second);f.call('workforce/punch',dict(action='in'),second)
         f.call('workforce/request',dict(kind='time-off',start=day,end=day,from_time='10:00',until_time='12:00',notes='APPROVED TEST REQUEST'),second)
         request=f.call('workforce/requests',client=second)[1]['requests'][0]['id']
         f.call('workforce/review-request',dict(id=request,decision='approved'))
@@ -56,7 +56,7 @@ def run():
             assert f.call('workforce/requests',client=second)[1]['requests'][0]['status']=='approved'
             # A new conflicting shift can be discarded without ever creating a database row.
             p.locator('#workAddShift').click();form=p.locator('#workShiftForm')
-            form.locator('[name=account]').select_option(people['Second']);form.locator('[name=start]').fill(day+'T09:00');form.locator('[name=end]').fill(day+'T17:00')
+            form.locator('[name=account]').select_option(people['Second']);fill_shift_datetime(form,'start',day+'T09:00');fill_shift_datetime(form,'end',day+'T17:00')
             expect(p.locator('#workConflictDialog')).to_be_visible();p.locator('[data-conflict=delete]').click()
             expect(p.locator('#workShiftDialog')).not_to_be_visible();assert rows()==[]
             # The configured default is visible in OFFICE and used by a fresh shift form.

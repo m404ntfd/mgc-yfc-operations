@@ -72,6 +72,9 @@ def prepare(root=None):
   for module,marker in [('work-access.js','WORK ACCESS'),('pin-keypad.js','PIN KEYPAD')]:
    content=re.sub(r'\n*// BEGIN '+marker+r'.*?// END '+marker+r'\n*','\n',content,flags=re.S).rstrip()+'\n// BEGIN '+marker+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n// END '+marker+'\n'
   target.write_text(content,encoding='utf-8')
+ for filename,module,begin,end in [('app.js','shift-time-picker.js','// BEGIN SHIFT TIME PICKER','// END SHIFT TIME PICKER'),('style.css','shift-time-picker.css','/* BEGIN SHIFT TIME PICKER */','/* END SHIFT TIME PICKER */')]:
+  target=root/'static'/filename;content=re.sub(r'\n*'+re.escape(begin)+'.*?'+re.escape(end)+r'\n*','\n',target.read_text(encoding='utf-8'),flags=re.S)
+  target.write_text(content.rstrip()+'\n'+begin+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n'+end+'\n',encoding='utf-8')
  for filename in ('style.css','pos.css'):
   target=root/'static'/filename;content=re.sub(r'\n*/\* BEGIN WORK ACCESS \*/.*?/\* END WORK ACCESS \*/\n*','\n',target.read_text(encoding='utf-8'),flags=re.S)
   target.write_text(content.rstrip()+'\n/* BEGIN WORK ACCESS */\n'+(root/'static/work-access.css').read_text(encoding='utf-8')+'\n/* END WORK ACCESS */\n',encoding='utf-8')

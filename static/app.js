@@ -1965,6 +1965,7 @@ function workEditShift(shift,cell) {
  }
  workShiftOptions(!shift);
  if(cell?.job!==undefined)fields.job.value=cell.job;
+  window.WorkShiftTime?.sync();
  form.hidden=false;
  $('workShiftDialog').showModal();
  fields.account.focus();
@@ -4455,6 +4456,74 @@ function workJobAssignmentBind(form,data){
 })();
 
 // END PIN KEYPAD
+// BEGIN SHIFT TIME PICKER
+// Quarter-hour choices for scheduled shifts; typed times keep their exact minutes.
+(()=>{
+ const form=document.getElementById('workShiftForm');if(!form)return;
+ const widgets=[],pad=value=>String(value).padStart(2,'0');
+ for(const name of ['start','end']){
+  const source=form.elements[name],title=name==='start'?'Start':'End',oldLabel=source.closest('label');
+  const field=document.createElement('fieldset');field.className='workDateTime';field.dataset.shiftTime=name;
+  field.innerHTML=`<legend>${title}</legend><div class="workDateTimeInputs">
+   <label>Date<input type="date" data-time-date aria-label="${title} date" required></label>
+   <label>Hour<input type="number" min="1" max="12" step="1" inputmode="numeric" data-time-hour aria-label="${title} hour" required></label>
+   <label>Minutes<input type="number" min="0" max="59" step="1" inputmode="numeric" data-time-minute aria-label="${title} minutes" required></label>
+   <label>AM / PM<select data-time-period aria-label="${title} AM or PM"><option>AM</option><option>PM</option></select></label>
+  </div><details class="workTimeChoices"><summary>Choose time <span>15-minute choices</span></summary>
+   <div class="workTimeColumns"><div><strong>Hour</strong><div class="workTimeWheel" data-hour-choices role="group" aria-label="${title} hour choices"></div></div>
+   <div><strong>Minutes</strong><div class="workTimeWheel" data-minute-choices role="group" aria-label="${title} minute choices"></div></div>
+   <div><strong>AM / PM</strong><div class="workTimeWheel" data-period-choices role="group" aria-label="${title} AM or PM choices"></div></div></div>
+  </details><small class="workTypedMinutes" data-typed-minutes hidden></small>`;
+  oldLabel.replaceWith(field);source.hidden=true;source.required=false;source.step='any';field.append(source);
+  const date=field.querySelector('[data-time-date]'),hour=field.querySelector('[data-time-hour]'),minute=field.querySelector('[data-time-minute]'),period=field.querySelector('[data-time-period]'),choices=field.querySelector('details');
+  const wheels=[];
+  function reflect(){
+   for(const [input,buttons]of wheels){
+    const selected=buttons.find(button=>input.value!==''&&(input.type==='number'?Number(input.value)===Number(button.dataset.timeValue):input.value===button.dataset.timeValue));
+    for(const button of buttons){button.setAttribute('aria-pressed',String(button===selected));button.tabIndex=button===(selected||buttons[0])?0:-1;}
+   }
+   const exact=minute.value!==''&&minute.validity.valid&&Number(minute.value)%15!==0;
+   const hint=field.querySelector('[data-typed-minutes]');hint.hidden=!exact;hint.textContent=exact?'Typed minutes: '+pad(minute.value)+' — kept exactly as entered.':'';
+   if(choices.open)scrollSelected();
+  }
+  function scrollSelected(){for(const group of field.querySelectorAll('.workTimeWheel')){const selected=group.querySelector('[aria-pressed=true]');if(selected)group.scrollTop=selected.offsetTop-(group.clientHeight-selected.offsetHeight)/2;}}
+  function compose(){
+   source.value=[date,hour,minute].every(input=>input.value!==''&&input.validity.valid)?date.value+'T'+pad(Number(hour.value)%12+(period.value==='PM'?12:0))+':'+pad(Number(minute.value)):'';
+   reflect();
+  }
+  for(const input of [date,hour,minute,period]){input.addEventListener('input',compose);input.addEventListener('change',compose);}
+  function wheel(input,values,selector){
+   const group=field.querySelector(selector),buttons=[];
+   for(const value of values){
+    const button=document.createElement('button');button.type='button';button.textContent=typeof value==='number'?pad(value):value;button.dataset.timeValue=String(value);
+    const pick=()=>{input.value=typeof value==='number'?pad(value):value;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));};
+    button.onclick=pick;
+    button.onkeydown=event=>{
+     if(!['ArrowUp','ArrowDown','Home','End'].includes(event.key))return;event.preventDefault();
+     const index=buttons.indexOf(button),next=event.key==='Home'?0:event.key==='End'?buttons.length-1:Math.max(0,Math.min(buttons.length-1,index+(event.key==='ArrowDown'?1:-1)));
+     buttons[next].focus();buttons[next].click();
+    };
+    buttons.push(button);group.append(button);
+   }
+   wheels.push([input,buttons]);
+  }
+  wheel(hour,Array.from({length:12},(_,i)=>i+1),'[data-hour-choices]');wheel(minute,[0,15,30,45],'[data-minute-choices]');wheel(period,['AM','PM'],'[data-period-choices]');
+  function sync(){
+   const match=source.value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/),hours=match?Number(match[2]):name==='start'?9:17;
+   date.value=match?.[1]||'';hour.value=pad(hours%12||12);minute.value=match?.[3]||'00';period.value=hours>=12?'PM':'AM';choices.open=false;reflect();
+  }
+  choices.addEventListener('toggle',()=>{
+   if(!choices.open)return;
+   for(const other of widgets)if(other.choices!==choices)other.choices.open=false;
+   scrollSelected();
+  });
+  source.addEventListener('input',sync);source.addEventListener('change',sync);widgets.push({sync,choices});sync();
+ }
+ window.WorkShiftTime={sync:()=>widgets.forEach(widget=>widget.sync())};
+ form.addEventListener('reset',()=>queueMicrotask(()=>window.WorkShiftTime.sync()));
+})();
+
+// END SHIFT TIME PICKER
 // BEGIN ONLINE REQUESTS
 /* Shared availability is server-owned; browser timers never decide acceptance. */
 function onlineRequestsMarkup(){

@@ -1,5 +1,5 @@
 """Exercise the manager and staff views with simulated mobile geolocation."""
-from test_ui_helpers import password_login_page
+from test_ui_helpers import password_login_page,fill_shift_datetime
 import csv
 import datetime
 import os
@@ -36,6 +36,11 @@ def run():
                 password_login_page(page).locator('#login [name=name]').fill(name)
                 page.locator('#login [name=password]').fill('testpassword')
                 page.locator('#login button').click()
+                if name!='Admin':
+                    expect(page.locator('#workAccessDialog')).to_be_visible()
+                    grants=page.request.get(origin+'/api/session').json()['user']['grants']
+                    assert Fixture.call('admin/permissions',dict(name=name,admin=False,grants=dict(grants,use_ops_without_clocking_in=True)))[0]==200
+                    page.locator('[data-work-access-check]').click()
                 expect(page.locator('#sectionChooser')).to_be_visible()
                 page.locator('#sectionChooserForm button').click()
                 page.locator('#workforceSection').click()
@@ -104,8 +109,8 @@ def run():
             manager.locator('#workAddShift').click()
             form=manager.locator('#workShiftForm')
             form.locator('[name=account]').select_option(label='Staff')
-            form.locator('[name=start]').fill(week+'T08:00')
-            form.locator('[name=end]').fill(week+'T16:00')
+            fill_shift_datetime(form,'start',week+'T08:00')
+            fill_shift_datetime(form,'end',week+'T16:00')
             expect(form.locator('[name=location]')).to_have_value('Main Office')
             expect(form.locator('[name=job]')).to_have_value('Trainer')
             form.get_by_role('button',name='Save & close').click()
@@ -185,10 +190,11 @@ def run():
             quick.on('pageerror',lambda error:errors.append(str(error)))
             quick.goto(origin)
             quick.locator('#loginTimeClock').click()
-            quick.locator('#quickClockForm input').fill('000000')
+            for digit in '000000':quick.locator('.staffPinKeys').get_by_role('button',name=digit,exact=True).click()
             quick.locator('#quickClockForm button.primary').click()
             expect(quick.locator('#quickClockError')).to_contain_text('could not be used')
-            quick.locator('#quickClockForm input').fill(self_pin['pin'])
+            quick.locator('.staffPinKeys').get_by_role('button',name='Clear',exact=True).click()
+            for digit in self_pin['pin']:quick.locator('.staffPinKeys').get_by_role('button',name=digit,exact=True).click()
             quick.locator('#quickClockForm button.primary').click()
             expect(quick.locator('#workClockState')).to_have_text('Clocked out')
             expect(quick.locator('[data-work-view=mine]:visible')).to_have_count(0)

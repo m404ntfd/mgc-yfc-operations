@@ -1,0 +1,19 @@
+.workDateTime{min-width:0;margin:0;padding:12px;border:1px solid var(--work-border,var(--border));border-radius:10px;background:var(--work-surface,var(--panel));color:var(--work-text,var(--text))}
+.workDateTime legend{font-weight:700;padding:0 6px}
+.workDateTimeInputs{display:grid;grid-template-columns:minmax(150px,2fr) repeat(2,minmax(65px,.8fr)) minmax(85px,1fr);gap:10px}
+.workDateTimeInputs label{display:grid;gap:5px;min-width:0;margin:0;font-size:.85rem}
+.workDateTimeInputs :is(input,select){width:100%;min-width:0;box-sizing:border-box;min-height:46px;margin:0;font:inherit;font-size:1rem;color:inherit;background:var(--work-highlight,var(--input-bg));border:1px solid var(--work-border,var(--border));border-radius:7px;padding:8px}
+html[data-theme=dark] .workDateTime input[type=date]{color-scheme:dark}
+.workTimeChoices{margin-top:10px}
+.workTimeChoices summary{cursor:pointer;min-height:44px;box-sizing:border-box;padding:10px;border-radius:7px;background:var(--work-highlight,var(--panel));font-weight:600;list-style-position:inside}
+.workTimeChoices summary span{font-size:.8rem;font-weight:400;margin-left:8px}
+.workTimeColumns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-top:10px}
+.workTimeColumns strong{display:block;text-align:center;font-size:.85rem;margin-bottom:6px}
+.workTimeWheel{position:relative;max-height:196px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:auto;scrollbar-color:var(--work-accent) var(--work-highlight);border:1px solid var(--work-border,var(--border));border-radius:7px;padding:3px}
+.workTimeWheel button{display:block;width:100%;box-sizing:border-box;min-height:44px;margin:0 0 3px;padding:8px;text-align:center;font-size:1rem;font-variant-numeric:tabular-nums;color:inherit;background:var(--work-surface,var(--panel));border:1px solid transparent;border-radius:5px}
+.workTimeWheel button:last-child{margin-bottom:0}
+.workTimeWheel button[aria-pressed=true]{background:var(--work-accent,var(--accent));color:#fff;border-color:var(--work-accent,var(--accent));font-weight:700}
+.workTimeWheel button:focus-visible,.workTimeChoices summary:focus-visible{outline:3px solid var(--work-accent,var(--accent));outline-offset:1px}
+.workTypedMinutes{display:block;margin-top:8px;color:inherit}
+.workTypedMinutes[hidden]{display:none}
+@media(max-width:620px){.workDateTimeInputs{grid-template-columns:repeat(3,minmax(0,1fr))}.workDateTimeInputs>label:first-child{grid-column:1/-1}.workDateTime{padding:10px}.workTimeColumns{gap:8px}.workTimeChoices summary span{display:inline-block}}

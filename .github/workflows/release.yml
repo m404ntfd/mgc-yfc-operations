@@ -112,6 +112,7 @@ jobs:
       - run: python test_schedule_redesign_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_schedule_planning_ui.py
+      - run: python test_shift_time_picker_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_update_connections_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}

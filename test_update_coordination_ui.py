@@ -1,5 +1,5 @@
 """Multi-browser handoff and shift autosave with simulated update/restart only."""
-from test_ui_helpers import password_login_page
+from test_ui_helpers import password_login_page,fill_shift_datetime
 import os,time
 from pathlib import Path
 from unittest.mock import patch
@@ -17,12 +17,13 @@ def run():
    def login(name):
     page=b.new_page(viewport={'width':1400,'height':1100},reduced_motion='reduce');page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(f'http://127.0.0.1:{f.port}');password_login_page(page).locator('#login [name=name]').fill(name);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click()
+    if name!='Admin':page.locator('[data-work-access-in]').click()
     expect(page.locator('#sectionChooser')).to_be_visible();page.locator('#sectionChooserForm button').click()
     if page.locator('#profileWelcomeSkip').is_visible():page.locator('#profileWelcomeSkip').click()
     return page
    admin=login('Admin');staff=login('Employee');second=login('Second')
    admin.evaluate("workOpen(false,'team')");expect(admin.locator('#workAddShift')).to_be_visible();admin.locator('#workAddShift').click()
-   form=admin.locator('#workShiftForm');form.locator('[name=account]').select_option(account);form.locator('[name=start]').fill('2026-12-01T09:00');form.locator('[name=end]').fill('2026-12-01T17:00');form.locator('[name=notes]').fill('Automatically saved')
+   form=admin.locator('#workShiftForm');form.locator('[name=account]').select_option(account);fill_shift_datetime(form,'start','2026-12-01T09:00');fill_shift_datetime(form,'end','2026-12-01T17:00');form.locator('[name=notes]').fill('Automatically saved')
    expect(admin.locator('#shiftSaveStatus')).to_have_text('All changes saved.')
    with server.connect() as c:
     rows=c.execute('SELECT id,notes,revision FROM work_shifts').fetchall();assert len(rows)==1 and rows[0]['notes']=='Automatically saved';ident=rows[0]['id']
