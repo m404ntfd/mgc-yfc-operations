@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 from playwright.sync_api import sync_playwright, expect
 import server
 from test_update_coordination import CoordinatorFixture
-from test_ui_helpers import office_setting
+from test_ui_helpers import office_setting, fill_shift_datetime
 from test_theme_contrast import AUDIT
 
 
@@ -139,6 +139,7 @@ def run():
             for name,value in dict(customer='Manual delivery preview',phone='2285550100',street='123 Sample Street',city='Gulfport',state='MS',zip='39501',items='Preview only',start=day+'T15:00',end=day+'T16:00').items():
                 field=job_form.locator('[name='+name+']')
                 if name=='state':field.select_option(value)
+                elif name in ('start','end'):fill_shift_datetime(job_form,name,value)
                 else:field.fill(value)
             page.locator('#save').click();expect(page.locator('#editor')).not_to_be_visible()
             manual=next(j for j in f.call('state')[1]['jobs'] if j['customer']=='Manual delivery preview')
