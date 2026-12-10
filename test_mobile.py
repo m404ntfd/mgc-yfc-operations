@@ -59,6 +59,8 @@ def run():
                     page.locator(f'#jobForm [name={name}]').select_option(value) if name=='state' else page.locator(f'#jobForm [name={name}]').fill(value)
                 page.locator('#employeeSummary').click()
                 page.locator('#employeeOptions input[value=Alex]').check()
+                expect(page.locator('#employeeOptions')).not_to_be_visible()
+                page.locator('#employeeSummary').click()
                 page.locator('#employeeOptions input[value=Manager]').check()
                 page.locator('#save').click()
                 expect(page.locator('#jobs')).to_contain_text('Phone customer')
