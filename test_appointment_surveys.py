@@ -178,6 +178,25 @@ class AppointmentSurveyTests(unittest.TestCase):
                 self.assertIn('Employee, Second',part.get_content())
                 self.assertIn('Kind team.',part.get_content())
 
+    def test_inflight_delivery_keeps_the_original_senders_credential(self):
+        invite=self.invite();self.public('submit',dict(token=invite['token'],answers=ANSWERS))
+        smtp=Mock()
+        def connected():
+            # Another administrator changes the connection after the delivery
+            # has been claimed but before the SMTP handshake completes.
+            with server.connect() as c:
+                settings=server.customer_settings(c,'email');settings['sender']='new-sender@example.test'
+                c.execute("UPDATE customer_settings SET body=? WHERE kind='email'",(json.dumps(settings),))
+            server.os.environ['COASTYOUTH_GMAIL_APP_PASSWORD']='new-fixture-only'
+            return smtp
+        with patch.dict(server.os.environ,{'COASTYOUTH_GMAIL_APP_PASSWORD':'original-fixture-only'}),patch.object(server.smtplib,'SMTP') as factory:
+            factory.return_value.__enter__.side_effect=connected
+            self.assertTrue(server.survey_delivery_tick())
+            smtp.login.assert_called_once_with('sender@example.test','original-fixture-only')
+            sent=smtp.send_message.call_args.args[0]
+            self.assertIn('sender@example.test',sent['From'])
+            self.assertEqual(sent['To'],server.SURVEY_RECIPIENTS[0])
+
     def test_lost_mail_response_never_retries_automatically_and_missing_fields_are_explicit(self):
         with server.connect() as c:c.execute('DELETE FROM reservation_contacts WHERE job=?',(self.job_id,))
         current=self.job();self.f.call('save',dict(current,staffNames=[],staff=''))

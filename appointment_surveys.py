@@ -246,7 +246,7 @@ def survey_email(row):
     return dict(subject=subject, text=text, html=html)
 
 
-def survey_smtp(settings, recipient, content, message_id):
+def survey_smtp(settings, recipient, content, message_id, *, password=None):
     message = EmailMessage()
     message['From'] = formataddr((settings['sender_name'], settings['sender']))
     message['To'] = recipient
@@ -256,7 +256,7 @@ def survey_smtp(settings, recipient, content, message_id):
     message.add_alternative(content['html'], subtype='html')
     with smtplib.SMTP('smtp.gmail.com', 587, timeout=20) as smtp:
         smtp.ehlo(); smtp.starttls(context=ssl.create_default_context()); smtp.ehlo()
-        smtp.login(settings['sender'], customer_password()); smtp.send_message(message)
+        smtp.login(settings['sender'], password if password is not None else customer_password()); smtp.send_message(message)
 
 
 def survey_delivery_tick():
@@ -273,9 +273,10 @@ def survey_delivery_tick():
         survey = dict(c.execute('SELECT * FROM appointment_surveys WHERE id=?', (entry['survey_id'],)).fetchone())
         content = survey_email(survey)
         settings = customer_settings(c, 'email')
+        sending_password = customer_password(c)
         c.execute("UPDATE appointment_survey_mail SET status='sending',updated=? WHERE id=?", (time.time(), entry['id']))
     try:
-        survey_smtp(settings, entry['recipient'], content, '<coastyouth-survey-'+survey['id']+'-'+str(entry['id'])+'@'+settings['sender'].split('@')[1]+'>')
+        survey_smtp(settings, entry['recipient'], content, '<coastyouth-survey-'+survey['id']+'-'+str(entry['id'])+'@'+settings['sender'].split('@')[1]+'>', password=sending_password)
         status, detail = 'sent', 'Accepted by Gmail; inbox delivery is not guaranteed.'
     except smtplib.SMTPAuthenticationError:
         status, detail = 'failed', 'Gmail authentication failed. Check the outgoing email account before retrying.'

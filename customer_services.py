@@ -209,10 +209,11 @@ def customer_delivery_tick():
         if not settings['enabled'] or not customer_ready(c):return
         row=c.execute("SELECT * FROM customer_delivery WHERE status='pending' AND due<=? ORDER BY due,id LIMIT 1",(time.time(),)).fetchone()
         if not row:return
+        sending_password=customer_password(c)
         ident=row['id'];payload=json.loads(row['body'])
         c.execute("UPDATE customer_delivery SET status='sending',updated=? WHERE id=?",(time.time(),ident))
     try:
-        customer_smtp(settings['sender'],customer_password(),row['recipient'],payload['subject'],payload['text'],f'<coastyouth-reservation-{ident}-{row["fingerprint"][:16]}@{settings["sender"].split("@")[1]}>',settings['sender_name'])
+        customer_smtp(settings['sender'],sending_password,row['recipient'],payload['subject'],payload['text'],f'<coastyouth-reservation-{ident}-{row["fingerprint"][:16]}@{settings["sender"].split("@")[1]}>',settings['sender_name'])
         status,error='sent','Accepted by Gmail; inbox delivery is not guaranteed.'
     except smtplib.SMTPAuthenticationError:status,error='failed','Gmail authentication failed. Check the server app password and account policy.'
     except smtplib.SMTPRecipientsRefused:status,error='failed','Gmail refused the recipient address.'
