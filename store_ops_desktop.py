@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 TITLE = "CoastYouth Retail STORE OPS"
-VERSION = "1.10.0"
+VERSION = "1.11.0"
 DEFAULT_SERVER = "https://operations.coastyfc.com"
 
 from desktop_connection import server_url, connect_before_open
@@ -58,35 +58,46 @@ class CloseGuard:
         if self.terminal_info().get('error'):return {'error':'Open the configured server.'}
         try:return self._updates.install()
         except Exception as exc:return {'error':str(exc)}
+    def _loaded(self):
+        if not self._trusted():return
+        from desktop_exit import OPS_EXIT_SCRIPT, RECOVERY_EXIT_SCRIPT
+        self._window.run_js(OPS_EXIT_SCRIPT + RECOVERY_EXIT_SCRIPT)
     def closing(self):
         if self.exiting: return True
         if self._manual_installing:return False
         if not self.checking:
             self.checking = True
-            threading.Thread(target=self.check, daemon=True).start()
+            threading.Thread(target=self._prompt_exit, daemon=True).start()
         return False
-    def check(self):
+    def _prompt_exit(self):
+        try:self._window.run_js('window.showStoreOpsExit && window.showStoreOpsExit()')
+        except Exception:pass
+        finally:self.checking=False
+    def ops_request_exit(self):
         locked=self._connection_lock.acquire(False)
         try:
-            if not locked or self._manual_installing:return
-            busy = self._window.evaluate_js('typeof hasUnfinishedWork === "function" && hasUnfinishedWork()')
-            if busy:
-                self._window.evaluate_js('typeof toast === "function" ? toast("Save or discard your unfinished work before closing STORE OPS.") : alert("Save your work before closing STORE OPS.")')
-                return
+            if not locked or self._manual_installing:
+                return {'error':'Wait for the connection check or update to finish before exiting.'}
+            if not self._trusted():return {'error':'Return to the configured STORE OPS application before exiting.'}
+            busy = self._window.evaluate_js('typeof hasUnfinishedWork === "function" ? hasUnfinishedWork() : null')
+            if busy is not False:
+                return {'error':'Save or discard your unfinished work before closing STORE OPS.'}
             self.exiting = True
             self._window.destroy()
+            return {'ok':True}
         except Exception:
             # Never interpret an unsuccessful work-state check as permission to close.
-            pass
+            self.exiting=False
+            return {'error':'Unable to check unfinished work. Keep working, then try exiting again.'}
         finally:
             if locked:self._connection_lock.release()
-            self.checking = False
 
 def ops_window(address, hidden=False):
     guard = CloseGuard(None,server_url(address))
-    window = desktop_window(TITLE, server_url(address) + "/", js_api=guard, hidden=hidden)
+    window = desktop_window(TITLE, server_url(address) + "/", js_api=guard, hidden=hidden, fullscreen=True)
     guard._window=window
     window.events.closing += guard.closing
+    window.events.loaded += guard._loaded
     window._ops_guard = guard
     return window
 
@@ -119,12 +130,12 @@ def main():
         from desktop_update_security import update_ssl_context
         update_ssl_context()
         errors = []
-        window = desktop_window(TITLE, html="<html><body>STORE OPS</body></html>", hidden=True)
+        window = desktop_window(TITLE, html="<html><body>STORE OPS</body></html>", hidden=True, fullscreen=True)
         def check():
             try:
                 if not window.events.loaded.wait(20): raise RuntimeError("STORE OPS did not load")
                 assert window.evaluate_js("1+1") == 2
-                assert window._desktop_layout.ready and window.maximized and not window.resizable
+                assert window._desktop_layout.ready and window.fullscreen and window.frameless and not window.resizable
             except Exception as exc: errors.append(str(exc))
             finally: window.destroy()
         webview.start(check, gui="edgechromium", private_mode=True)

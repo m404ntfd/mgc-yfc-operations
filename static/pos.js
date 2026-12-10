@@ -169,7 +169,7 @@ async function boot(){
   if(!user)return;
   await loadRetailTheme();
   if(generation!==bootGeneration)return;
-  if(officeMode?!['view_website_activity','view_all_receipts','view_cash_advances','manage_pos','manage_store_credit','view_pos_sales','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users','reset_passwords','rename_users','approve_pos_adjustments','transfer_pos_sales','refund_pos_sales','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests','manage_staff_schedule','backup_settings','create_backups','check_updates','configure_updates','install_updates','view_audit','manage_vehicles'].some(can):!can('use_pos')){$('posRoot').hidden=true;$('auth').hidden=false;$('authError').textContent=officeMode?'OFFICE requires retail, accounting, staff management, or reporting permission.':'Ask an administrator to grant Point of Sale access to your role.';return;}
+  if(officeMode?!['view_customer_surveys','view_website_activity','view_all_receipts','view_cash_advances','manage_pos','manage_store_credit','view_pos_sales','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users','reset_passwords','rename_users','approve_pos_adjustments','transfer_pos_sales','refund_pos_sales','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests','manage_staff_schedule','backup_settings','create_backups','check_updates','configure_updates','install_updates','view_audit','manage_vehicles'].some(can):!can('use_pos')){$('posRoot').hidden=true;$('auth').hidden=false;$('authError').textContent=officeMode?'OFFICE requires retail, accounting, staff management, or reporting permission.':'Ask an administrator to grant Point of Sale access to your role.';return;}
   if(window.WorkAccess&&!window.WorkAccess.enter(s.work_access,true)){$('posRoot').hidden=true;return;}
   $('navSetup').hidden=true;$('posSetupShortcut').hidden=true;
   for(const [id,allowed]of [['linkClock',true],['linkReservations',can('view_schedule')],['linkPaging',can('send_pages')]]){$(id).setAttribute('aria-disabled',String(!allowed));$(id).tabIndex=allowed?0:-1;}
@@ -395,7 +395,7 @@ let officeSection='home';
 const officeHub=document.createElement('section');officeHub.id='officeHub';officeHub.hidden=!officeMode;officeHub.innerHTML=`<div class="officeIntro"><div><span class="eyebrow">COASTYOUTH RETAIL OFFICE</span><h1 id="officeHeading">Retail administration</h1><p>Configure your store. Keep checkout focused.</p></div><span class="officeConnected">● Shared Operations server</span></div><div id="officeTiles"></div><section id="officeWork" hidden><button id="officeBack" type="button">‹ Back to menu</button><h2 id="officeWorkTitle"></h2><div id="officeForms"></div><div id="officeCatalog"></div></section>`;posPanel.append(officeHub);
 const officeNav=document.createElement('nav');officeNav.id='officeNav';officeNav.hidden=!officeMode;officeNav.setAttribute('aria-label','OFFICE sections');officeNav.innerHTML=officeSections.map(([id,label,icon])=>`<button type="button" data-office-section="${id}"><span aria-hidden="true">${icon}</span>${label}</button>`).join('');document.querySelector('.sidebar').insertBefore(officeNav,$('navCheckout'));
 function officeRenderCatalog(){if(!officeMode||!posOverview)return;const products=posOverview.products;$('officeCatalog').innerHTML='<h3>Catalog · '+products.length+' products</h3><p>Groups become category buttons in DESK.</p><table><thead><tr><th>Product</th><th>Group</th><th>Price</th><th>Tax</th></tr></thead><tbody>'+products.map(x=>`<tr><td>${esc(x.name)}<small class="flowLineNote">${esc(flowLineDetails(x)+(x.tag?' · '+x.tag.name+' tag · '+posMoney(x.tag.discount)+' markdown':''))}</small></td><td>${esc(x.category)}</td><td>${posMoney(x.price)}</td><td>${x.taxable?'Taxable':'Non-taxable'}</td></tr>`).join('')+'</tbody></table>';}
-function officeAvailableCards(){return user?officeCards.filter(x=>(x.action==='user-setup'?['manage_users','reset_passwords','rename_users','manage_staff_schedule'].some(can):x.action==='timekeeping-manage'?['edit_time_cards','add_time_cards','manage_staff_schedule','export_payroll','manage_work_sites','review_requests'].some(can):x.action==='labor-reports'?['edit_time_cards','add_time_cards','export_payroll'].some(can):x.permission==='admin'?user?.admin:can(x.permission))&&(['website-activity','receipt-all','receipt-accounting','training-report','cash-advance-report','hr-onboarding','users','user-setup','roles','server','updates','labor-reports','schedule-report','login-security','review-communications','timekeeping-manage'].includes(x.action)||can('use_pos'))):[];}
+function officeAvailableCards(){return user?officeCards.filter(x=>(x.action==='user-setup'?['manage_users','reset_passwords','rename_users','manage_staff_schedule'].some(can):x.action==='timekeeping-manage'?['edit_time_cards','add_time_cards','manage_staff_schedule','export_payroll','manage_work_sites','review_requests'].some(can):x.action==='labor-reports'?['edit_time_cards','add_time_cards','export_payroll'].some(can):x.permission==='admin'?user?.admin:can(x.permission))&&(['customer-surveys','website-activity','receipt-all','receipt-accounting','training-report','cash-advance-report','hr-onboarding','users','user-setup','roles','server','updates','labor-reports','schedule-report','login-security','review-communications','timekeeping-manage'].includes(x.action)||can('use_pos'))):[];}
 function officeRender(){if(!officeMode)return;const allowed=officeAvailableCards();$('officeHeading').textContent=officeSection==='home'?'Retail administration':officeSections.find(x=>x[0]===officeSection)[1];$('officeTiles').innerHTML=allowed.filter(x=>officeSection==='home'||x.section===officeSection).map(x=>`<button type="button" class="officeTile" data-office-action="${x.action}"><span class="officeIcon" aria-hidden="true">${x.icon}</span><span><strong>${x.title}</strong><small>${x.description}</small></span><span aria-hidden="true">›</span></button>`).join('')||'<p>No tools are enabled for your role in this section.</p>';for(const b of officeNav.querySelectorAll('button'))b.setAttribute('aria-current',b.dataset.officeSection===officeSection?'page':'false');}
 function officeHome(section='home'){if(!navigationAllowed())return;if(unfinished()){posMessage('Save or clear the current form before switching OFFICE sections.');return;}officeSection=section;$('officeWork').hidden=true;$('officeTiles').hidden=false;officeRender();}
 async function openRetailOffice(){if(!navigationAllowed()||unfinished()){posMessage('Save or clear unfinished entries before opening OFFICE.');return;}if(window.pywebview?.api?.open_operations){const r=await window.pywebview.api.open_operations('office');if(r.error)posMessage(r.error);}else window.open('/office','_blank','noopener');}
@@ -622,7 +622,7 @@ async function flowOffice(action){
 }
 function flowProductEditor(){
  const root=$('flowOffice');const p=flowProduct||{name:'',category:'',price:100,taxable:true,rules:{active:true,modifiers:[],components:[]}};flowProduct=structuredClone(p);const r=flowProduct.rules;
- root.innerHTML=`<div class="flowToolbar"><label>Product<select id="flowProductChoice"><option value="">New product</option>${flowConfig.products.map(p=>`<option value="${p.id}">${esc(p.name)} · ${esc(p.rules?.store_id==='binopoly'?'Binopoly':'Thrift Mart')}</option>`).join('')}</select></label><p>Edit a product without changing previous sales or existing cart prices.</p></div><form id="flowProductForm"><nav class="flowTabs"><button type="button" data-product-tab="properties">Properties</button><button type="button" data-product-tab="choices">Choices & add-ons</button><button type="button" data-product-tab="bundle">Bundle</button><button type="button" data-product-tab="schedule">Availability & promotion</button></nav><section data-product-panel="properties"><div class="flowColumns"><label>Name<input name="name" maxlength="120" value="${esc(p.name)}" required></label><label>Sub Department<input name="category" maxlength="60" value="${esc(p.category)}" required></label><label id="flowFixedPrice">Price ($)<input name="price" type="number" min="0.01" max="100000" step="0.01" value="${flowMoney(p.price)}" required></label><label>Printing category<input name="print_category" maxlength="60" list="flowPrintCategories" value="${esc(r.print_category||'')}"><datalist id="flowPrintCategories">${flowConfig.routes.map(x=>`<option>${esc(x.category)}</option>`).join('')}</datalist></label></div><label><input name="open_priced" type="checkbox" ${r.open_priced?'checked':''}> Open Priced Item</label><label><input name="sold_by_weight" type="checkbox" ${r.sold_by_weight?'checked':''}> Sold by Weight (price above is per pound)</label><label><input name="pickup_slip" type="checkbox" ${r.pickup_slip?'checked':''}> May require a pickup slip</label><p>After payment, offer a pickup / sold ticket set, then optional delivery scheduling.</p><label>Store<select name="store_id">${retailStores.map(s=>`<option value="${esc(s.id)}" ${s.id===(r.store_id||(p.id?'thrift-mart':retailStoreChoice))?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label><p>Open Priced Items prompt for a unit price in DESK. Tax and selected add-ons still apply. Fixed-price bundles and promotion prices are not supported.</p><label><input name="taxable" type="checkbox" ${p.taxable?'checked':''}> Taxable (bundles use their components’ tax status)</label><label><input name="active" type="checkbox" ${r.active!==false?'checked':''}> Active</label></section><section data-product-panel="choices" hidden><p>Choose one option per group. Required groups must be completed at checkout. Add-on prices use the product’s tax status.</p><div id="flowModifierGroups"></div><button type="button" id="flowAddModifier">Add choice group</button></section><section data-product-panel="bundle" hidden><p>The product price is the fixed bundle price. It is allocated proportionally to component prices, with leftover cents assigned consistently. Each component retains its tax status. Bundles cannot contain other bundles or products with choices.</p><div class="flowToolbar"><select id="flowComponentChoice" aria-label="Component product">${flowConfig.products.filter(x=>x.id!==p.id&&!x.rules.components?.length&&!x.rules.modifiers?.length&&!x.rules.open_priced).map(x=>`<option value="${x.id}">${esc(x.name)} · ${posMoney(x.price)}</option>`).join('')}</select><button type="button" id="flowAddComponent">Add component</button></div><div id="flowComponents"></div></section><section data-product-panel="schedule" hidden><p>Times use this computer’s timezone (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}). The server checks availability when an item is added. Saved sales keep their original prices.</p><div class="flowColumns"><label>Available from<input name="available_from" type="datetime-local" value="${flowLocal(r.available_from)}"></label><label>Available until<input name="available_until" type="datetime-local" value="${flowLocal(r.available_until)}"></label><label>Promotion begins<input name="promo_from" type="datetime-local" value="${flowLocal(r.promo_from)}"></label><label>Promotion ends<input name="promo_until" type="datetime-local" value="${flowLocal(r.promo_until)}"></label><label>Promotion price ($; blank to disable)<input name="promo_price" type="number" min="0.01" step="0.01" value="${r.promo_price==null?'':flowMoney(r.promo_price)}"></label></div></section><div class="flowToolbar"><button class="primary">Save product</button><button type="button" id="flowProductDiscard">Discard changes</button></div><p id="flowProductStatus" role="status"></p></form>`;
+ root.innerHTML=`<div class="flowToolbar"><label>Product<select id="flowProductChoice"><option value="">New product</option>${flowConfig.products.map(p=>`<option value="${p.id}">${esc(p.name)} · ${esc(p.rules?.store_id==='binopoly'?'Binopoly':'Thrift Mart')}</option>`).join('')}</select></label><p>Edit a product without changing previous sales or existing cart prices.</p></div><form id="flowProductForm"><nav class="flowTabs"><button type="button" data-product-tab="properties">Properties</button><button type="button" data-product-tab="choices">Choices & add-ons</button><button type="button" data-product-tab="bundle">Bundle</button><button type="button" data-product-tab="schedule">Availability & promotion</button></nav><section data-product-panel="properties"><div class="flowColumns"><label>Name<input name="name" maxlength="120" value="${esc(p.name)}" required></label><label>Sub Department<input name="category" maxlength="60" value="${esc(p.category)}" required></label><label id="flowFixedPrice">Price ($)<input name="price" type="number" min="0.01" max="100000" step="0.01" value="${flowMoney(p.price)}" required></label><label>Printing category<input name="print_category" maxlength="60" list="flowPrintCategories" value="${esc(r.print_category||'')}"><datalist id="flowPrintCategories">${flowConfig.routes.map(x=>`<option>${esc(x.category)}</option>`).join('')}</datalist></label></div><label><input name="open_priced" type="checkbox" ${r.open_priced?'checked':''}> Open Priced Item</label><label><input name="use_color_tags" type="checkbox" ${r.use_color_tags?'checked':''}> Use color-tag pricing</label><p>Show color tags and their current discounts when this item is rung up. Configure colors in Color tags, donations &amp; loyalty. Applies to individual merchandise items.</p><label><input name="sold_by_weight" type="checkbox" ${r.sold_by_weight?'checked':''}> Sold by Weight (price above is per pound)</label><label><input name="pickup_slip" type="checkbox" ${r.pickup_slip?'checked':''}> May require a pickup slip</label><p>After payment, offer a pickup / sold ticket set, then optional delivery scheduling.</p><label>Store<select name="store_id">${retailStores.map(s=>`<option value="${esc(s.id)}" ${s.id===(r.store_id||(p.id?'thrift-mart':retailStoreChoice))?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label><p>Open Priced Items prompt for a unit price in DESK. Tax and selected add-ons still apply. Fixed-price bundles and promotion prices are not supported.</p><label><input name="taxable" type="checkbox" ${p.taxable?'checked':''}> Taxable (bundles use their components’ tax status)</label><label><input name="active" type="checkbox" ${r.active!==false?'checked':''}> Active</label></section><section data-product-panel="choices" hidden><p>Choose one option per group. Required groups must be completed at checkout. Add-on prices use the product’s tax status.</p><div id="flowModifierGroups"></div><button type="button" id="flowAddModifier">Add choice group</button></section><section data-product-panel="bundle" hidden><p>The product price is the fixed bundle price. It is allocated proportionally to component prices, with leftover cents assigned consistently. Each component retains its tax status. Bundles cannot contain other bundles or products with choices.</p><div class="flowToolbar"><select id="flowComponentChoice" aria-label="Component product">${flowConfig.products.filter(x=>x.id!==p.id&&!x.rules.components?.length&&!x.rules.modifiers?.length&&!x.rules.open_priced&&!x.rules.use_color_tags).map(x=>`<option value="${x.id}">${esc(x.name)} · ${posMoney(x.price)}</option>`).join('')}</select><button type="button" id="flowAddComponent">Add component</button></div><div id="flowComponents"></div></section><section data-product-panel="schedule" hidden><p>Times use this computer’s timezone (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}). The server checks availability when an item is added. Saved sales keep their original prices.</p><div class="flowColumns"><label>Available from<input name="available_from" type="datetime-local" value="${flowLocal(r.available_from)}"></label><label>Available until<input name="available_until" type="datetime-local" value="${flowLocal(r.available_until)}"></label><label>Promotion begins<input name="promo_from" type="datetime-local" value="${flowLocal(r.promo_from)}"></label><label>Promotion ends<input name="promo_until" type="datetime-local" value="${flowLocal(r.promo_until)}"></label><label>Promotion price ($; blank to disable)<input name="promo_price" type="number" min="0.01" step="0.01" value="${r.promo_price==null?'':flowMoney(r.promo_price)}"></label></div></section><div class="flowToolbar"><button class="primary">Save product</button><button type="button" id="flowProductDiscard">Discard changes</button></div><p id="flowProductStatus" role="status"></p></form>`;
  $('flowProductChoice').value=p.id||'';$('flowProductChoice').onchange=e=>{if(changedForms.has($('flowProductForm'))){e.target.value=p.id||'';posMessage('Save or discard product changes first.');return;}flowProduct=structuredClone(flowConfig.products.find(p=>p.id===e.target.value)||null);flowProductEditor();};
  const dirty=()=>changedForms.set($('flowProductForm'),'product changed');
  root.onclick=e=>{const b=e.target.closest('[data-product-tab]');if(b){for(const panel of root.querySelectorAll('[data-product-panel]'))panel.hidden=panel.dataset.productPanel!==b.dataset.productTab;for(const t of root.querySelectorAll('[data-product-tab]'))t.setAttribute('aria-pressed',String(t===b));}};
@@ -630,7 +630,7 @@ function flowProductEditor(){
  $('flowAddComponent').onclick=()=>{const id=$('flowComponentChoice').value;if(!id)return;r.components??=[];if(r.components.some(p=>p.product===id))return;r.components.push({product:id,quantity:1});dirty();flowComponents();};
  $('flowProductDiscard').onclick=()=>{changedForms.delete($('flowProductForm'));flowProduct=structuredClone(flowConfig.products.find(x=>x.id===p.id)||null);flowProductEditor();};
  const openToggle=$('flowProductForm').elements.open_priced;const syncOpenPrice=()=>{const price=$('flowProductForm').elements.price;price.disabled=openToggle.checked;if(openToggle.checked){if(price.type==='number')price.dataset.fixedValue=price.value;price.type='text';price.value='OPEN PRICE SELECTED';}else{price.type='number';price.value=price.dataset.fixedValue||flowMoney(p.price||100);}};openToggle.addEventListener('change',syncOpenPrice);syncOpenPrice();
- $('flowProductForm').onsubmit=async e=>{e.preventDefault();try{const f=e.target.elements;flowProduct.name=f.name.value;flowProduct.category=f.category.value;flowProduct.price=f.open_priced.checked?(p.price||100):posCents(f.price.value);r.open_priced=f.open_priced.checked;r.sold_by_weight=f.sold_by_weight.checked;r.pickup_slip=f.pickup_slip.checked;r.store_id=f.store_id.value;r.tax_ids=Array.from(e.target.querySelectorAll('[data-item-tax]:checked'),x=>x.value);flowProduct.taxable=f.taxable.checked;r.active=f.active.checked;r.print_category=f.print_category.value;for(const key of ['available_from','available_until','promo_from','promo_until'])r[key]=flowISO(f[key].value);r.promo_price=f.promo_price.value===''?null:posCents(f.promo_price.value);flowProduct.rules=r;const result=await retailSave('product-save',flowProduct);changedForms.delete(e.target);flowConfig=await api('pos/catalog-config');flowProduct=flowConfig.products.find(x=>x.id===result.ids[0]);await posLoad();flowProductEditor();$('flowProductStatus').textContent='Product saved. Existing sales were not changed.';}catch(err){$('flowProductStatus').textContent=err.message;}};
+ $('flowProductForm').onsubmit=async e=>{e.preventDefault();try{const f=e.target.elements;flowProduct.name=f.name.value;flowProduct.category=f.category.value;flowProduct.price=f.open_priced.checked?(p.price||100):posCents(f.price.value);r.open_priced=f.open_priced.checked;r.use_color_tags=f.use_color_tags.checked;r.sold_by_weight=f.sold_by_weight.checked;r.pickup_slip=f.pickup_slip.checked;r.store_id=f.store_id.value;r.tax_ids=Array.from(e.target.querySelectorAll('[data-item-tax]:checked'),x=>x.value);flowProduct.taxable=f.taxable.checked;r.active=f.active.checked;r.print_category=f.print_category.value;for(const key of ['available_from','available_until','promo_from','promo_until'])r[key]=flowISO(f[key].value);r.promo_price=f.promo_price.value===''?null:posCents(f.promo_price.value);flowProduct.rules=r;const result=await retailSave('product-save',flowProduct);changedForms.delete(e.target);flowConfig=await api('pos/catalog-config');flowProduct=flowConfig.products.find(x=>x.id===result.ids[0]);await posLoad();flowProductEditor();$('flowProductStatus').textContent='Product saved. Existing sales were not changed.';}catch(err){$('flowProductStatus').textContent=err.message;}};
  flowModifiers();flowComponents();
 }
 function flowModifiers(){const r=flowProduct.rules;r.modifiers??=[];$('flowModifierGroups').innerHTML=r.modifiers.map((g,i)=>`<fieldset><legend>Choice group ${i+1}</legend><div class="flowToolbar"><label>Name<input data-group-name="${i}" value="${esc(g.name)}" maxlength="60"></label><label><input type="checkbox" data-group-required="${i}" ${g.required?'checked':''}> Required</label><button type="button" data-group-remove="${i}">Remove group</button></div>${g.options.map((o,j)=>`<div class="flowToolbar"><input aria-label="Option name" data-option-name="${i},${j}" value="${esc(o.name)}" maxlength="60"><label>Add-on price ($)<input type="number" step="0.01" min="0" data-option-price="${i},${j}" value="${flowMoney(o.price)}"></label><button type="button" data-option-remove="${i},${j}">Remove</button></div>`).join('')}<button type="button" data-option-add="${i}">Add option</button></fieldset>`).join('');
@@ -675,7 +675,7 @@ function flowPrepareProductPrompt(dialog,product,field=null,kind=''){
   if(pending&&JSON.parse(pending.payload).cart===dialog.dataset.cart){dialog.querySelector('.flowError').textContent='The last save is unconfirmed. Select Add to sale again to check the saved result before closing.';return false;}
   return true;
  };
- if(field)dialog.onDismiss=()=>flowProductCanceled(product,field.value.trim()?'':kind);
+ dialog.onDismiss=()=>flowProductCanceled(product,field&&!field.value.trim()?kind:'');
  const cancel=document.createElement('button');cancel.type='button';cancel.className='flowProductCancel';cancel.textContent='Cancel';cancel.onclick=()=>dialog.querySelector('.flowClose').click();dialog.querySelector('form').append(cancel);
 }
 function flowProductCanceled(product,missing){
@@ -692,26 +692,37 @@ async function flowSubmitProduct(form,dialog,product,extra){
   if(!flowProductReady(product))throw Error($('posStatus').textContent||'Finish the current action before adding an item.');
   if(dialog.dataset.cart&&dialog.dataset.cart!==posCurrent?.id)throw Error('The selected sale changed. Close this prompt and select the item again.');
   const cart=await flowEnsureProductSale();dialog.dataset.cart=cart.id;
-  const result=await retailSave('add',{cart:cart.id,revision:cart.revision,product:product.id,quantity:1,...extra});
+  const result=await retailSave('add',{cart:cart.id,revision:cart.revision,product:product.id,quantity:1,...extra,...thriftProductTagData(form)});
   posCurrent=result.cart;$('posReceipt').hidden=true;$('posPrint').hidden=true;
   changedForms.delete(form);dialog.close();dialog.remove();posMessage(product.name+' added to the sale and saved.');await posLoad();
  }catch(error){changedForms.set(form,snapshot(form));dialog.querySelector('.flowError').textContent=error.message;}
  finally{delete form.dataset.saving;if(button)button.disabled=false;}
 }
 async function flowAddProduct(id){
- const product=posOverview?.products.find(x=>x.id===id);if(!product)return;
+ let product=posOverview?.products.find(x=>x.id===id);if(!product)return;
  if(flowProductStarting||!flowProductReady(product))return;
  if(product.available===false){posMessage('This product is not currently available.');return;}
- if(product.rules?.sold_by_weight)return storesWeightDialog(product);
+ let tagOffer=null;
+ if(product.rules?.use_color_tags){
+  flowProductStarting=true;
+  try{
+   tagOffer=await api('pos/thrift-product-tags?product='+encodeURIComponent(id));product=tagOffer.product;
+   if(!tagOffer.enabled){await posLoad();posMessage('This item changed in OFFICE. Select it again to use its current settings.');return;}
+   if(!flowProductReady(product))return;
+  }catch(error){posMessage('Unable to load color tags: '+error.message);return;}
+  finally{flowProductStarting=false;}
+ }
+ if(product.rules?.sold_by_weight)return storesWeightDialog(product,tagOffer);
  const groups=product.rules?.modifiers||[],openPriced=product.rules?.open_priced===true;
- if(!groups.length&&!openPriced){
+ if(!groups.length&&!openPriced&&!tagOffer){
   flowProductStarting=true;
   try{await flowEnsureProductSale();await posCartAction('add',{product:id,quantity:1});}
   catch(error){posMessage(error.message);}
   finally{flowProductStarting=false;}
   return;
  }
- const d=flowModal((openPriced?'Enter price · ':'Choose options · ')+product.name,`<form id="flowChoices">${openPriced?'<label>Unit price ($)<input id="flowOpenPrice" type="number" min="0.01" max="100000" step="0.01" required autofocus></label><p>Enter the price before tax. Any selected add-ons are added to this amount.</p>':''}${groups.map(g=>`<label>${esc(g.name)} ${g.required?'(required)':'(optional)'}<select name="${esc(g.id)}" ${g.required?'required':''}><option value="">Choose an option</option>${g.options.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}${o.price?' + '+posMoney(o.price):''}</option>`).join('')}</select></label>`).join('')}<button class="primary">Add to sale</button></form>`);
+ const d=flowModal((openPriced?'Enter price · ':tagOffer?'Choose color tag · ':'Choose options · ')+product.name,`<form id="flowChoices">${thriftProductTagsMarkup(tagOffer)}${!openPriced?'<p class="productTagFixedPrice">Unit price: <strong>'+posMoney(product.display_price??product.price)+'</strong> before tag discount and tax.</p>':''}${openPriced?'<label>Unit price ($)<input id="flowOpenPrice" type="number" min="0.01" max="100000" step="0.01" required autofocus></label><p>Enter the price before tax. Any selected add-ons are added to this amount.</p>':''}${groups.map(g=>`<label>${esc(g.name)} ${g.required?'(required)':'(optional)'}<select name="${esc(g.id)}" ${g.required?'required':''}><option value="">Choose an option</option>${g.options.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}${o.price?' + '+posMoney(o.price):''}</option>`).join('')}</select></label>`).join('')}<button class="primary">Add to sale</button></form>`);
+ thriftBindProductTags(d.querySelector('form'));
  flowPrepareProductPrompt(d,product,openPriced?d.querySelector('#flowOpenPrice'):null,'price');
  d.querySelector('form').onsubmit=async e=>{e.preventDefault();try{
   const choices=Object.fromEntries(new FormData(e.target));
@@ -1130,9 +1141,10 @@ async function storesPrograms(){
  const {programs:p}=await api('pos/programs');const d=thriftModal('Optional programs & loyalty scope',`<form id="storePrograms"><p>These optional functions start off. Enable them when your staff and equipment are ready.</p><fieldset><legend>Cash and certificates</legend>${thriftCheck('Enable cash-drawer reconciliation','drawers',p.drawers)}<p>Requires an open drawer before checkout. Managers record opening cash, cash in/out and closing counts.</p>${thriftCheck('Enable selling gift certificates','gifts',p.gifts)}<p>Cash-funded certificates are store-specific. Existing certificates remain redeemable if new issuance is switched off.</p></fieldset><fieldset><legend>Customer loyalty</legend><label>Points and rewards apply<select name="loyalty_scope"><option value="shared" ${p.loyalty_scope==='shared'?'selected':''}>Collectively — one balance across all stores</option><option value="store" ${p.loyalty_scope==='store'?'selected':''}>Per store — separate balances for each store</option></select></label><p>One customer profile is shared. Shared rewards spend points from the checkout store first, then other stores. Changing scope keeps those deductions and does not restore spent points. Existing points belong to Thrift Mart.</p>${thriftCheck('Enable scannable membership cards','membership',p.membership)}${thriftCheck('Enable birthday rewards','birthdays',p.birthdays)}${thriftField('Birthday reward ($)','birthday',p.birthday_cents/100,'number','min="0.01" max="1000" step="0.01" required')}<p>Birthday rewards apply on the recorded birthday, once per calendar year within the selected loyalty scope. No birth year is collected. Gift certificates, donations, bundles, and discounted items are excluded.</p></fieldset><button class="primary">Save program settings</button></form>`);
  d.querySelector('form').onsubmit=async e=>{e.preventDefault();try{const f=e.target.elements;await retailSave('programs-save',{revision:p.revision,...Object.fromEntries(['drawers','gifts','membership','birthdays'].map(k=>[k,f[k].checked])),birthday_cents:posCents(f.birthday.value),loyalty_scope:f.loyalty_scope.value});changedForms.delete(e.target);thriftClose(d);await posLoad();}catch(e){thriftError(d,e);}};
 }
-function storesWeightDialog(product){
- const rate=product.display_price??product.price;const d=thriftModal('Enter weight · '+product.name,`<form id="storeWeight"><h2>${posMoney(rate)} per pound</h2>${thriftField('Net weight (lb)','weight','','number','min="0.001" max="9999.999" step="0.001" required autofocus')}<p>Enter the merchandise weight from the scale, excluding its container.</p><h2 id="storeWeightTotal">Enter a weight</h2><p>Tax is calculated when the item is added.</p><button class="primary">Add to Sale</button></form>`);
+function storesWeightDialog(product,tagOffer=null){
+ const rate=product.display_price??product.price;const d=thriftModal('Enter weight · '+product.name,`<form id="storeWeight">${thriftProductTagsMarkup(tagOffer)}<h2>${posMoney(rate)} per pound</h2>${thriftField('Net weight (lb)','weight','','number','min="0.001" max="9999.999" step="0.001" required autofocus')}<p>Enter the merchandise weight from the scale, excluding its container.</p><h2 id="storeWeightTotal">Enter a weight</h2><p>Tax is calculated when the item is added.</p><button class="primary">Add to Sale</button></form>`);
  const f=d.querySelector('form');f.oninput=()=>{const w=f.elements.weight.value;const valid=/^(?:0|[1-9][0-9]{0,3})(?:\.[0-9]{1,3})?$/.test(w)&&Number(w)>0;d.querySelector('#storeWeightTotal').textContent=valid?posMoney(Math.floor((Math.round(Number(w)*1000)*rate+500)/1000))+' before tax':'Enter a valid weight';};
+ thriftBindProductTags(f);
  flowPrepareProductPrompt(d,product,f.elements.weight,'weight');
  f.onsubmit=async e=>{e.preventDefault();await flowSubmitProduct(f,d,product,{weight:f.elements.weight.value});};
 }
@@ -1178,6 +1190,33 @@ function thriftClose(d){for(const f of d.querySelectorAll('form'))changedForms.d
 function thriftField(label,name,value='',type='text',extra=''){return `<label>${esc(label)}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;}
 function thriftCheck(label,name,checked){return `<label><input name="${name}" type="checkbox" ${checked?'checked':''}> ${esc(label)}</label>`;}
 function thriftError(d,e){d.querySelector('.flowError').textContent=e.message;}
+function thriftProductTagsMarkup(offer){
+ if(!offer?.enabled)return '';
+ const square=tag=>{
+  const color=/^#[0-9a-f]{6}$/i.test(tag.color)?tag.color:'#777777';
+  const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+  const ink=rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.179?'#000000':'#ffffff';
+  return `<button type="button" class="productTagButton" data-color-tag="${esc(tag.name)}" aria-pressed="false" data-tag-color="${color}" data-tag-ink="${ink}"><span>${esc(tag.name)}</span><strong>${tag.bps?esc((tag.bps/100).toLocaleString(undefined,{maximumFractionDigits:2}))+'% off':'0% off'}</strong></button>`;
+ };
+ return `<fieldset class="productTagPicker" data-tag-revision="${esc(offer.revision)}" data-selected-tag=""><legend>Color tag</legend><p>Choose the item's tag. Discounts shown apply to this item today.</p><div class="productTagOptions" role="group" aria-label="Item color tag"><button type="button" class="productTagButton productTagNone" data-color-tag="" aria-pressed="true"><span>No color tag</span><strong>Full price</strong></button>${offer.tags.map(square).join('')}</div><p class="productTagSelection" role="status">No color tag selected · Full price</p>${offer.tags.length?'':'<p>No colors are configured yet. Add them in OFFICE under Color tags, donations & loyalty.</p>'}</fieldset>`;
+}
+function thriftBindProductTags(form){
+ const picker=form.querySelector('.productTagPicker');if(!picker)return;
+ // Set properties through the DOM so they also work with the app's strict style policy.
+ for(const button of picker.querySelectorAll('[data-tag-color]')){button.style.setProperty('--tag-color',button.dataset.tagColor);button.style.setProperty('--tag-ink',button.dataset.tagInk);}
+ picker.onclick=e=>{
+  const button=e.target.closest('[data-color-tag]');if(!button)return;
+  picker.dataset.selectedTag=button.dataset.colorTag;
+  for(const b of picker.querySelectorAll('[data-color-tag]'))b.setAttribute('aria-pressed',String(b===button));
+  picker.querySelector('.productTagSelection').textContent=button.dataset.colorTag?button.dataset.colorTag+' tag selected · '+button.querySelector('strong').textContent:'No color tag selected · Full price';
+  changedForms.set(form,'Color tag selection');
+  picker.closest('dialog')?.querySelector('#deskKeypadValue')?.focus({preventScroll:true});
+ };
+}
+function thriftProductTagData(form){
+ const picker=form.querySelector('.productTagPicker');
+ return picker?{color_tag:picker.dataset.selectedTag,color_tag_revision:picker.dataset.tagRevision}:{};
+}
 async function thriftOffice(action){
  if(action==='thrift-intake')return thriftIntake();
  if(action==='thrift-settings')return thriftSettings();
@@ -1672,7 +1711,7 @@ async function givingOpen(){
 // BEGIN OFFICE STATUS BAR
 // Compact OFFICE application information; no extra server requests.
 if (officeMode) (() => {
- const webVersion = '0.84.0'; // replaced by prepare_web_assets.py
+ const webVersion = '0.85.0'; // replaced by prepare_web_assets.py
  const style = document.createElement('style');
  style.textContent = `
  .retailOffice{--office-status-height:26px}
@@ -1790,6 +1829,7 @@ const officeNavigationGroups=[
  {section:'staff',id:'timekeeping',title:'Timekeeping',description:'Manage time entries, schedules, requests and payroll.',actions:['timekeeping-manage','schedule-settings']},
  {section:'staff',id:'communications',title:'Communications oversight',description:'Review retained staff messages and attachments with permission.',actions:['review-communications']},
  {section:'reports',id:'sales',title:'Sales analysis',description:'Sales, tax, cash, products and transaction summaries.',actions:['report-center','reports','training-report']},
+ {section:'reports',id:'customer-feedback',title:'Customer feedback',description:'Read completed pickup and delivery surveys and customer comments.',actions:['customer-surveys']},
  {section:'reports',id:'store',title:'Store activity',description:'Donations, color tags, pickups, vouchers and employee cash advances.',actions:['thrift-reports','cash-advance-report']},
  {section:'reports',id:'labor',title:'Labor & schedules',description:'Time-entry reports and printable employee schedules.',actions:['labor-reports','schedule-report']},
  {section:'system',id:'stores',title:'Appearance',description:'Choose your application color theme.',actions:['office-appearance']},
@@ -1919,6 +1959,7 @@ if(officeMode){
   if(action==='office-appearance')retailAppearanceButton.click();
   else if(action==='connection-settings')await officeConnectionSettings();
   else if(action==='website-activity')await officeWebsiteActivityOpen();
+  else if(action==='customer-surveys')await officeSurveyResultsOpen();
   else await openExisting(action);
   officeRender();
  };
@@ -2572,7 +2613,11 @@ function deskQuantityControl(line,index){
   const dialog=flowModal(name,`<form id="deskAmountEntry"><label class="deskKeypadLabel">${esc(name)}<input id="deskKeypadValue" name="value" type="text" inputmode="${decimal?'decimal':'numeric'}" autocomplete="off"></label></form><p class="deskKeypadError" role="alert"></p><div class="deskKeypadGrid">${['7','8','9','4','5','6','1','2','3','clear','0',decimal?'.':'back'].map(key=>`<button type="button" data-key="${key}" aria-label="${key==='clear'?'Clear entry':key==='back'?'Backspace':key==='.'?'Decimal point':key}">${key==='clear'?'Clear':key==='back'?'⌫':key}</button>`).join('')}</div><div class="deskKeypadActions">${decimal?'<button type="button" data-key="back" aria-label="Backspace">⌫ Backspace</button>':''}<button type="button" class="deskKeypadCancel">Cancel</button><button type="button" class="primary deskKeypadApply">Use value</button></div>`);
   dialog.classList.add('deskAmountPad');const value=dialog.querySelector('#deskKeypadValue'),error=dialog.querySelector('.deskKeypadError');value.value=input.value;const entry=dialog.querySelector("#deskAmountEntry");entry.onsubmit=e=>{e.preventDefault();apply();};changedForms.set(entry,snapshot(entry));value.focus();value.select();
   const choiceForm=input.form,parentDialog=input.closest('dialog'),moved=[];
+  const tagPicker=choiceForm?.querySelector('.productTagPicker');
+  if(tagPicker){const marker=document.createComment('color tags');tagPicker.before(marker);moved.push([tagPicker,marker]);entry.prepend(tagPicker);dialog.classList.add('deskTagAmountPad');}
+  dialog.onDismiss=()=>{for(const [element,marker]of moved)marker.replaceWith(element);};
   if(openPrice){
+   dialog.classList.add('deskOpenPricePad');
    dialog.querySelector('.deskKeypadApply').textContent='Okay · Add to sale';
    for(const select of choiceForm.querySelectorAll('select')){const label=select.closest('label'),marker=document.createComment('choice');label.before(marker);moved.push([label,marker]);entry.append(label);}
    dialog.onDismiss=()=>{if(value.value.trim())input.value=value.value;for(const [label,marker]of moved)marker.replaceWith(label);parentDialog.querySelector('.flowClose').click();};
@@ -2595,7 +2640,7 @@ function deskQuantityControl(line,index){
    value.oninput=()=>{digits=value.value.replace(/\D/g,'').slice(0,9);draw();};
    value.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.key==='Tab'||e.key==='Enter')return;if(/^\d$/.test(e.key)||['Backspace','Delete','.'].includes(e.key)){e.preventDefault();if(value.selectionStart===0&&value.selectionEnd===value.value.length)digits='';if(e.key!=='.')key(e.key==='Backspace'?'back':e.key==='Delete'?'clear':e.key);}});
    value.onpaste=e=>{e.preventDefault();const v=e.clipboardData.getData('text').trim();if(/^\$?\d+(\.\d{1,2})?$/.test(v)){digits=String(v.includes('.')?Math.round(Number(v.replace('$',''))*100):Number(v.replace('$','')));draw();}};
-   const hint=document.createElement('p');hint.textContent='Enter digits as cents: 1000 = $10.00.';value.closest('label').after(hint);draw();
+   const hint=document.createElement('p');hint.textContent=tagPicker?'Enter the original tag price before discount and tax. 1000 = $10.00.':'Enter digits as cents: 1000 = $10.00.';value.closest('label').after(hint);draw();
   }
   function apply(){
    if(!input.isConnected||input.disabled||input.readOnly){error.textContent='This field is no longer available. Close the keypad and reopen the item.';return;}
@@ -3055,7 +3100,7 @@ function deskTrainingRender(){
  $('deskTrainingBanner').hidden=!active;document.body.classList.toggle('trainingMode',active);
  $('deskSettings').hidden=!user;$('deskTerminalSettings').hidden=!can('manage_pos');
  const lock=$('deskMinimizeLock');
- if(lock){lock.hidden=!user||!can('manage_pos_window')||!window.pywebview?.api?.kiosk_info;lock.textContent='Minimize lock'+(kioskInfo?.minimize_locked?' · On':' · Off');}
+ if(lock){lock.hidden=!user||!can('manage_pos_window')||!window.pywebview?.api?.kiosk_info||!!kioskInfo?.fullscreen;lock.textContent='Minimize lock'+(kioskInfo?.minimize_locked?' · On':' · Off');}
  $('deskCreditToggle').hidden=!can('use_store_credit')&&!can('manage_store_credit')&&!can('issue_cash_advances');
  const saleTools=$('deskSaleTools');
  if(saleTools){
@@ -3073,6 +3118,7 @@ async function deskMinimizeLock(){
  const info=await window.pywebview.api.kiosk_info();
  if(info.error){toast(info.error);return;}
  kioskInfo=info;
+ if(info.fullscreen){toast('DESK fills the screen. Use Exit POS to close the application.');return;}
  if(!info.configured){toast('Complete admin exit-passcode setup first.');return;}
  const d=flowModal('Minimize lock',`<p>This setting applies to this checkout computer.</p><form id="deskMinimizeLockForm"><label class="deskLockChoice"><input type="checkbox" name="enabled" ${info.minimize_locked?'checked':''}><strong>Enable minimize lock</strong></label><p>When enabled, Minimize is unavailable. Close (X) uses the same admin exit passcode and unfinished-work checks as Exit POS.</p><p>The setting stays in effect after signing out or restarting DESK.</p><div class="actions"><button class="primary">Save setting</button><button type="button" id="deskMinimizeLockCancel">Cancel</button></div></form>`);
  let saving=false;d.beforeDismiss=()=>!saving;
@@ -3771,3 +3817,73 @@ if(officeMode){
 }
 
 // END WEBSITE ACTIVITY
+// BEGIN SURVEY RESULTS
+// Read saved survey responses in OFFICE. Browsing never sends or retries email.
+let officeSurveyResultsOpen;
+if(officeMode){
+ officeCards.push({section:'reports',action:'customer-surveys',title:'Customer surveys',description:'Read individual pickup and delivery surveys, customer comments and email delivery status.',icon:'◎',permission:'view_customer_surveys',keywords:'survey results responses feedback customer driver thank you comments'});
+ const panel=document.createElement('section');panel.id='officeSurveyResults';panel.hidden=true;
+ panel.innerHTML=`<p>Read completed Thrift Mart pickup and delivery surveys. Each response stays available here regardless of email delivery.</p>
+ <div class="surveyResultFilters"><label>Responses received from<input type="date" id="surveyResultStart"></label><label>Through<input type="date" id="surveyResultEnd"></label><label>Service<select id="surveyResultType"><option value="">All pickups &amp; deliveries</option><option value="Pickup">Pickups only</option><option value="Delivery">Deliveries only</option></select></label><label>Customer or appointment<input type="search" id="surveyResultSearch" maxlength="120" placeholder="Search saved responses"></label><button type="button" id="surveyResultRun" class="primary">Show results</button></div>
+ <p id="surveyResultStatus" role="status" aria-live="polite"></p><div id="surveyResultTable" class="surveyResultTable"></div>
+ <div class="surveyResultPaging"><button type="button" id="surveyResultPrevious">Previous</button><span id="surveyResultCount"></span><button type="button" id="surveyResultNext">Next</button></div><p class="surveyResultNote">Dates and response times use Central time. Select View survey to see customer details, assigned drivers and every answer.</p>`;
+ $('officeWork').append(panel);
+ let generation=0,detailGeneration=0,offset=0,data=null,dialog=null;
+ const stamp=seconds=>new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Chicago'}).format(new Date(seconds*1000));
+ const mailStatus=value=>({sent:'Accepted by Gmail',queued:'Waiting to send',blocked:'Email connection needed',sending:'Sending',failed:'Failed',uncertain:'Delivery not confirmed'})[value]||value;
+ function closeDetail(){detailGeneration++;if(dialog){dialog.close();dialog.remove();dialog=null;}}
+ async function detail(id,button){
+  const request=++detailGeneration,current=generation;button.disabled=true;
+  try{
+   const response=await api('customer-surveys/responses/'+encodeURIComponent(id));
+   if(request!==detailGeneration||current!==generation||panel.hidden||!user)return;
+   const pairs=rows=>'<dl>'+rows.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(String(value))+'</dd></div>').join('')+'</dl>';
+   dialog=document.createElement('dialog');dialog.className='surveyResponseDialog';dialog.setAttribute('aria-labelledby','surveyResponseTitle');
+   dialog.innerHTML='<header><div><p>THRIFT MART · CUSTOMER FEEDBACK</p><h2 id="surveyResponseTitle">Completed survey</h2></div><button type="button" data-survey-close aria-label="Close survey">Close</button></header><div class="surveyResponseBody"><section><h3>Customer &amp; appointment</h3>'+pairs(response.context)+'<p class="surveyResultNote">'+esc(response.note)+'</p></section><section><h3>Survey answers</h3>'+pairs(response.answers)+'</section><section class="surveyDelivery"><h3>Email delivery</h3><p>Gmail acceptance confirms the send request was accepted; it does not confirm inbox placement.</p>'+response.deliveries.map(row=>'<p><strong>'+esc(row.recipient)+'</strong><br>'+esc(mailStatus(row.status))+' · '+esc(stamp(row.updated))+(row.status==='sent'?'':('<br>'+esc(row.detail)))+'</p>').join('')+(response.deliveries.length?'':'<p>No email delivery record is available.</p>')+'</section></div>';
+   document.body.append(dialog);dialog.querySelector('[data-survey-close]').onclick=closeDetail;
+   dialog.addEventListener('cancel',event=>{event.preventDefault();closeDetail();});dialog.showModal();
+  }catch(error){if(request===detailGeneration&&current===generation&&!panel.hidden)$('surveyResultStatus').textContent=error.message;}
+  finally{if(button.isConnected)button.disabled=false;}
+ }
+ function render(){
+  const headings=['Received (Central time)','Customer','Service','Assigned drivers','Overall','Follow-up','Action'];
+  const cells=row=>[stamp(row.submitted),row.customer||'Not recorded',row.type,(row.drivers||[]).join(', ')||'Not recorded',row.overall+' / 5',row.followup==='yes'?'Requested':'No'];
+  $('surveyResultTable').innerHTML=data.rows.length?'<table><thead><tr>'+headings.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+data.rows.map(row=>'<tr>'+cells(row).map((value,i)=>'<td data-label="'+esc(headings[i])+'"><span>'+esc(String(value))+'</span></td>').join('')+'<td data-label="Action"><button type="button" data-survey-view="'+esc(row.id)+'">View survey</button></td></tr>').join('')+'</tbody></table>':'<div class="surveyResultEmpty"><h3>No completed surveys in this view</h3><p>Try a wider date range, another service or a different customer search.</p></div>';
+  $('surveyResultCount').textContent=data.total?`${offset+1}–${Math.min(offset+data.rows.length,data.total)} of ${data.total} responses`:'0 responses';
+  $('surveyResultPrevious').disabled=!offset;$('surveyResultNext').disabled=offset+data.page_size>=data.total;
+ }
+ async function load(reset=true){
+  if(reset)offset=0;const request=++generation;data=null;closeDetail();
+  $('surveyResultRun').disabled=true;$('surveyResultPrevious').disabled=true;$('surveyResultNext').disabled=true;$('surveyResultTable').replaceChildren();$('surveyResultCount').textContent='';$('surveyResultStatus').textContent='Loading saved survey responses…';
+  const params=new URLSearchParams({start:$('surveyResultStart').value,end:$('surveyResultEnd').value,type:$('surveyResultType').value,search:$('surveyResultSearch').value,offset:String(offset)});
+  try{
+   const result=await api('customer-surveys/responses?'+params);if(request!==generation||panel.hidden||!user)return;
+   data=result;offset=result.filters.offset;
+   // A changing result set may move the final page. Return to its first page.
+   if(offset&&offset>=data.total){await load();return;}
+   render();$('surveyResultStatus').textContent='Saved survey responses are up to date.';
+  }catch(error){if(request===generation&&!panel.hidden)$('surveyResultStatus').textContent=error.message;}
+  finally{if(request===generation)$('surveyResultRun').disabled=false;}
+ }
+ $('surveyResultRun').onclick=()=>load();
+ panel.querySelector('.surveyResultFilters').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();load();}});
+ $('surveyResultPrevious').onclick=()=>{offset=Math.max(0,offset-50);load(false);};$('surveyResultNext').onclick=()=>{offset+=50;load(false);};
+ $('surveyResultTable').onclick=event=>{const button=event.target.closest('[data-survey-view]');if(button)detail(button.dataset.surveyView,button);};
+ officeSurveyResultsOpen=async function(){
+  if(!can('view_customer_surveys')){posMessage('Customer survey results permission is required.');return;}
+  officeOpsSettingsClose();$('officeTiles').hidden=true;$('officeWork').hidden=false;$('officeWork').classList.remove('officeReceiptTable');
+  for(const child of $('officeWork').children)if(!['officeWorkTitle','officeBack'].includes(child.id)&&!child.contains($('officeWorkTitle')))child.hidden=true;
+  $('officeWorkTitle').textContent='Customer surveys';panel.hidden=false;
+  if(!$('surveyResultStart').value){const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const start=new Date(today+'T12:00:00Z');start.setUTCDate(start.getUTCDate()-29);$('surveyResultStart').value=start.toISOString().slice(0,10);$('surveyResultEnd').value=today;}
+  await load();
+ };
+ const previousAction=officeAction;officeAction=async function(action){
+  if(!navigationAllowed()||unfinished())return;
+  if(action!=='customer-surveys'){panel.hidden=true;generation++;closeDetail();}
+  return previousAction(action);
+ };
+ new MutationObserver(()=>{if($('officeWork').hidden){panel.hidden=true;generation++;closeDetail();}}).observe($('officeWork'),{attributes:true,attributeFilter:['hidden']});
+ new MutationObserver(()=>{if(!$('auth').hidden){panel.hidden=true;generation++;data=null;closeDetail();$('surveyResultTable').replaceChildren();$('surveyResultCount').textContent='';$('surveyResultStatus').textContent='';}}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});
+}
+
+// END SURVEY RESULTS

@@ -32,7 +32,7 @@ class OnlineRequestTests(unittest.TestCase):
   self.assertEqual(self.f.call('online-requests',dict(hours=8,revision=0))[0],200)
   self.assertEqual(self.f.call('online-requests',dict(hours=12,revision=0))[0],409)
   result=self.f.call('online-requests',client=self.guest)[1]
-  self.assertEqual(set(result),{'service','supported','paused','status','paused_until','server_now','revision'})
+  self.assertEqual(set(result),{'service','supported','paused','status','paused_until','server_now','revision','blocked_dates'})
  def test_blocks_online_writes_but_preserves_existing_data_and_staff_work(self):
   with server.connect() as c:
    c.execute('INSERT OR REPLACE INTO user_grants VALUES(?,?)',('Employee',json.dumps({k:k=='submit_requests' for k in server.PERMISSIONS})))

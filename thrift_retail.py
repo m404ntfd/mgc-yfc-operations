@@ -38,6 +38,9 @@ def thrift_date(value,label,optional=True):
 
 def thrift_get(c,u,path,q):
     if path=='thrift-config':return {'settings':thrift_settings(c)}
+    if path=='thrift-product-tags':
+        ident=pos_text(q.get('product',[''])[0],'an item identifier',32)
+        return thrift_product_tags(c,ident)
     if path=='thrift-intake':
         thrift_require(u,'manage_pos')
         return {'items':[dict(r,code=str(100000000+r['id']),item=json.loads(r['body'])) for r in c.execute('SELECT i.*,p.body FROM thrift_intake i JOIN pos_products p ON p.id=i.product ORDER BY i.id DESC LIMIT 200')]}
@@ -177,6 +180,39 @@ def thrift_post(c,u,path,d,finish):
         return finish({'pickup':dict(sale=ident,revision=revision,**body),'receipt':json.loads(s['body'])},'Sold-item fulfillment saved')
     raise Problem('Unknown thrift action.')
 
+def thrift_tag_rate(tag,line,today=None):
+    today=today or dt.date.today()
+    active=(not tag['from'] or today.isoformat()>=tag['from']) and (not tag['to'] or today.isoformat()<=tag['to']) and today.weekday() in tag['days']
+    eligible=not tag['categories'] or line['category'] in tag['categories']
+    return tag['bps'] if active and eligible and not line.get('promotion') else 0
+
+def thrift_product_tags(c,ident):
+    """Quote the same discounts used at checkout, using the server's date."""
+    row=c.execute('SELECT * FROM pos_products WHERE id=?',(ident,)).fetchone()
+    if not row:raise Problem('Product not found.',404)
+    product=retail_product(c,row);rule=product['rules'];settings=thrift_settings(c)
+    enabled=rule.get('use_color_tags',False)
+    now=time.time()
+    promotion=rule.get('promo_price') is not None and retail_epoch(rule['promo_from'],'promotion')<=now<retail_epoch(rule['promo_until'],'promotion')
+    line=dict(category=product['category'],promotion=promotion)
+    tags=[dict(name=t['name'],color=t['color'],bps=thrift_tag_rate(t,line)) for t in settings['tags']] if enabled else []
+    revision=hashlib.sha256(json.dumps([product['revision'],settings['revision'],tags],sort_keys=True).encode()).hexdigest()
+    return dict(product=product,enabled=enabled,tags=tags,revision=revision)
+
+def thrift_product_tag_line(c,cart,item,d):
+    """Apply the chosen tag in the same idempotent transaction as adding the item."""
+    enabled=bool(item.get('product') and retail_rule(c,item['product']).get('use_color_tags'))
+    if not enabled:
+        if 'color_tag' in d:raise Problem('Color-tag pricing is not enabled for this item. Close the prompt and select the item again.',409)
+        return
+    if 'color_tag' not in d:raise Problem('Choose a color tag or No color tag before adding this item. Reopen DESK if the choices are not shown.')
+    name=d['color_tag']
+    if not isinstance(name,str) or len(name)>40:raise Problem('Choose a configured color tag.')
+    offer=thrift_product_tags(c,item['product'])
+    if d.get('color_tag_revision')!=offer['revision']:raise Problem('Color-tag settings or this item changed. Close the prompt and select the item again to review the current discounts.',409)
+    if name and not any(tag['name']==name for tag in offer['tags']):raise Problem('Choose a configured color tag.')
+    if name:thrift_tag(c,cart,dict(index=len(cart['lines'])-1,tag=name))
+
 def thrift_tag(c,cart,d):
     if cart.get('reward') or cart.get('adjustment'):raise Problem('Remove the reward or restore original prices before changing tag discounts.')
     index=pos_int(d.get('index'),'line',0,len(cart['lines'])-1);line=cart['lines'][index]
@@ -187,9 +223,7 @@ def thrift_tag(c,cart,d):
     base=line.pop('tag_original',None)
     if base:line.clear();line.update(base)
     if tag:
-        today=dt.date.today();active=(not tag['from'] or today.isoformat()>=tag['from']) and (not tag['to'] or today.isoformat()<=tag['to']) and today.weekday() in tag['days']
-        eligible=not tag['categories'] or line['category'] in tag['categories']
-        rate=tag['bps'] if active and eligible and not line.get('promotion') else 0
+        rate=thrift_tag_rate(tag,line)
         original=json.loads(json.dumps(line));discount=(line['subtotal']*rate+5000)//10000
         line['subtotal']-=discount;line['tax']=catalog_tax(line,cart['settings']['tax_bps'])
         line['tag']=dict(name=tag['name'],color=tag['color'],discount=discount,bps=rate);line['tag_original']=original

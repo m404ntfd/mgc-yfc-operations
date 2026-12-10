@@ -1,27 +1,36 @@
-# CoastYouth Retail Appointment Emails — v0.84.0
+# CoastYouth Retail Checkout, Surveys and Calendar — v0.85.0
 
-Customers can receive appointment emails when a pickup or delivery is scheduled, the driver is on the way, the appointment is canceled, and the appointment is completed. Emails use the existing outgoing Gmail connection and work independently of text messages, including when the customer's phone cannot receive texts.
+This release adds product color-tag selection, full-screen DESK and STORE OPS windows, individual survey results in OFFICE, and controls for blocking online pickup dates.
 
-## Customer notifications
+## Checkout and desktop applications
 
-- Each selected stage sends once automatically per appointment. Repeated saves, status changes, and server restarts do not resend it. Existing appointments do not receive historical status emails after upgrading.
-- Emails use the messages configured in OFFICE's Dispatch notifications and include the customer, appointment type, date, time, and address. Cancellation wording follows the first selected reason: customer requested or canceled by store.
-- Completion emails include the appointment's survey link when surveys are enabled. The email and thank-you text use the same survey invitation.
-- An optional Customer email field is available in the appointment editor on desktop and mobile. Existing online-request emails are recognized without rewriting the original request notes. An older open form cannot overwrite a newly changed customer email address.
-- OFFICE → Customers → Customer messages → Reservation emails includes separate switches and sample previews for scheduled, on-the-way, canceled, and completed emails. The existing master delivery setting and Gmail connection are retained. These four status options default on when automatic email delivery is enabled.
-- Delivery history records accepted, skipped, failed, and uncertain messages. Uncertain delivery requires an explicit check of Gmail Sent before a retry. Emails with outdated appointment details or recipient addresses are not sent.
-- Optional reminder enrollment and historical email records remain available. Legacy enrolled confirmation emails remain supported when automatic scheduled-status emails are disabled.
+- OFFICE product settings can enable color tags per item. DESK shows color-matched tag buttons with readable discount labels above the unit-price keypad. Existing products remain unchanged until enabled.
+- DESK and STORE OPS use the entire desktop display without a title bar or taskbar. Exit through the application's buttons. DESK retains its exit-password and unfinished-sale safeguards; STORE OPS confirms exit and protects unsaved work. Recovery screens also provide an exit control.
+- OFFICE retains its maximized desktop layout.
 
-## Installing this update
+## Customer surveys
 
-Operations Server / Server Admin / Computer Setup: **0.84.0**. DESK **1.27.0**, OFFICE **1.23.0**, and STORE OPS **1.10.0** launcher versions are unchanged.
+- OFFICE → Reports → Customer feedback → Customer surveys lists individual responses for authorized users.
+- Filter by date, pickup/delivery, or customer/reference. Open a result to see recorded customer details, assigned drivers, answers, comments, and email status.
+- The dedicated View customer surveys permission controls access. Viewing results does not send or resend emails. Mail accepted by Gmail does not guarantee delivery to the recipient's inbox.
 
-Update the actual Operations server, then fully close and reopen OFFICE and STORE OPS. Refresh browser and mobile pages. Existing desktop launchers do not need reinstalling for this change. The all-in-one installer includes the current installers for every application. Publication does not install or restart the live server.
+## Online pickup calendar
 
-## Data preservation and checks
+- In STORE OPS, users with request-review permission can select Block out dates in the requests area, add a date or range, and remove a block later.
+- The shared public pickup-request calendar disables blocked dates. The server also checks all selected dates when a new online pickup request is submitted, including if availability changes while the customer fills out the form.
+- Existing reservations, staff-created appointments, and historical requests are retained. No holiday dates are preconfigured by this update.
+- The public website calendar update is deployed separately; install this Operations server update to activate its blockout controls.
 
-The new email milestone table is additive. Existing sales, reports, timecards, clock punches, open breaks, reservations, attachments, receipts, employee accounts, permissions, terminal registrations, message history, and encrypted credentials are retained.
+## Installation
 
-Checks cover all four email stages, duplicate and concurrent submissions, landline/SMS failure independence, cancellation reasons, website-request approval, survey-link reuse, stale addresses, uncertain delivery, settings compatibility, and desktop/mobile editing. Populated upgrade checks verify the previous release's records, backup, repeated startup, and code rollback. All tests use fictional data and simulated delivery.
+Operations Server / Server Admin / Computer Setup: **0.85.0**. DESK **1.28.0**, OFFICE **1.24.0**, STORE OPS **1.11.0**.
 
-All earlier published updates are included. Item color-tag selection is the next development task and is not included in this release. Clover card payments remain disabled. This release continues the owner-authorized unsigned publication while Microsoft Artifact Signing setup is pending.
+Update the actual Operations server first, then update desktop applications with the all-in-one installer or their app updater. Fully close and reopen the apps. Refresh browser/mobile pages; mobile devices do not need a Windows installer. Publication does not restart or upgrade the live server automatically.
+
+## Preservation and validation
+
+The blocked-date table is additive. Existing sales, receipts, reports, timecards, punches, open breaks, reservations, photos, accounts, permissions, registrations, notification history, and encrypted settings are retained. An isolated populated upgrade from v0.84.0 checks backup, repeated startup, and rollback; the release pipeline also tests an older populated baseline and installation over existing data.
+
+Focused checks cover pricing, readable color buttons, native exit protection, survey access controls, blocked-date permissions, stale edits, all preferred dates, and desktop/mobile layouts. Test data and simulated notifications are isolated from production.
+
+Microsoft publisher signing remains pending. This release follows the owner's authorization to publish unsigned; Windows protection is not disabled. Clover card payments remain disabled.

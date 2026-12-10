@@ -156,6 +156,7 @@ def stores_weight_line(c,cart,d):
     weight=stores_weight(d.get('weight'));rate=p['display_price'];amount=(weight*rate+500)//1000
     if not 1<=amount<=10000000:raise Problem('The calculated price must be between $0.01 and $100,000.')
     line=dict(pickup_slip=rule.get('pickup_slip',False),product=ident,name=p['name'],category=p['category'],taxable=p['taxable'],price=amount,quantity=1,subtotal=amount,weight_milli=weight,weight_unit='lb',price_per_lb=rate,weight_source='manual',modifiers=[],print_category=rule.get('print_category',''))
+    line['promotion']=rule.get('promo_price') is not None and retail_epoch(rule['promo_from'],'promotion')<=time.time()<retail_epoch(rule['promo_until'],'promotion')
     return catalog_stamp(c,line,cart['settings']['tax_bps'])
 
 def stores_drawer(c,ident):

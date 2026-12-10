@@ -1161,6 +1161,17 @@ html[data-theme=dark] .workDateTime input[type=date]{color-scheme:dark}
 .onlinePauseChoices button{min-height:60px;font-size:18px;font-weight:700}
 #onlinePauseError{color:#b21928}body[data-theme=dark] #onlinePauseError{color:#ffaaaa}
 @media(max-width:500px){.onlineRequestsControl button{flex:1 1 auto}.onlinePauseChoices{gap:8px}}
+#onlineBlockoutDialog{box-sizing:border-box;width:min(620px,calc(100% - 24px));max-height:92dvh;overflow:auto}
+#onlineBlockoutDialog h2{margin-top:0}#onlineBlockoutDialog p{line-height:1.5}
+.onlineBlockoutHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.onlineBlockoutHeader button{min-height:44px;min-width:44px;font-size:24px;line-height:1;padding:8px}
+.onlineBlockoutFields{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.onlineBlockoutFields label{display:grid;gap:6px}.onlineBlockoutFields small{display:inline}.onlineBlockoutFields input{min-width:0;width:100%;box-sizing:border-box}
+html[data-theme=dark] .onlineBlockoutFields input{color-scheme:dark}
+.onlineBlockoutHelp{font-size:.9rem}#onlineBlockoutList{max-height:30dvh;overflow:auto}
+.onlineBlockoutRow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line,#9caebc)}
+.onlineBlockoutRow button{min-height:44px;flex-shrink:0}.onlineBlockoutFooter{display:flex;justify-content:flex-end;margin-top:20px}
+#onlineBlockoutError{color:#ac1927}html[data-theme=dark] #onlineBlockoutError{color:#ffaaaa}
+@media(max-width:500px){.onlineBlockoutFields{grid-template-columns:1fr}.onlineBlockoutRow{gap:8px}}
 
 /* END ONLINE REQUESTS */
 /* BEGIN OPS HEADER */

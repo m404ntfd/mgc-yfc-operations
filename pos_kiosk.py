@@ -103,6 +103,10 @@ class KioskBridge:
   except Exception:return {'focused':False}
  def _focus_pin_ready(self,*_):
   self.focus_pin()
+ def _loaded(self):
+  if self._trusted():
+   from desktop_exit import RECOVERY_EXIT_SCRIPT
+   self._window.run_js(RECOVERY_EXIT_SCRIPT)
  def kiosk_info(self):
   if not self._trusted():return {'error':'Open the configured Operations server.'}
   from pos_updater import VERSION
@@ -111,7 +115,7 @@ class KioskBridge:
   try:result=json.loads((self._store.path.parent/'pos-update-result.json').read_text(encoding='utf-8'))
   except (OSError,ValueError):pass
   from computer_identity import computer_info
-  return {'computer':computer_info(self._address),'device':self._store.data['device'],'nonce':self._nonce,'configured':self._store.configured,'version':VERSION,'updater':True,'update_result':result,'minimize_locked':self._store.data.get('minimize_locked',False)}
+  return {'computer':computer_info(self._address),'device':self._store.data['device'],'nonce':self._nonce,'configured':self._store.configured,'version':VERSION,'updater':True,'update_result':result,'minimize_locked':self._store.data.get('minimize_locked',False),'fullscreen':getattr(getattr(self._window,'_desktop_layout',None),'fullscreen',False) is True}
  def set_minimize_lock(self,token):
   try:
    with self._lock:

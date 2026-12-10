@@ -85,6 +85,23 @@
  .deskTouch .deskKeypadActions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
  .deskTouch .deskKeypadActions button{flex:1;min-height:56px;font-size:17px}
  .deskTouch .deskKeypadActions [data-key=back]{flex-basis:100%}
+ .deskTouch .productTagPicker{min-width:0;border:1px solid var(--rt-border,#afc4d8);border-radius:12px;padding:10px;margin:0 0 12px;background:var(--rt-surface,#fff);color:var(--rt-text,#223248)}
+ .deskTouch .productTagPicker legend{font-weight:700;padding:0 6px}
+ .deskTouch .productTagPicker p{font-size:14px;line-height:1.35;margin:0 0 8px;color:inherit}
+ .deskTouch .productTagOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;max-height:220px;overflow:auto;padding:4px;scrollbar-gutter:stable}
+ .deskTouch button.productTagButton{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;aspect-ratio:1;min-height:80px;padding:8px 4px;border:2px solid transparent;border-radius:9px;background:var(--tag-color)!important;color:var(--tag-ink)!important;font-size:14px;line-height:1.15;overflow-wrap:anywhere;position:relative;text-shadow:none}
+ .deskTouch button.productTagNone{background:var(--rt-bg,#e6edf4)!important;color:var(--rt-text,#223248)!important;border-color:var(--rt-border,#afc4d8)}
+ :root body.deskTouch .productTagPicker .productTagOptions button.productTagButton[data-tag-color]{background:var(--tag-color)!important;color:var(--tag-ink)!important}
+ .deskTouch button.productTagButton strong{font-size:16px}
+ .deskTouch button.productTagButton[aria-pressed=true]{outline:3px solid var(--rt-text,#223248);outline-offset:1px;border-color:var(--rt-surface,#fff)}
+ .deskTouch button.productTagButton[aria-pressed=true]::after{content:'✓';position:absolute;top:3px;right:5px;font-weight:900}
+ .deskTouch .productTagPicker .productTagSelection{margin:10px 0 0;font-weight:600}
+ .deskTouch .deskTagAmountPad{width:580px}
+ .deskTouch .deskTagAmountPad .deskKeypadGrid{gap:8px}
+ .deskTouch .deskTagAmountPad .deskKeypadGrid button{min-height:60px}
+ .deskTouch .deskTagAmountPad .deskKeypadError{margin:4px 0;min-height:18px}
+ .deskTouch .deskTagAmountPad.deskOpenPricePad .deskKeypadActions [data-key=back]{display:none}
+ .deskTouch .deskTagAmountPad .deskKeypadActions{margin-top:10px}
 }
 /* Share the actual viewport with the top menu and any update banner.
    Giving the workspace its own 100dvh pushes the bottom controls off-screen. */

@@ -4,7 +4,7 @@ from pathlib import Path
 import webview
 from pos_kiosk import KioskStore
 from pos_desktop import pos_window
-from test_native_window_helpers import check_desktop_window,check_minimize_lock
+from test_native_window_helpers import check_fullscreen_window
 from test_update_coordination import CoordinatorFixture
 
 def run():
@@ -42,7 +42,7 @@ def run():
    wait("window.pywebview && document.querySelector('#posExitButton') && !document.querySelector('#posExitButton').hidden")
    wait("window.deskPinReady && window.deskPinReady() && document.activeElement===document.querySelector('#deskPinForm [name=pin]')")
    assert bridge.focus_pin().get('focused')
-   check_minimize_lock(w)
+   check_fullscreen_window(w)
    w.evaluate_js("document.querySelector('#login [name=name]').value='Admin';document.querySelector('#login [name=password]').value='testpassword';document.querySelector('#login').requestSubmit()")
    wait("document.querySelector('#kioskSetupDialog').open")
    w.evaluate_js("document.querySelector('#kioskPasscodeForm [name=code]').value='123456';document.querySelector('#kioskPasscodeForm [name=confirm]').value='123456';document.querySelector('#kioskPasscodeForm').requestSubmit()")
@@ -50,20 +50,12 @@ def run():
    wait("document.querySelector('#nativeTerminalForm')")
    w.evaluate_js("document.querySelector('#nativeTerminalForm').requestSubmit()")
    wait("document.querySelector('#nativeTerminalStatus').textContent.includes('Registered') && !document.querySelector('#nativeTerminalSetup').open")
-   # Change the actual Windows control through the permission-protected UI.
-   wait("!document.querySelector('#deskMinimizeLock').hidden")
-   w.evaluate_js("document.querySelector('#deskMinimizeLock').click()")
-   wait("document.querySelector('#deskMinimizeLockForm')")
-   assert w.evaluate_js("document.querySelector('#deskMinimizeLockForm [name=enabled]').checked")
-   w.evaluate_js("document.querySelector('#deskMinimizeLockForm [name=enabled]').checked=false;document.querySelector('#deskMinimizeLockForm').requestSubmit()")
-   wait("!document.querySelector('#deskMinimizeLockForm') && !kioskBusy")
-   assert not KioskStore(store.path).data['minimize_locked'];check_desktop_window(w)
-   w.evaluate_js("document.querySelector('#deskMinimizeLock').click()")
-   wait("document.querySelector('#deskMinimizeLockForm')")
-   w.evaluate_js("document.querySelector('#deskMinimizeLockForm [name=enabled]').checked=true;document.querySelector('#deskMinimizeLockForm').requestSubmit()")
-   wait("!document.querySelector('#deskMinimizeLockForm') && !kioskBusy")
-   assert KioskStore(store.path).data['minimize_locked'];check_minimize_lock(w)
-   # Native Close (X) must veto closing and show the same password form.
+   wait("document.querySelector('#deskMinimizeLock').hidden")
+   assert KioskStore(store.path).data['minimize_locked'], 'Keep existing device preferences intact'
+   assert bridge.kiosk_info()['fullscreen']
+   # A legacy client toggling the old lock cannot leave full-screen mode.
+   w._desktop_layout.set_minimize_locked(False);check_fullscreen_window(w)
+   # Any native close request must still require the in-app exit/password form.
    w.destroy()
    wait("document.querySelector('#posExitDialog').open")
    w.evaluate_js("document.querySelector('#posExitForm [name=code]').value='000000';document.querySelector('#posExitForm').requestSubmit()")
@@ -87,25 +79,27 @@ def run():
    # also contains POS form elements and may still report kiosk readiness.
    wait("location.pathname==='/pos' && document.body.dataset.kiosk==='ready' && !document.querySelector('#posRoot').hidden")
    wait('window.posKioskCanLeave && window.posKioskCanLeave()')
-   # Use a current, visible editor instead of the retired hidden manual-item
-   # form. Verify the dirty entry itself, not transient startup busy state.
-   w.evaluate_js("document.querySelector('#deskMinimizeLock').click()")
-   wait("document.querySelector('#deskMinimizeLockForm')?.closest('dialog').open")
-   w.evaluate_js("document.querySelector('#deskMinimizeLockForm [name=enabled]').click()")
-   wait("changedForms.has(document.querySelector('#deskMinimizeLockForm')) && unfinished() && !window.posKioskCanLeave()")
+   # A visible unsaved entry must still block exit without writing a business
+   # record. Verify the entry itself, not transient startup busy state.
+   w.evaluate_js("const form=document.createElement('form');form.id='fullscreenTestForm';form.innerHTML='<input name=test value=unsaved>';document.body.append(form);changedForms.set(form,'unsaved')")
+   wait("changedForms.has(document.querySelector('#fullscreenTestForm')) && unfinished() && !window.posKioskCanLeave()")
    denied=bridge.request_exit('987654')
    assert denied.get('error')=='Finish or save your current work before exiting.',denied
    assert not bridge._exiting
-   w.evaluate_js("document.querySelector('#deskMinimizeLockCancel').click()")
-   wait("!document.querySelector('#deskMinimizeLockForm') && !unfinished()")
+   w.evaluate_js("changedForms.delete(document.querySelector('#fullscreenTestForm'));document.querySelector('#fullscreenTestForm').remove()")
+   wait("!unfinished()")
    assert KioskStore(store.path).data['minimize_locked']
-   assert bridge.request_exit('987654').get('ok')
+   w.evaluate_js("window.ConnectionStatus.fail('Synthetic offline check')")
+   wait("document.querySelector('#serverConnectionDialog [data-desktop-exit]')")
+   w.evaluate_js("document.querySelector('#serverConnectionDialog [data-desktop-exit]').click()")
+   wait("document.querySelector('#posExitDialog').open")
+   w.evaluate_js("document.querySelector('#posExitForm [name=code]').value='987654';document.querySelector('#posExitForm').requestSubmit()")
   except Exception:
    errors.append(traceback.format_exc());print(errors[-1],flush=True);bridge._exiting=True;w.destroy()
  try:
   webview.start(test,gui='edgechromium',debug=False,private_mode=True,storage_path=str(Path(tmp.name)/'webview'))
   if errors:raise AssertionError(errors[0])
-  print('PASS DESK saved minimize lock at launch, permission-protected toggle, native Close password, minimize/restore and unfinished-work exit guard')
+  print('PASS DESK full display, no frame/minimize, saved preferences, Exit POS password, offline exit and unfinished-work protection')
  finally:
   f.close()
   # WebView2 subprocesses can retain cache handles briefly after the window closes.

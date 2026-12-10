@@ -83,7 +83,7 @@ def prepare(root=None):
   target.write_text(content.rstrip()+'\n/* BEGIN WORK ACCESS */\n'+(root/'static/work-access.css').read_text(encoding='utf-8')+'\n/* END WORK ACCESS */\n',encoding='utf-8')
  source=re.sub(r'\n*# BEGIN APPLICATION ACCESS.*?# END APPLICATION ACCESS\n*','\n',source,flags=re.S)
  source=source.replace('def work_assignment(c,account):','# BEGIN APPLICATION ACCESS\n'+(root/'application_access.py').read_text(encoding='utf-8')+'\n# END APPLICATION ACCESS\n\ndef work_assignment(c,account):',1)
- for filename,module,begin,end in [('pos.js','website-activity.js','// BEGIN WEBSITE ACTIVITY','// END WEBSITE ACTIVITY'),('pos.css','website-activity.css','/* BEGIN WEBSITE ACTIVITY */','/* END WEBSITE ACTIVITY */')]:
+ for filename,module,begin,end in [('pos.js','website-activity.js','// BEGIN WEBSITE ACTIVITY','// END WEBSITE ACTIVITY'),('pos.css','website-activity.css','/* BEGIN WEBSITE ACTIVITY */','/* END WEBSITE ACTIVITY */'),('pos.js','survey-results.js','// BEGIN SURVEY RESULTS','// END SURVEY RESULTS'),('pos.css','survey-results.css','/* BEGIN SURVEY RESULTS */','/* END SURVEY RESULTS */')]:
   target=root/'static'/filename;content=re.sub(r'\n*'+re.escape(begin)+'.*?'+re.escape(end)+r'\n*','\n',target.read_text(encoding='utf-8'),flags=re.S)
   target.write_text(content.rstrip()+'\n'+begin+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n'+end+'\n',encoding='utf-8')
  pos={name:(root/'static'/name).read_text(encoding='utf-8') for name in ('pos.html','pos.js','pos.css','customer-display.html','customer-display.js','customer-display.css','hr.html','hr.js','hr.css')}

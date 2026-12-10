@@ -12,11 +12,12 @@ def pos_window(address,store,setup=False,hidden=False):
  from pos_kiosk import KioskBridge
  address=server_url(address)
  bridge=KioskBridge(store,address)
- window=desktop_window('CoastYouth Retail DESK',address+'/pos?kiosk=1'+('&setup=1' if setup else ''),js_api=bridge,hidden=hidden,confirm_close=False,minimize_locked=store.data.get('minimize_locked',False))
+ window=desktop_window('CoastYouth Retail DESK',address+'/pos?kiosk=1'+('&setup=1' if setup else ''),js_api=bridge,hidden=hidden,confirm_close=False,fullscreen=True,minimize_locked=store.data.get('minimize_locked',False))
  bridge._window=window
  window._kiosk_bridge=bridge
  window.events.closing+=bridge._closing
  window.events.loaded+=bridge._focus_pin_ready
+ window.events.loaded+=bridge._loaded
  window.events.shown+=bridge._focus_pin_ready
  return window
 
@@ -49,12 +50,12 @@ def main():
   # Exercise the packaged WebView2 runtime, not just the configuration dialog.
   import webview,tempfile,time
   failures=[]
-  window=desktop_window('POS startup check',html='<html><body>POS startup check</body></html>',hidden=True)
+  window=desktop_window('POS startup check',html='<html><body>POS startup check</body></html>',hidden=True,fullscreen=True)
   def check():
    try:
     if not window.events.loaded.wait(20):raise RuntimeError('WebView2 did not load')
     assert window.evaluate_js('1+1')==2
-    assert window.maximized and not window.frameless and not window.resizable
+    assert window.fullscreen and window.frameless and not window.resizable
     assert window._desktop_layout.ready
    except Exception as e:failures.append(str(e))
    finally:window.destroy()

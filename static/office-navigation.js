@@ -35,6 +35,7 @@ const officeNavigationGroups=[
  {section:'staff',id:'timekeeping',title:'Timekeeping',description:'Manage time entries, schedules, requests and payroll.',actions:['timekeeping-manage','schedule-settings']},
  {section:'staff',id:'communications',title:'Communications oversight',description:'Review retained staff messages and attachments with permission.',actions:['review-communications']},
  {section:'reports',id:'sales',title:'Sales analysis',description:'Sales, tax, cash, products and transaction summaries.',actions:['report-center','reports','training-report']},
+ {section:'reports',id:'customer-feedback',title:'Customer feedback',description:'Read completed pickup and delivery surveys and customer comments.',actions:['customer-surveys']},
  {section:'reports',id:'store',title:'Store activity',description:'Donations, color tags, pickups, vouchers and employee cash advances.',actions:['thrift-reports','cash-advance-report']},
  {section:'reports',id:'labor',title:'Labor & schedules',description:'Time-entry reports and printable employee schedules.',actions:['labor-reports','schedule-report']},
  {section:'system',id:'stores',title:'Appearance',description:'Choose your application color theme.',actions:['office-appearance']},
@@ -164,6 +165,7 @@ if(officeMode){
   if(action==='office-appearance')retailAppearanceButton.click();
   else if(action==='connection-settings')await officeConnectionSettings();
   else if(action==='website-activity')await officeWebsiteActivityOpen();
+  else if(action==='customer-surveys')await officeSurveyResultsOpen();
   else await openExisting(action);
   officeRender();
  };

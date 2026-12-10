@@ -1,5 +1,5 @@
 {
-  "unsigned_version": "0.84.0",
+  "unsigned_version": "0.85.0",
   "authorized_on": "2026-12-10",
-  "reason": "Owner requested publishing the completed appointment email changes before starting item color-tag selection on December 10, 2026. Continue the owner's existing instruction to publish without Microsoft signing while Artifact Signing is pending. Limit the exception to v0.84.0; preserve existing operational data and keep Clover card payments disabled."
+  "reason": "Owner explicitly requested publishing and releasing all pending updates on December 10, 2026. Continue the existing authorization to publish without Microsoft signing while Artifact Signing is pending, limited to v0.85.0. Preserve all operational data and keep Clover card payments disabled."
 }

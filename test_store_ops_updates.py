@@ -55,4 +55,30 @@ class StoreOpsUpdateTests(unittest.TestCase):
   self.check.return_value=None;self.server.return_value='0.70.0'
   self.assertTrue(self.bridge.ops_check_update()['blocked']);self.launch.assert_not_called()
 
+class StoreOpsExitTests(unittest.TestCase):
+ def setUp(self):
+  self.window=Mock();self.window.get_current_url.return_value='https://store.test/'
+  self.bridge=CloseGuard(self.window,'https://store.test')
+ def test_only_a_confirmed_clean_page_can_exit(self):
+  for result in (True,None,0,'false'):
+   self.window.evaluate_js.return_value=result
+   self.assertIn('error',self.bridge.ops_request_exit())
+   self.assertFalse(self.bridge.exiting);self.window.destroy.assert_not_called()
+  self.window.evaluate_js.return_value=False
+  self.assertEqual(self.bridge.ops_request_exit(),{'ok':True})
+  self.assertTrue(self.bridge.exiting);self.window.destroy.assert_called_once()
+ def test_untrusted_pages_and_updates_cannot_bypass_exit_guard(self):
+  self.window.evaluate_js.return_value=False
+  for page in ('https://other.test/','https://store.test/another-page'):
+   self.window.get_current_url.return_value=page
+   self.assertIn('error',self.bridge.ops_request_exit())
+  self.window.get_current_url.return_value='https://store.test/'
+  self.bridge._manual_installing=True
+  self.assertIn('error',self.bridge.ops_request_exit())
+  self.window.evaluate_js.assert_not_called();self.window.destroy.assert_not_called()
+ def test_failed_work_check_keeps_app_open(self):
+  self.window.evaluate_js.side_effect=RuntimeError('WebView unavailable')
+  self.assertIn('Unable to check',self.bridge.ops_request_exit()['error'])
+  self.assertFalse(self.bridge.exiting);self.window.destroy.assert_not_called()
+
 if __name__=='__main__':unittest.main()

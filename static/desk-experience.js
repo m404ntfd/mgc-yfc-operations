@@ -12,7 +12,7 @@ function deskTrainingRender(){
  $('deskTrainingBanner').hidden=!active;document.body.classList.toggle('trainingMode',active);
  $('deskSettings').hidden=!user;$('deskTerminalSettings').hidden=!can('manage_pos');
  const lock=$('deskMinimizeLock');
- if(lock){lock.hidden=!user||!can('manage_pos_window')||!window.pywebview?.api?.kiosk_info;lock.textContent='Minimize lock'+(kioskInfo?.minimize_locked?' · On':' · Off');}
+ if(lock){lock.hidden=!user||!can('manage_pos_window')||!window.pywebview?.api?.kiosk_info||!!kioskInfo?.fullscreen;lock.textContent='Minimize lock'+(kioskInfo?.minimize_locked?' · On':' · Off');}
  $('deskCreditToggle').hidden=!can('use_store_credit')&&!can('manage_store_credit')&&!can('issue_cash_advances');
  const saleTools=$('deskSaleTools');
  if(saleTools){
@@ -30,6 +30,7 @@ async function deskMinimizeLock(){
  const info=await window.pywebview.api.kiosk_info();
  if(info.error){toast(info.error);return;}
  kioskInfo=info;
+ if(info.fullscreen){toast('DESK fills the screen. Use Exit POS to close the application.');return;}
  if(!info.configured){toast('Complete admin exit-passcode setup first.');return;}
  const d=flowModal('Minimize lock',`<p>This setting applies to this checkout computer.</p><form id="deskMinimizeLockForm"><label class="deskLockChoice"><input type="checkbox" name="enabled" ${info.minimize_locked?'checked':''}><strong>Enable minimize lock</strong></label><p>When enabled, Minimize is unavailable. Close (X) uses the same admin exit passcode and unfinished-work checks as Exit POS.</p><p>The setting stays in effect after signing out or restarting DESK.</p><div class="actions"><button class="primary">Save setting</button><button type="button" id="deskMinimizeLockCancel">Cancel</button></div></form>`);
  let saving=false;d.beforeDismiss=()=>!saving;

@@ -10,12 +10,16 @@ def native_state(window):
     result = []
     def read():
         form = window.native
-        area = Screen.FromHandle(form.Handle).WorkingArea
+        screen = Screen.FromHandle(form.Handle)
+        area = screen.WorkingArea
         bounds = form.Bounds
         result.append(dict(state=str(form.WindowState), minimize=bool(form.MinimizeBox),
                            maximize=bool(form.MaximizeBox), border=str(form.FormBorderStyle),
                            bounds=(bounds.X, bounds.Y, bounds.Width, bounds.Height),
                            area=(area.X, area.Y, area.Width, area.Height),
+                           display=(screen.Bounds.X,screen.Bounds.Y,screen.Bounds.Width,screen.Bounds.Height),
+                           client=(form.ClientSize.Width,form.ClientSize.Height),
+                           controls=bool(form.ControlBox),
                            handle=form.Handle.ToInt64()))
     window.native.Invoke(Action(read))
     return result[0]
@@ -100,3 +104,25 @@ def check_desktop_window(window):
     window.minimize();wait_native_state(window, 'Minimized')
     window.restore();wait_native_state(window, 'Maximized')
     assert native_state(window)['bounds'] == initial['bounds']
+
+
+def check_fullscreen_window(window):
+    """Exercise real Windows sizing; neither the frame nor work area may remain."""
+    show_invisible(window)
+    assert window._desktop_layout.ready and window._desktop_layout.fullscreen
+    assert window.fullscreen and window.frameless and not window.resizable
+    initial = wait_native_state(window, 'Maximized')
+    assert initial['border'] == 'None' and not initial['controls'], initial
+    assert not initial['minimize'] and not initial['maximize'], initial
+    assert initial['bounds'] == initial['display'], initial
+    assert initial['client'] == initial['display'][2:], initial
+    user32 = ctypes.WinDLL('user32', use_last_error=True)
+    user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.SendMessageW.restype = ctypes.c_ssize_t
+    for command in (0xF020,0xF120):
+        user32.SendMessageW(initial['handle'],0x112,command,0)
+        wait_native_state(window,'Maximized')
+        assert native_state(window)['bounds'] == initial['display']
+    window.minimize();wait_native_state(window,'Maximized')
+    window.restore();wait_native_state(window,'Maximized')
+    assert native_state(window)['bounds'] == initial['display']

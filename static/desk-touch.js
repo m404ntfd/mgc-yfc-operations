@@ -48,7 +48,11 @@ function deskQuantityControl(line,index){
   const dialog=flowModal(name,`<form id="deskAmountEntry"><label class="deskKeypadLabel">${esc(name)}<input id="deskKeypadValue" name="value" type="text" inputmode="${decimal?'decimal':'numeric'}" autocomplete="off"></label></form><p class="deskKeypadError" role="alert"></p><div class="deskKeypadGrid">${['7','8','9','4','5','6','1','2','3','clear','0',decimal?'.':'back'].map(key=>`<button type="button" data-key="${key}" aria-label="${key==='clear'?'Clear entry':key==='back'?'Backspace':key==='.'?'Decimal point':key}">${key==='clear'?'Clear':key==='back'?'⌫':key}</button>`).join('')}</div><div class="deskKeypadActions">${decimal?'<button type="button" data-key="back" aria-label="Backspace">⌫ Backspace</button>':''}<button type="button" class="deskKeypadCancel">Cancel</button><button type="button" class="primary deskKeypadApply">Use value</button></div>`);
   dialog.classList.add('deskAmountPad');const value=dialog.querySelector('#deskKeypadValue'),error=dialog.querySelector('.deskKeypadError');value.value=input.value;const entry=dialog.querySelector("#deskAmountEntry");entry.onsubmit=e=>{e.preventDefault();apply();};changedForms.set(entry,snapshot(entry));value.focus();value.select();
   const choiceForm=input.form,parentDialog=input.closest('dialog'),moved=[];
+  const tagPicker=choiceForm?.querySelector('.productTagPicker');
+  if(tagPicker){const marker=document.createComment('color tags');tagPicker.before(marker);moved.push([tagPicker,marker]);entry.prepend(tagPicker);dialog.classList.add('deskTagAmountPad');}
+  dialog.onDismiss=()=>{for(const [element,marker]of moved)marker.replaceWith(element);};
   if(openPrice){
+   dialog.classList.add('deskOpenPricePad');
    dialog.querySelector('.deskKeypadApply').textContent='Okay · Add to sale';
    for(const select of choiceForm.querySelectorAll('select')){const label=select.closest('label'),marker=document.createComment('choice');label.before(marker);moved.push([label,marker]);entry.append(label);}
    dialog.onDismiss=()=>{if(value.value.trim())input.value=value.value;for(const [label,marker]of moved)marker.replaceWith(label);parentDialog.querySelector('.flowClose').click();};
@@ -71,7 +75,7 @@ function deskQuantityControl(line,index){
    value.oninput=()=>{digits=value.value.replace(/\D/g,'').slice(0,9);draw();};
    value.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.key==='Tab'||e.key==='Enter')return;if(/^\d$/.test(e.key)||['Backspace','Delete','.'].includes(e.key)){e.preventDefault();if(value.selectionStart===0&&value.selectionEnd===value.value.length)digits='';if(e.key!=='.')key(e.key==='Backspace'?'back':e.key==='Delete'?'clear':e.key);}});
    value.onpaste=e=>{e.preventDefault();const v=e.clipboardData.getData('text').trim();if(/^\$?\d+(\.\d{1,2})?$/.test(v)){digits=String(v.includes('.')?Math.round(Number(v.replace('$',''))*100):Number(v.replace('$','')));draw();}};
-   const hint=document.createElement('p');hint.textContent='Enter digits as cents: 1000 = $10.00.';value.closest('label').after(hint);draw();
+   const hint=document.createElement('p');hint.textContent=tagPicker?'Enter the original tag price before discount and tax. 1000 = $10.00.':'Enter digits as cents: 1000 = $10.00.';value.closest('label').after(hint);draw();
   }
   function apply(){
    if(!input.isConnected||input.disabled||input.readOnly){error.textContent='This field is no longer available. Close the keypad and reopen the item.';return;}

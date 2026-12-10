@@ -89,6 +89,62 @@ def survey_settings(c):
     return dict(settings, revision=row['revision'] if row else 0)
 
 
+def survey_results(c, u, query, ident=None):
+    """Read saved responses without exposing invitation tokens or sending mail."""
+    if not has_permission(u, 'view_customer_surveys'):
+        raise Problem('Customer survey results permission is required.', 403)
+    if ident is not None:
+        row = c.execute('SELECT id,job_id,submitted,snapshot,response FROM appointment_surveys WHERE id=? AND submitted IS NOT NULL AND response IS NOT NULL', (ident,)).fetchone()
+        if not row:
+            raise Problem('Survey response not found.', 404)
+        context, answers, note = survey_display(row)
+        deliveries = [dict(r) for r in c.execute('SELECT recipient,status,updated,detail FROM appointment_survey_mail WHERE survey_id=? ORDER BY id', (ident,))]
+        return dict(id=row['id'], job_id=row['job_id'], submitted=row['submitted'],
+                    context=context, answers=answers, note=note, deliveries=deliveries)
+    allowed = {'start','end','type','search','offset'}
+    if set(query)-allowed or any(len(values)!=1 for values in query.values()):
+        raise Problem('Invalid survey filters.')
+    filters = {key: query.get(key, [''])[0] for key in allowed}
+    try:
+        start = dt.date.fromisoformat(filters['start'])
+        end = dt.date.fromisoformat(filters['end'])
+        if start.isoformat()!=filters['start'] or end.isoformat()!=filters['end'] or not 0<=(end-start).days<=365:
+            raise ValueError()
+        offset = int(filters['offset'] or '0')
+        if offset<0 or offset>1000000 or offset%50:
+            raise ValueError()
+        zone = SurveyZoneInfo('America/Chicago')
+        values = [dt.datetime.combine(start, dt.time(), zone).timestamp(),
+                  dt.datetime.combine(end+dt.timedelta(days=1), dt.time(), zone).timestamp()]
+    except (ValueError, TypeError, OverflowError):
+        raise Problem('Choose a valid date range of up to 366 days.')
+    if filters['type'] not in ('','Pickup','Delivery'):
+        raise Problem('Choose all surveys, pickups only, or deliveries only.')
+    search = filters['search'].strip()
+    if len(search)>120:
+        raise Problem('Use up to 120 characters for the survey search.')
+    clauses = ['submitted>=?', 'submitted<?', 'response IS NOT NULL']
+    if filters['type']:
+        clauses.append("json_extract(snapshot,'$.type')=?")
+        values.append(filters['type'])
+    if search:
+        clauses.append("(instr(lower(json_extract(snapshot,'$.customer')),lower(?))>0 OR instr(lower(job_id),lower(?))>0)")
+        values.extend([search, search])
+    where = ' AND '.join(clauses)
+    total = c.execute('SELECT count(*) FROM appointment_surveys WHERE '+where, values).fetchone()[0]
+    rows = [dict(r) for r in c.execute('''SELECT id,job_id,submitted,
+        json_extract(snapshot,'$.customer') AS customer,
+        json_extract(snapshot,'$.type') AS type,
+        json_extract(snapshot,'$.drivers') AS drivers,
+        json_extract(response,'$.overall') AS overall,
+        json_extract(response,'$.followup') AS followup
+        FROM appointment_surveys WHERE '''+where+' ORDER BY submitted DESC,id DESC LIMIT 50 OFFSET ?', values+[offset])]
+    for row in rows:
+        row['drivers'] = json.loads(row['drivers'] or '[]')
+    return dict(rows=rows,total=total,page_size=50,timezone='America/Chicago',
+                filters=dict(filters,search=search,offset=offset))
+
+
 def survey_admin(c, u, data=None):
     if not has_permission(u, 'manage_dispatch_notifications'):
         raise Problem('Dispatch notification settings permission required.', 403)
@@ -205,13 +261,9 @@ def survey_public(c, action, data):
     return dict(ok=True, already_received=False)
 
 
-def survey_email(row):
+def survey_display(row):
     snapshot, answers = json.loads(row['snapshot']), json.loads(row['response'])
     service = snapshot['type'] or 'Appointment'
-    subject = f'Thrift Mart {service.lower()} survey — {answers["overall"]}/5 — {snapshot["customer"]}'
-    if answers['followup'] == 'yes':
-        subject += ' — Follow-up requested'
-    subject = re.sub(r'[\r\n]', ' ', subject)[:240]
     context = [('Customer', snapshot['customer'] or 'Not recorded'),
                ('Address', snapshot['address'] or 'Not recorded'),
                ('Phone', snapshot['phone'] or 'Not recorded'),
@@ -235,9 +287,20 @@ def survey_email(row):
               ('Would you like our team to contact you?', 'Yes' if answers['followup'] == 'yes' else 'No')]
     if answers['followup'] == 'yes':
         for key in ('name','phone','email'):
-            if answers[key]:
+            if answers.get(key):
                 survey.append(('Alternate contact '+key+' supplied with feedback', answers[key]))
     note = 'Customer and driver details are from the appointment when its survey invitation was created. Later edits do not change this record.'
+    return context, survey, note
+
+
+def survey_email(row):
+    snapshot, answers = json.loads(row['snapshot']), json.loads(row['response'])
+    service = snapshot['type'] or 'Appointment'
+    subject = f'Thrift Mart {service.lower()} survey — {answers["overall"]}/5 — {snapshot["customer"]}'
+    if answers['followup'] == 'yes':
+        subject += ' — Follow-up requested'
+    subject = re.sub(r'[\r\n]', ' ', subject)[:240]
+    context, survey, note = survey_display(row)
     text = 'CUSTOMER & APPOINTMENT\n\n'+'\n'.join(label+': '+str(value) for label,value in context)+'\n\n'+note+'\n\nCOMPLETED SURVEY\n\n'+'\n\n'.join(label+'\n'+value for label,value in survey)
     def table(rows):
         return '<table role="presentation" style="width:100%;border-collapse:collapse">'+''.join('<tr><th style="padding:10px;text-align:left;vertical-align:top;border-bottom:1px solid #d4dce8">'+survey_escape(label)+'</th><td style="padding:10px;white-space:pre-wrap;border-bottom:1px solid #d4dce8">'+survey_escape(str(value))+'</td></tr>' for label,value in rows)+'</table>'

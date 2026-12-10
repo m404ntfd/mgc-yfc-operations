@@ -15,6 +15,33 @@ function thriftClose(d){for(const f of d.querySelectorAll('form'))changedForms.d
 function thriftField(label,name,value='',type='text',extra=''){return `<label>${esc(label)}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;}
 function thriftCheck(label,name,checked){return `<label><input name="${name}" type="checkbox" ${checked?'checked':''}> ${esc(label)}</label>`;}
 function thriftError(d,e){d.querySelector('.flowError').textContent=e.message;}
+function thriftProductTagsMarkup(offer){
+ if(!offer?.enabled)return '';
+ const square=tag=>{
+  const color=/^#[0-9a-f]{6}$/i.test(tag.color)?tag.color:'#777777';
+  const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+  const ink=rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.179?'#000000':'#ffffff';
+  return `<button type="button" class="productTagButton" data-color-tag="${esc(tag.name)}" aria-pressed="false" data-tag-color="${color}" data-tag-ink="${ink}"><span>${esc(tag.name)}</span><strong>${tag.bps?esc((tag.bps/100).toLocaleString(undefined,{maximumFractionDigits:2}))+'% off':'0% off'}</strong></button>`;
+ };
+ return `<fieldset class="productTagPicker" data-tag-revision="${esc(offer.revision)}" data-selected-tag=""><legend>Color tag</legend><p>Choose the item's tag. Discounts shown apply to this item today.</p><div class="productTagOptions" role="group" aria-label="Item color tag"><button type="button" class="productTagButton productTagNone" data-color-tag="" aria-pressed="true"><span>No color tag</span><strong>Full price</strong></button>${offer.tags.map(square).join('')}</div><p class="productTagSelection" role="status">No color tag selected · Full price</p>${offer.tags.length?'':'<p>No colors are configured yet. Add them in OFFICE under Color tags, donations & loyalty.</p>'}</fieldset>`;
+}
+function thriftBindProductTags(form){
+ const picker=form.querySelector('.productTagPicker');if(!picker)return;
+ // Set properties through the DOM so they also work with the app's strict style policy.
+ for(const button of picker.querySelectorAll('[data-tag-color]')){button.style.setProperty('--tag-color',button.dataset.tagColor);button.style.setProperty('--tag-ink',button.dataset.tagInk);}
+ picker.onclick=e=>{
+  const button=e.target.closest('[data-color-tag]');if(!button)return;
+  picker.dataset.selectedTag=button.dataset.colorTag;
+  for(const b of picker.querySelectorAll('[data-color-tag]'))b.setAttribute('aria-pressed',String(b===button));
+  picker.querySelector('.productTagSelection').textContent=button.dataset.colorTag?button.dataset.colorTag+' tag selected · '+button.querySelector('strong').textContent:'No color tag selected · Full price';
+  changedForms.set(form,'Color tag selection');
+  picker.closest('dialog')?.querySelector('#deskKeypadValue')?.focus({preventScroll:true});
+ };
+}
+function thriftProductTagData(form){
+ const picker=form.querySelector('.productTagPicker');
+ return picker?{color_tag:picker.dataset.selectedTag,color_tag_revision:picker.dataset.tagRevision}:{};
+}
 async function thriftOffice(action){
  if(action==='thrift-intake')return thriftIntake();
  if(action==='thrift-settings')return thriftSettings();
