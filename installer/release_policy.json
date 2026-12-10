@@ -1,5 +1,5 @@
 {
-  "unsigned_version": "0.80.0",
+  "unsigned_version": "0.81.0",
   "authorized_on": "2026-12-09",
-  "reason": "Owner requested publication of the confirmation-text updates and all other pending application updates on December 9, 2026, continuing the previously authorized unsigned releases while Microsoft publisher signing is pending. Limit this exception to v0.80.0. Preserve all existing operational data. Keep survey work as an unpublished preview, onboarding separate, and Clover card payments disabled."
+  "reason": "Owner requested publication of the Website Activity update on December 9, 2026, continuing the previously authorized unsigned releases while Microsoft publisher signing is pending. Limit this exception to v0.81.0. Preserve all existing operational data. Keep survey work as an unpublished preview, onboarding separate, and Clover card payments disabled."
 }

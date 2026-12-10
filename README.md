@@ -8,7 +8,7 @@ The installer offers **Server**, **Remote Manager**, or **Both**, with the requi
 
 Choose **MGC YFC Operations Server**, then open its white-truck Start-menu shortcut. The server runs in a desktop window and can be minimized to the system tray. On that PC visit `http://localhost:8080` to create the first administrator. Add vehicles and employees in Settings. Phones use the staff-network address printed in the server window.
 
-## Website Activity (prepared for the next application release)
+## Website Activity (v0.81.0)
 
 In OFFICE, use **Global → Websites → Website reporting → Website Activity** for page-view counts and confirmed form submissions across Coast YFC, Thrift Mart and Binopoly. Administrators have access; other users need **View website page counts and form submission logs**. That permission also allows OFFICE access without a POS permission or a clock punch.
 
@@ -16,7 +16,7 @@ Filter by date (Central time, up to 366 days), website, page and form. Pages and
 
 Collection runs on the existing public Sites. The Coast YFC Site stores only anonymous page events and accepted form metadata in additive D1 tables. Retried events and form submissions are deduplicated. Existing Google Tag Manager remains in place. A failed analytics write never prevents a saved customer request from succeeding.
 
-The Operations server checks `view_website_activity`, then exchanges a 45-second, single-use report grant with the fixed Coast YFC reporting endpoint. The website redeems it against the fixed Operations authorization endpoint; current permissions are checked again. Full login sessions and long-lived reporting keys are not shared. Report retrieval runs outside the server's global lock so the authorization callback cannot block other work. Collection needs no Operations update; viewing the report requires the next Operations server release and reopening OFFICE. No desktop installer change is required for this feature.
+The Operations server checks `view_website_activity`, then exchanges a 45-second, single-use report grant with the fixed Coast YFC reporting endpoint. The website redeems it against the fixed Operations authorization endpoint; current permissions are checked again. Full login sessions and long-lived reporting keys are not shared. Report retrieval runs outside the server's global lock so the authorization callback cannot block other work. Collection needs no Operations update; viewing the report requires Operations server v0.81.0 or later and reopening OFFICE. No desktop installer change is required for this feature.
 
 Website source revisions: Coast YFC version 59 (`4f805b0e9dca894c9c30e493a158d0deaded9683`), Thrift Mart version 19 (`f91399e8b174e0cc17d767127642f86aadcbc748`), and Binopoly version 11 (`7bf12fbea669a1c0378df4d85a4420bab14871c7`). Sites source project IDs are respectively `appgprj_6af0ae172db88191880aa2ca51b30df6`, `appgprj_6b00757235c08191bb0c72c3d48f1417`, and `appgprj_6b028f6aeb308191999e9a332507a354`. Use the Sites source workflow for future website changes; do not copy live credentials or databases into this repository.
 
