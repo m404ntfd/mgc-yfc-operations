@@ -38,7 +38,7 @@ class DispatchNotificationsTests(unittest.TestCase):
 
     def status(self, status, revision=None):
         job = self.job()
-        return self.f.call('status', dict(id=job['id'], revision=job['revision'] if revision is None else revision, status=status))
+        return self.f.call('status', dict(id=job['id'], revision=job['revision'] if revision is None else revision, status=status, cancellation_reason='customer'))
 
     def pending_request(self):
         self.assertEqual(self.f.call('admin/permissions', dict(name='Employee', can_create=False, see_requests=True))[0], 200)
@@ -143,7 +143,7 @@ class DispatchNotificationsTests(unittest.TestCase):
             self.assertTrue(server.dispatch_sms_process_one())
             for status in ('Confirmed', 'Canceled', 'Scheduled', 'Scheduled'):
                 job = next(j for j in self.f.call('state')[1]['jobs'] if j['id'] == entry['job_id'])
-                self.assertEqual(self.f.call('save', dict(job, status=status, notes='Edited note'))[0], 200)
+                self.assertEqual(self.f.call('save', dict(job, status=status, notes='Edited note', cancellation_reason='customer'))[0], 200)
                 self.assertFalse(server.dispatch_sms_process_one())
             server.init()
         self.assertEqual(self.sender.send.call_count, 2)

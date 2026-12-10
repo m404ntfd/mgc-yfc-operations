@@ -246,16 +246,16 @@ function quickView(offset){const today=localDate(new Date());$('date').value=off
 function openJob(id,type){if(user.can_create&&!state.vehicles.length){toast('Add a vehicle in Settings first.');if(user.admin)tab('settings');return;}editing=id?[...state.jobs,...(state.requests||[])].find(j=>j.id===id):null;$('jobForm').reset();$('jobForm').elements.status.innerHTML=(user.can_create?['Scheduled','In Route / In Progress','Completed','Canceled']:['Requested','Canceled']).map(v=>`<option value="${v}">${v==='Canceled'?'Cancelled':v}</option>`).join('');$('jobVehicle').innerHTML=state.vehicles.map(v=>`<option>${esc(v)}</option>`).join('');const j=editing||{state:'MS',type:type||'Pickup',status:user.can_create?'Scheduled':'Requested',start:$('date').value+'T09:00',end:$('date').value+'T10:00'};for(const [k,v]of Object.entries(j))if($('jobForm').elements[k])$('jobForm').elements[k].value=v;
 $('jobForm').elements.street.value=Object.hasOwn(j,'street')?j.street:(j.address||'');$('legacyAddress').hidden=!editing||!!j.street;
 const assigned=j.staffNames|| (j.staff?[j.staff]:[]);const names=[...new Set([...state.users.map(u=>u.name),...assigned])];$('employeeOptions').innerHTML=names.map(n=>`<label><input type="checkbox" name="staffNames" value="${esc(n)}" ${assigned.includes(n)?'checked':''}> ${esc(n)}${state.users.some(u=>u.name===n)?'':' (previous assignment)'}</label>`).join('');$('employeeDropdown').open=false;employeeSummary();$('editTitle').textContent=editing?(editing.request?'Review request':'Appointment details'):(user.can_create?'New appointment':'Submit appointment request');$('save').textContent=editing?.request?'Approve & schedule':user.can_create?'Save appointment':'Submit request';$('remove').hidden=!editing;$('formError').textContent='';const form=$('jobForm');$('startLabel').textContent=user.can_create?'Start *':'Requested Date & Time';form.elements.start.required=!!user.can_create;
-for(const name of ['end','vehicle']){form.elements[name].closest('label').hidden=!user.can_create;form.elements[name].disabled=!user.can_create;form.elements[name].required=!!user.can_create;}
+for(const name of ['end','vehicle']){form.elements[name].closest('fieldset,label').hidden=!user.can_create;form.elements[name].disabled=!user.can_create;form.elements[name].required=!!user.can_create;}
 $('employeeDropdown').closest('.employeeField').hidden=!user.can_create;
 if(!user.can_create){form.elements.start.value='';form.elements.end.value='';}
-layoutRequestForm();renderReviewPhotos();$('editor').showModal();}
+layoutRequestForm();window.AppointmentTime?.sync();renderReviewPhotos();$('editor').showModal();}
 $('login').onsubmit=async e=>{e.preventDefault();try{const wasSetup=setup;loginAttempts.textContent='';$('authError').textContent='';await api(setup?'setup':'login',Object.fromEntries(new FormData(e.target)));e.target.reset();await boot();if(wasSetup){tab('settings');settingsSection(3);}}catch(err){$('authError').textContent=err.message;loginAttempts.textContent=Number.isInteger(err.attemptsRemaining)?'Attempts Remaining Until Account Lock: '+err.attemptsRemaining:'';}};
 $('logout').onclick=async()=>{try{await api('logout',{pushDevice:commPushId()});clearInterval(timer);await boot();}catch(e){toast(e.message);}};
 $('dayTab').onclick=()=>quickView(null);$('weekTab').onclick=()=>quickView(0);$('nextWeekTab').onclick=()=>quickView(7);$('settingsTab').onclick=()=>tab('settings');$('addPickup').onclick=()=>openJob(null,'Pickup');$('addDelivery').onclick=()=>openJob(null,'Delivery');$('close').onclick=()=>$('editor').close();$('date').onchange=()=>{if(!$('date').value)$('date').value=localDate(new Date());tab('day');};$('filter').onchange=render;$('statusFilter').onchange=render;$('search').oninput=render;
 for(const [id,step]of [['prev',-1],['next',1]])$(id).onclick=()=>{$('date').value=shiftDate($('date').value,step*(mode==='week'?7:1));render();};
 $('jobs').onclick=e=>{const edit=e.target.closest('[data-edit]');const expand=!edit&&(e.target.closest('[data-expand],[data-toggle-appointment]')||e.target.closest('.job.collapsed'));if(expand){const id=expand.dataset.expand||expand.dataset.toggleAppointment||expand.dataset.appointment;if(expandedAppointments.has(id))expandedAppointments.delete(id);else expandedAppointments.add(id);render();return;}const b=e.target.closest('[data-edit]');if(b&&can('edit_appointments'))openJob(b.dataset.edit);const status=e.target.closest('[data-status]');if(status)openStatus(status.dataset.status);};
-$('jobForm').onsubmit=async e=>{e.preventDefault();$('save').disabled=true;bottomRequestSubmit.disabled=true;try{await api('save',{...Object.fromEntries(new FormData(e.target)),staffNames:new FormData(e.target).getAll('staffNames'),photos:requestPhotos,...(window.retailDeliveryContext?{retail_sale:window.retailDeliveryContext.sale.id,type:'Delivery'}:{}),...(editing?{id:editing.id,revision:editing.revision}:{})});$('editor').close();toast('Appointment saved.');await refresh().catch(()=>toast('Saved. Reconnect to refresh the schedule.'));}catch(err){$('formError').textContent=err.message;}finally{$('save').disabled=false;bottomRequestSubmit.disabled=false;}};
+$('jobForm').onsubmit=async e=>{e.preventDefault();$('save').disabled=true;bottomRequestSubmit.disabled=true;try{const saved=await saveDispatchAppointment('save',{...Object.fromEntries(new FormData(e.target)),staffNames:new FormData(e.target).getAll('staffNames'),photos:requestPhotos,...(window.retailDeliveryContext?{retail_sale:window.retailDeliveryContext.sale.id,type:'Delivery'}:{}),...(editing?{id:editing.id,revision:editing.revision}:{})});if(!saved)return;$('editor').close();toast('Appointment saved.');await refresh().catch(()=>toast('Saved. Reconnect to refresh the schedule.'));}catch(err){$('formError').textContent=err.message;}finally{$('save').disabled=false;bottomRequestSubmit.disabled=false;}};
 $('remove').onclick=async()=>{if(!editing||!confirm('Remove this appointment from the schedule? Use Canceled status instead if you want to keep its details.'))return;try{await api('delete',{id:editing.id,revision:editing.revision});$('editor').close();toast('Appointment removed.');await refresh().catch(()=>toast('Removed. Reconnect to refresh the schedule.'));}catch(e){$('formError').textContent=e.message;}};
 $('vehicleForm').onsubmit=async e=>{e.preventDefault();try{await api('vehicle',Object.fromEntries(new FormData(e.target)));e.target.reset();await refresh();toast('Vehicle added.');}catch(err){toast(err.message);}};
 $('auditButton').onclick=async()=>{try{const a=await api('audit');$('audit').innerHTML=a.map(r=>`<div class="listRow">${esc(r.action)}<div class="muted">${esc(r.actor)} · ${esc(r.at.replace('T',' '))}</div></div>`).join('')||'<p>No changes yet.</p>';}catch(e){toast(e.message);}};
@@ -302,7 +302,13 @@ window.addEventListener('offline',()=>{setServerConnection(false);$('offline').h
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user)retryConnection();});
 
 function employeeSummary(){const selected=[...$('employeeOptions').querySelectorAll('input:checked')].map(e=>e.value);$('employeeSummary').textContent=selected.length?selected.join(', '):'Select employees (optional)';}
-$('employeeOptions').onchange=employeeSummary;
+$('employeeOptions').onchange=()=>{employeeSummary();$('employeeDropdown').open=false;$('employeeSummary').focus({preventScroll:true});};
+$('jobVehicle').addEventListener('change',()=>{$('jobVehicle').blur();});
+document.addEventListener('pointerdown',event=>{
+ if(!$('employeeDropdown').contains(event.target))$('employeeDropdown').open=false;
+ if(!$('jobVehicle').contains(event.target)&&document.activeElement===$('jobVehicle'))$('jobVehicle').blur();
+ for(const choices of $('jobForm').querySelectorAll('.workTimeChoices[open]'))if(!choices.contains(event.target))choices.open=false;
+});
 
 let statusEditing=null;
 function openStatus(id){
@@ -315,7 +321,7 @@ function openStatus(id){
 $('statusClose').onclick=()=>$('statusDialog').close();
 $('statusForm').onsubmit=async e=>{
  e.preventDefault();if(!statusEditing)return;$('statusSave').disabled=true;
- try{await api('status',{id:statusEditing.id,revision:statusEditing.revision,status:new FormData(e.target).get('appointmentStatus')});$('statusDialog').close();toast('Status updated.');await refresh().catch(()=>toast('Status saved. Reconnect to refresh the schedule.'));}
+ try{const saved=await saveDispatchAppointment('status',{id:statusEditing.id,revision:statusEditing.revision,status:new FormData(e.target).get('appointmentStatus')});if(!saved)return;$('statusDialog').close();toast('Status updated.');await refresh().catch(()=>toast('Status saved. Reconnect to refresh the schedule.'));}
  catch(err){$('statusError').textContent=err.message;}
  finally{$('statusSave').disabled=false;}
 };
@@ -4479,13 +4485,14 @@ function workJobAssignmentBind(form,data){
 
 // END PIN KEYPAD
 // BEGIN SHIFT TIME PICKER
-// Quarter-hour choices for scheduled shifts; typed times keep their exact minutes.
+// Shared shift/appointment choices. Typed times keep their exact minutes.
 (()=>{
- const form=document.getElementById('workShiftForm');if(!form)return;
+ function create(form,appointment=false){
+ if(!form)return {sync:()=>{}};
  const widgets=[],pad=value=>String(value).padStart(2,'0');
  for(const name of ['start','end']){
   const source=form.elements[name],title=name==='start'?'Start':'End',oldLabel=source.closest('label');
-  const field=document.createElement('fieldset');field.className='workDateTime';field.dataset.shiftTime=name;
+  const field=document.createElement('fieldset');field.className='workDateTime'+(appointment?' appointmentDateTime':'');field.dataset.shiftTime=name;
   field.innerHTML=`<legend>${title}</legend><div class="workDateTimeInputs">
    <label>Date<input type="date" data-time-date aria-label="${title} date" required></label>
    <label>Hour<input type="number" min="1" max="12" step="1" inputmode="numeric" data-time-hour aria-label="${title} hour" required></label>
@@ -4496,6 +4503,11 @@ function workJobAssignmentBind(form,data){
    <div><strong>Minutes</strong><div class="workTimeWheel" data-minute-choices role="group" aria-label="${title} minute choices"></div></div>
    <div><strong>AM / PM</strong><div class="workTimeWheel" data-period-choices role="group" aria-label="${title} AM or PM choices"></div></div></div>
   </details><small class="workTypedMinutes" data-typed-minutes hidden></small>`;
+  if(appointment){
+   const index=originalFields.indexOf(oldLabel);if(index>=0)originalFields[index]=field;
+   if(name==='start'){field.querySelector('legend').replaceChildren(oldLabel.querySelector('#startLabel'));}
+   else field.querySelector('legend').textContent='End *';
+  }
   oldLabel.replaceWith(field);source.hidden=true;source.required=false;source.step='any';field.append(source);
   const date=field.querySelector('[data-time-date]'),hour=field.querySelector('[data-time-hour]'),minute=field.querySelector('[data-time-minute]'),period=field.querySelector('[data-time-period]'),choices=field.querySelector('details');
   const wheels=[];
@@ -4531,6 +4543,10 @@ function workJobAssignmentBind(form,data){
   }
   wheel(hour,Array.from({length:12},(_,i)=>i+1),'[data-hour-choices]');wheel(minute,[0,15,30,45],'[data-minute-choices]');wheel(period,['AM','PM'],'[data-period-choices]');
   function sync(){
+   const required=appointment?!!user?.can_create:true;
+   field.hidden=source.disabled;
+   for(const input of [date,hour,minute,period]){input.disabled=source.disabled;input.required=required&&!source.disabled;}
+   source.required=false;
    const match=source.value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/),hours=match?Number(match[2]):name==='start'?9:17;
    date.value=match?.[1]||'';hour.value=pad(hours%12||12);minute.value=match?.[3]||'00';period.value=hours>=12?'PM':'AM';choices.open=false;reflect();
   }
@@ -4541,8 +4557,12 @@ function workJobAssignmentBind(form,data){
   });
   source.addEventListener('input',sync);source.addEventListener('change',sync);widgets.push({sync,choices});sync();
  }
- window.WorkShiftTime={sync:()=>widgets.forEach(widget=>widget.sync())};
- form.addEventListener('reset',()=>queueMicrotask(()=>window.WorkShiftTime.sync()));
+ const controller={sync:()=>widgets.forEach(widget=>widget.sync())};
+ form.addEventListener('reset',()=>queueMicrotask(()=>controller.sync()));
+ return controller;
+ }
+ window.WorkShiftTime=create(document.getElementById('workShiftForm'));
+ window.AppointmentTime=create(document.getElementById('jobForm'),true);
 })();
 
 // END SHIFT TIME PICKER
@@ -4853,6 +4873,26 @@ onlineRequestsDialog.addEventListener('click',event=>{
 // BEGIN DISPATCH NOTIFICATIONS
 // Server text delivery with per-message history and explicit resend confirmation.
 // Opening a phone compose window is never recorded as a successful send.
+async function saveDispatchAppointment(path,payload){
+ try{return await api(path,payload);}catch(error){
+  if(!error.details?.cancellation_reason_required)throw error;
+  const account=user?.name,info=error.details;
+  const dialog=document.createElement('dialog');dialog.id='dispatchCancellationDialog';dialog.setAttribute('aria-labelledby','dispatchCancellationTitle');
+  dialog.innerHTML=`<div class="dialogTop"><h2 id="dispatchCancellationTitle">Cancel appointment</h2><button type="button" data-back aria-label="Go back without canceling">✕</button></div><p>Choose why this pickup or delivery is being canceled. Selecting a reason saves the appointment.</p><p>${info.automatic_enabled?'One cancellation text will be sent automatically. Both reasons share the same once-per-appointment limit.':'Automatic cancellation texts are off in OFFICE. The reason will be saved without sending a text.'}</p><div class="dispatchCancellationChoices">${info.cancellation_options.map(option=>`<section><button type="button" data-reason="${esc(option.value)}">${esc(option.label)}</button><p>${esc(option.message)}</p></section>`).join('')}</div><button type="button" data-back>Go back</button>`;
+  document.body.append(dialog);
+  const reason=await new Promise(resolve=>{
+   let selected=null;
+   dialog.querySelectorAll('[data-back]').forEach(button=>button.onclick=()=>dialog.close());
+   dialog.querySelectorAll('[data-reason]').forEach(button=>button.onclick=()=>{selected=button.dataset.reason;dialog.close();});
+   dialog.addEventListener('close',()=>{dialog.remove();resolve(selected);},{once:true});
+   dialog.showModal();dialog.querySelector('[data-back]').focus();
+  });
+  if(!reason||!account||user?.name!==account)return null;
+  // The server rechecks permissions/revision and commits the cancellation and
+  // its durable text together. Back, X, Escape and failed saves never send.
+  return api(path,{...payload,cancellation_reason:reason});
+ }
+}
 async function dispatchTextMessage(jobId,pickMessage=false,messageEvent=''){
  if(!user||!(can('text_contacts')||(messageEvent==='scheduled'&&(can('create_appointments')||can('review_requests')))))return;
  document.querySelector('#dispatchTextDialog')?.remove();
@@ -4908,19 +4948,23 @@ jobCard=function(job){
   const updated=new Date(entry.updated_at*1000);
   const timestamp=entry.updated_at>0&&Number.isFinite(updated.getTime())?` · <time datetime="${updated.toISOString()}">${esc(updated.toLocaleString())}</time>`:'';
   const issue=['failed','unknown'].includes(entry.status)&&entry.detail?`<br>${esc(entry.detail)}`:'';
-  return `<p class="dispatchTextSummary">${event==='scheduled'?'Confirmation text':event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
+  return `<p class="dispatchTextSummary">${event==='scheduled'?'Confirmation text':event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='canceled'?'Cancellation text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
  }).join('');
  let card=dispatchOriginalJobCard(job);
+ if(job.status==='Canceled'){
+  card=card.replace(/<a class="textCustomer"[^>]*>.*?<\/a>/,'');
+  if(messages.canceled&&can('text_contacts'))card=card.replace('<div class="contactActions">','<div class="contactActions"><button class="dispatchResendCancellation" type="button">Text Cancellation</button>');
+ }
  if(job.phone&&!job.request&&['Scheduled','Confirmed'].includes(job.status)&&can('view_schedule')&&(can('create_appointments')||can('review_requests'))){
   card=card.replace('<div class="contactActions">','<div class="contactActions"><button class="dispatchResendConfirmation" type="button">Resend confirmation</button>');
  }
  return card.replace('</article>',details+'</article>');
 };
 document.addEventListener('click',event=>{
- const link=event.target.closest('.textCustomer,.dispatchChooseText,.dispatchResendConfirmation');if(!link)return;
+ const link=event.target.closest('.textCustomer,.dispatchChooseText,.dispatchResendConfirmation,.dispatchResendCancellation');if(!link)return;
  const jobId=link.closest('[data-appointment]')?.dataset.appointment;if(!jobId)return;
- event.preventDefault();event.stopPropagation();dispatchTextMessage(jobId,link.classList.contains('dispatchChooseText'),link.classList.contains('dispatchResendConfirmation')?'scheduled':'');
+ event.preventDefault();event.stopPropagation();dispatchTextMessage(jobId,link.classList.contains('dispatchChooseText'),link.classList.contains('dispatchResendConfirmation')?'scheduled':link.classList.contains('dispatchResendCancellation')?'canceled':'');
 },true);
-new MutationObserver(()=>{if(!user||!$('auth').hidden)document.querySelector('#dispatchTextDialog')?.remove();}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});
+new MutationObserver(()=>{if(!user||!$('auth').hidden){document.querySelector('#dispatchTextDialog')?.remove();document.querySelector('#dispatchCancellationDialog')?.close();}}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});
 
 // END DISPATCH NOTIFICATIONS

@@ -1,5 +1,25 @@
 // Server text delivery with per-message history and explicit resend confirmation.
 // Opening a phone compose window is never recorded as a successful send.
+async function saveDispatchAppointment(path,payload){
+ try{return await api(path,payload);}catch(error){
+  if(!error.details?.cancellation_reason_required)throw error;
+  const account=user?.name,info=error.details;
+  const dialog=document.createElement('dialog');dialog.id='dispatchCancellationDialog';dialog.setAttribute('aria-labelledby','dispatchCancellationTitle');
+  dialog.innerHTML=`<div class="dialogTop"><h2 id="dispatchCancellationTitle">Cancel appointment</h2><button type="button" data-back aria-label="Go back without canceling">✕</button></div><p>Choose why this pickup or delivery is being canceled. Selecting a reason saves the appointment.</p><p>${info.automatic_enabled?'One cancellation text will be sent automatically. Both reasons share the same once-per-appointment limit.':'Automatic cancellation texts are off in OFFICE. The reason will be saved without sending a text.'}</p><div class="dispatchCancellationChoices">${info.cancellation_options.map(option=>`<section><button type="button" data-reason="${esc(option.value)}">${esc(option.label)}</button><p>${esc(option.message)}</p></section>`).join('')}</div><button type="button" data-back>Go back</button>`;
+  document.body.append(dialog);
+  const reason=await new Promise(resolve=>{
+   let selected=null;
+   dialog.querySelectorAll('[data-back]').forEach(button=>button.onclick=()=>dialog.close());
+   dialog.querySelectorAll('[data-reason]').forEach(button=>button.onclick=()=>{selected=button.dataset.reason;dialog.close();});
+   dialog.addEventListener('close',()=>{dialog.remove();resolve(selected);},{once:true});
+   dialog.showModal();dialog.querySelector('[data-back]').focus();
+  });
+  if(!reason||!account||user?.name!==account)return null;
+  // The server rechecks permissions/revision and commits the cancellation and
+  // its durable text together. Back, X, Escape and failed saves never send.
+  return api(path,{...payload,cancellation_reason:reason});
+ }
+}
 async function dispatchTextMessage(jobId,pickMessage=false,messageEvent=''){
  if(!user||!(can('text_contacts')||(messageEvent==='scheduled'&&(can('create_appointments')||can('review_requests')))))return;
  document.querySelector('#dispatchTextDialog')?.remove();
@@ -55,17 +75,21 @@ jobCard=function(job){
   const updated=new Date(entry.updated_at*1000);
   const timestamp=entry.updated_at>0&&Number.isFinite(updated.getTime())?` · <time datetime="${updated.toISOString()}">${esc(updated.toLocaleString())}</time>`:'';
   const issue=['failed','unknown'].includes(entry.status)&&entry.detail?`<br>${esc(entry.detail)}`:'';
-  return `<p class="dispatchTextSummary">${event==='scheduled'?'Confirmation text':event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
+  return `<p class="dispatchTextSummary">${event==='scheduled'?'Confirmation text':event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='canceled'?'Cancellation text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
  }).join('');
  let card=dispatchOriginalJobCard(job);
+ if(job.status==='Canceled'){
+  card=card.replace(/<a class="textCustomer"[^>]*>.*?<\/a>/,'');
+  if(messages.canceled&&can('text_contacts'))card=card.replace('<div class="contactActions">','<div class="contactActions"><button class="dispatchResendCancellation" type="button">Text Cancellation</button>');
+ }
  if(job.phone&&!job.request&&['Scheduled','Confirmed'].includes(job.status)&&can('view_schedule')&&(can('create_appointments')||can('review_requests'))){
   card=card.replace('<div class="contactActions">','<div class="contactActions"><button class="dispatchResendConfirmation" type="button">Resend confirmation</button>');
  }
  return card.replace('</article>',details+'</article>');
 };
 document.addEventListener('click',event=>{
- const link=event.target.closest('.textCustomer,.dispatchChooseText,.dispatchResendConfirmation');if(!link)return;
+ const link=event.target.closest('.textCustomer,.dispatchChooseText,.dispatchResendConfirmation,.dispatchResendCancellation');if(!link)return;
  const jobId=link.closest('[data-appointment]')?.dataset.appointment;if(!jobId)return;
- event.preventDefault();event.stopPropagation();dispatchTextMessage(jobId,link.classList.contains('dispatchChooseText'),link.classList.contains('dispatchResendConfirmation')?'scheduled':'');
+ event.preventDefault();event.stopPropagation();dispatchTextMessage(jobId,link.classList.contains('dispatchChooseText'),link.classList.contains('dispatchResendConfirmation')?'scheduled':link.classList.contains('dispatchResendCancellation')?'canceled':'');
 },true);
-new MutationObserver(()=>{if(!user||!$('auth').hidden)document.querySelector('#dispatchTextDialog')?.remove();}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});
+new MutationObserver(()=>{if(!user||!$('auth').hidden){document.querySelector('#dispatchTextDialog')?.remove();document.querySelector('#dispatchCancellationDialog')?.close();}}).observe($('auth'),{attributes:true,attributeFilter:['hidden']});

@@ -74,10 +74,11 @@ class MobizTests(unittest.TestCase):
         self.assertEqual(self.f.call('dispatch-notifications/connection',dict(action='save-check',revision=0,**self.credentials),employee)[0],403)
         self.http.assert_not_called();connected=self.setup_connection();sender=self.sender()
         self.assertEqual(self.f.call('dispatch-notifications/connection',dict(action='disconnect',revision=0))[0],409)
-        cfg=self.f.call('dispatch-notifications/settings')[1]['settings'];self.assertEqual(self.f.call('dispatch-notifications/settings',dict(cfg,scheduled_enabled=True,on_way_enabled=True,completed_enabled=True))[0],200)
+        cfg=self.f.call('dispatch-notifications/settings')[1]['settings'];self.assertEqual(self.f.call('dispatch-notifications/settings',dict(cfg,scheduled_enabled=True,on_way_enabled=True,completed_enabled=True,canceled_enabled=True))[0],200)
         self.assertEqual(self.f.call('dispatch-notifications/connection',dict(action='disconnect',revision=connected['revision']))[0],200)
         self.assertIsNone(self.sender());self.assertFalse(self.f.call('dispatch-notifications/settings')[1]['settings']['on_way_enabled'])
         self.assertFalse(self.f.call('dispatch-notifications/settings')[1]['settings']['scheduled_enabled'])
+        self.assertFalse(self.f.call('dispatch-notifications/settings')[1]['settings']['canceled_enabled'])
         self.assertEqual(sender.send(self.entry()),dict(accepted=False,reason='connection_changed'))
         self.assertEqual(self.http.call_count,1)
 

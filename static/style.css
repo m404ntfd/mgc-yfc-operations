@@ -1121,6 +1121,10 @@ html[data-theme=dark] .workDateTime input[type=date]{color-scheme:dark}
 .workTimeWheel button:focus-visible,.workTimeChoices summary:focus-visible{outline:3px solid var(--work-accent,var(--accent));outline-offset:1px}
 .workTypedMinutes{display:block;margin-top:8px;color:inherit}
 .workTypedMinutes[hidden]{display:none}
+.appointmentDateTime{--work-text:var(--text,#282b36);--work-surface:var(--panel,#fff);--work-border:var(--line,var(--border,#ccd8d0));--work-highlight:var(--input-bg,var(--panel,#fff));--work-accent:var(--glass-accent,var(--rt-accent,var(--accent,#b51f2b)))}
+.appointmentDateTime .workDateTimeInputs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.appointmentDateTime .workDateTimeInputs>label:first-child{grid-column:1/-1}
+.appointmentDateTime[hidden]{display:none}
 @media(max-width:620px){.workDateTimeInputs{grid-template-columns:repeat(3,minmax(0,1fr))}.workDateTimeInputs>label:first-child{grid-column:1/-1}.workDateTime{padding:10px}.workTimeColumns{gap:8px}.workTimeChoices summary span{display:inline-block}}
 
 /* END SHIFT TIME PICKER */
@@ -1253,6 +1257,15 @@ body:not(.officeReceiptsEmbed):not(.officeOpsSettingsEmbed) #receiptCategoriesOp
 #dispatchTextDialog::backdrop{background:#0008}
 .job .dispatchTextSummary{grid-column:1/-1;padding:10px 14px;margin:4px 0;border:1px solid var(--line,#bdcddd);border-radius:8px;line-height:1.5;overflow-wrap:anywhere}
 .job.collapsed .dispatchTextSummary{display:none}
+#dispatchCancellationDialog{width:min(740px,calc(100vw - 24px));max-height:90dvh;overflow:auto;box-sizing:border-box;padding:24px;color:var(--text,#282b36);background:var(--panel,#fff);border:1px solid var(--line,var(--border,#ccd8d0));border-radius:16px}
+#dispatchCancellationDialog::backdrop{background:#0008}
+#dispatchCancellationDialog h2{margin:0}
+#dispatchCancellationDialog p{line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit}
+#dispatchCancellationDialog button{min-height:48px;font:inherit}
+.dispatchCancellationChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}
+.dispatchCancellationChoices section{padding:16px;border:1px solid var(--line,var(--border,#ccd8d0));border-radius:10px}
+.dispatchCancellationChoices button{width:100%;font-weight:700}
+@media(max-width:600px){#dispatchCancellationDialog{padding:16px}.dispatchCancellationChoices{grid-template-columns:1fr}}
 @media(max-width:480px){#dispatchTextDialog{padding:18px}#dispatchTextDialog .dispatchTextActions>*{flex:1 1 100%}}
 
 /* END DISPATCH NOTIFICATIONS */

@@ -51,6 +51,32 @@ Recorded automatic phone calls are deferred by the user's request to finish text
 
 ## Validation
 
+Appointment cancellation adds one shared automatic milestone for both reasons:
+Customer Requested Cancel and Canceled by Store. The first canceled save (including
+the quick Status Update action and pending requests) requires a reason. OFFICE's
+Pickup & delivery texts page has a single cancellation switch and two templates.
+Existing stores with automatic dispatch texting enabled inherit cancellation texts
+on upgrade; a new installation stays off. Explicit saved choices always win, and
+older OFFICE settings saves preserve the new fields.
+
+The reason and immutable message enter the database transaction with the appointment
+save. Back, X, Escape, permission failures and revision conflicts do not cancel or
+send. A separate first-cancellation record consumes this milestone even if automatic
+texts are disabled or sending fails; selecting the other reason or toggling status
+never resets it. Already-canceled records are marked historical without changing
+their data or sending retroactive texts. Queued cancellation texts are suppressed
+if the appointment is no longer canceled. Explicit manual resends use the usual
+review, permission and duplicate-message safeguards. Disconnecting or replacing
+Mobiz credentials disables every automatic text switch, including cancellation.
+
+The appointment editor shares the shift quarter-hour picker: 00/15/30/45 choices,
+with exact typed dates and times preserved. Selecting or deselecting an employee
+closes the list while retaining other checked employees; outside pointer presses
+close lists and time choices. Native vehicle choices close and release focus after
+selection. `test_appointment_editor_ui.py` checks the shared controls and cancellation
+flow at desktop and phone widths; `test_dispatch_cancellation` checks the transaction,
+permissions, first-save marker, concurrency, migration and once-only SMS behavior.
+
 - `test_mobiz_sms` validates documented payloads, token refresh, rejection/uncertain handling, secrets protection, admin/revision checks, network calls outside the shared lock, encryption-key backup and restoration.
 - `test_dispatch_notifications`, `test_server`, `test_web_assets`, `test_updater` and `test_remote` cover status hooks, outbox idempotency, permissions, retained history, packaging and shared-server regressions.
 - `python test_mobiz_setup_ui.py`: passed; authorization-only checks, private inputs, dirty-form protection, failed refresh after successful save, disconnect resets and mobile layout.

@@ -83,7 +83,7 @@ class Tests(unittest.TestCase):
   self.assertEqual(self.call('update-config',{'repository':'other/repo'},employee)[0],403)
   self.assertEqual(self.call('update-install',{'version':'0.2.1'},employee)[0],403)
   fresh=self.call('state',client=employee)[1]['jobs'][0]
-  self.assertEqual(self.call('save',{**fresh,'status':'Canceled'},employee)[0],200)
+  self.assertEqual(self.call('save',{**fresh,'status':'Canceled','cancellation_reason':'customer'},employee)[0],200)
   self.assertEqual(self.call('save',job,employee)[0],200)
   fresh=self.call('state')[1]['jobs'][0]
   self.assertEqual(self.call('delete',fresh,employee)[0],200)
@@ -133,7 +133,7 @@ class Tests(unittest.TestCase):
   self.assertEqual(self.call('save',{**pending,'status':'Scheduled','vehicle':'Truck 1','end':'2026-12-01T10:00'})[0],200)
   self.assertEqual(len(self.call('state')[1]['requests']),0)
   approved=next(j for j in self.call('state')[1]['jobs'] if j['id']==pending['id'])
-  self.assertEqual(self.call('status',{**approved,'status':'Canceled'},requester)[0],200)
+  self.assertEqual(self.call('status',{**approved,'status':'Canceled','cancellation_reason':'customer'},requester)[0],200)
   self.assertEqual(self.call('save',{'customer':'Name only','type':'Pickup','status':'Requested'},requester)[0],200)
   minimal=next(j for j in self.call('state',client=requester)[1]['requests'] if j['customer']=='Name only')
   self.assertEqual(minimal['start'],'')

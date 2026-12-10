@@ -229,7 +229,7 @@ def mobiz_connection_post(handler, data):
 def mobiz_connection_reset(c,u):
     settings = dispatch_sms_settings(c)
     revision = settings.pop('revision')
-    settings.update(scheduled_enabled=False,on_way_enabled=False,completed_enabled=False)
+    settings.update(scheduled_enabled=False,on_way_enabled=False,completed_enabled=False,canceled_enabled=False)
     c.execute('INSERT INTO dispatch_sms_settings VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,body=excluded.body', (revision+1,json.dumps(settings)))
     c.execute("UPDATE dispatch_sms_messages SET status='failed',detail='Mobiz connection changed before sending. Review before sending again.',updated_at=? WHERE status='queued'", (time.time(),))
     dispatch_sms_audit(c,u['name'],'Mobiz connection changed; automatic texts turned off','')

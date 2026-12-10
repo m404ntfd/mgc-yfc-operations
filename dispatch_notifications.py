@@ -5,11 +5,14 @@ verified. Opening a phone's compose window never counts as a successful send.
 """
 
 DISPATCH_SMS_DEFAULTS = {
-    'scheduled_enabled': False, 'on_way_enabled': False, 'completed_enabled': False,
+    'scheduled_enabled': False, 'on_way_enabled': False, 'completed_enabled': False, 'canceled_enabled': False,
     'scheduled_message': 'Hi {customer}, your Thrift Mart {type} is confirmed for {date}, {time}–{end_time} at {address}. Thank you!',
     'on_way_message': 'Hi {customer}, this is Thrift Mart. Our team is on the way for your scheduled {type}. Please let us know if anything has changed. Thank you!',
     'completed_message': 'Hi {customer}, thank you for choosing Thrift Mart! Your {type} is complete. Thank you for supporting the ministry of Youth for Christ.',
+    'canceled_customer_message': 'Hi {customer}, as you requested, your Thrift Mart {type} appointment has been canceled. Please call the store if you would like to schedule again.',
+    'canceled_store_message': 'Hi {customer}, we are sorry, but Thrift Mart has canceled your {type} appointment. Please call the store to discuss another appointment. We apologize for the inconvenience.',
 }
+DISPATCH_CANCELLATION_REASONS = {'customer': 'Customer Requested Cancel', 'store': 'Canceled by Store'}
 DISPATCH_SMS_ACTIVE = ('queued', 'sending', 'accepted', 'delivered', 'unknown')
 DISPATCH_SMS_CONTACT_NOTE = 'To contact your driver, please call the store. Drivers cannot see replies to this text.'
 
@@ -26,6 +29,13 @@ def dispatch_sms_init(c):
         provider_reference TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '')''')
     c.execute('CREATE INDEX IF NOT EXISTS dispatch_sms_job ON dispatch_sms_messages(job_id,event,created_at)')
     c.execute('CREATE INDEX IF NOT EXISTS dispatch_sms_queue ON dispatch_sms_messages(status,created_at)')
+    if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='dispatch_sms_first_canceled'").fetchone():
+        c.execute('''CREATE TABLE dispatch_sms_first_canceled(
+            job_id TEXT PRIMARY KEY, reason TEXT NOT NULL, actor TEXT NOT NULL, at REAL NOT NULL)''')
+        # Old cancellations never trigger new texts or change their saved records.
+        for row in c.execute('SELECT id,body FROM jobs').fetchall():
+            if json.loads(row['body']).get('status') == 'Canceled':
+                c.execute("INSERT INTO dispatch_sms_first_canceled VALUES(?,'legacy','',0)", (row['id'],))
     c.execute('''CREATE TABLE IF NOT EXISTS dispatch_sms_confirmation_context(
         message_id TEXT PRIMARY KEY, start TEXT NOT NULL, end TEXT NOT NULL)''')
     # Keep the original context table compatible with older server versions.
@@ -53,7 +63,12 @@ def dispatch_sms_settings(c):
     row = c.execute('SELECT * FROM dispatch_sms_settings WHERE id=1').fetchone()
     settings = dict(DISPATCH_SMS_DEFAULTS)
     if row:
-        settings.update(json.loads(row['body']))
+        saved = json.loads(row['body'])
+        settings.update(saved)
+        # Join the store's existing automatic-text workflow on upgrade. A new
+        # installation stays off; an explicit OFFICE choice is always retained.
+        if 'canceled_enabled' not in saved:
+            settings['canceled_enabled'] = any(saved.get(event+'_enabled') is True for event in ('scheduled','on_way','completed'))
     return dict(settings, revision=row['revision'] if row else 0)
 
 
@@ -65,10 +80,11 @@ def dispatch_sms_config(c, u, data=None):
         if type(data.get('revision')) is not int or data['revision'] != current['revision']:
             raise Problem('Notification settings changed. Refresh before saving.', 409)
         settings = {}
-        for event in ('scheduled', 'on_way', 'completed'):
+        for event in ('scheduled', 'on_way', 'completed', 'canceled_customer', 'canceled_store'):
             # Older OFFICE clients do not know about confirmation messages.
-            source = current if event == 'scheduled' and not any(event+k in data for k in ('_enabled', '_message')) else data
-            enabled = source.get(event + '_enabled')
+            enabled_key = 'canceled_enabled' if event.startswith('canceled_') else event+'_enabled'
+            source = current if not any(k in data for k in (enabled_key,event+'_message')) else data
+            enabled = source.get(enabled_key)
             if type(enabled) is not bool:
                 raise Problem('Choose whether automatic messages are enabled.')
             message = source.get(event + '_message')
@@ -83,7 +99,7 @@ def dispatch_sms_config(c, u, data=None):
                 raise Problem('Use only {customer}, {type}, {date}, {time}, {end_time} and {address} as message placeholders.')
             if enabled and dispatch_sms_service(c) is None:
                 raise Problem('Connect the texting service before turning on automatic texts. You can save the message wording now.')
-            settings[event + '_enabled'] = enabled
+            settings[enabled_key] = enabled
             settings[event + '_message'] = message
         c.execute('INSERT INTO dispatch_sms_settings VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,body=excluded.body',
                   (current['revision'] + 1, json.dumps(settings)))
@@ -228,11 +244,17 @@ def dispatch_sms_snapshot(c, u, job_id, choice=None):
     event = choice.get('event') or ('completed' if job.get('status') == 'Completed' else 'on_way')
     if not isinstance(event, str):
         raise Problem('Choose a message to send.')
-    if event in ('scheduled', 'on_way', 'completed'):
+    if event in ('scheduled', 'on_way', 'completed', 'canceled'):
         if event == 'scheduled' and not dispatch_sms_confirmation_available(job):
             raise Problem('Confirm and schedule this request before sending an appointment confirmation.', 409)
-        message = dispatch_sms_text(settings, event, job)
-        title = {'scheduled': 'Text Appointment Confirmation', 'completed': 'Text Thank You', 'on_way': 'Text On Our Way'}[event]
+        template = event
+        if event == 'canceled':
+            cancellation = c.execute('SELECT reason FROM dispatch_sms_first_canceled WHERE job_id=?', (job_id,)).fetchone()
+            if job.get('status') != 'Canceled' or not cancellation or cancellation['reason'] not in DISPATCH_CANCELLATION_REASONS:
+                raise Problem('No current cancellation message is available. Choose a configured preset instead.',409)
+            template = 'canceled_'+cancellation['reason']
+        message = dispatch_sms_text(settings, template, job)
+        title = {'scheduled': 'Text Appointment Confirmation', 'completed': 'Text Thank You', 'on_way': 'Text On Our Way', 'canceled': 'Text Cancellation'}[event]
     elif event == 'custom':
         raise Problem('Custom texting is unavailable. Choose a preset message configured in OFFICE.')
     elif event.startswith('preset:'):
@@ -280,15 +302,29 @@ def dispatch_sms_enqueue(c, u, job_id, revision, job, event, mode, request_key, 
     return dict(c.execute('SELECT * FROM dispatch_sms_messages WHERE id=?', (ident,)).fetchone())
 
 
-def dispatch_sms_transition(c, u, job_id, revision, previous, job):
+def dispatch_sms_transition(c, u, job_id, revision, previous, job, cancellation_reason=None):
     previous_job = previous if isinstance(previous, dict) else {'status': previous}
     previous_status = previous_job.get('status')
     event = {'In Route / In Progress': 'on_way', 'Completed': 'completed'}.get(job.get('status'))
+    message = None
+    if job.get('status') == 'Canceled':
+        if c.execute('SELECT 1 FROM dispatch_sms_first_canceled WHERE job_id=?', (job_id,)).fetchone():
+            return
+        if not isinstance(cancellation_reason,str) or cancellation_reason not in DISPATCH_CANCELLATION_REASONS:
+            settings = dispatch_sms_settings(c)
+            raise Problem('Choose why this appointment is being canceled before saving.', 409,
+                          cancellation_reason_required=True, automatic_enabled=settings['canceled_enabled'],
+                          cancellation_options=[dict(value=value,label=label,message=dispatch_sms_text(settings,'canceled_'+value,job))
+                                                for value,label in DISPATCH_CANCELLATION_REASONS.items()])
+        c.execute('INSERT INTO dispatch_sms_first_canceled VALUES(?,?,?,?)', (job_id,cancellation_reason,u['name'],time.time()))
+        dispatch_sms_audit(c,u['name'],'Appointment canceled: '+DISPATCH_CANCELLATION_REASONS[cancellation_reason],job_id)
+        event = 'canceled'
+        message = dispatch_sms_text(dispatch_sms_settings(c),'canceled_'+cancellation_reason,job)
     if dispatch_sms_confirmation_available(job):
         first = c.execute('INSERT OR IGNORE INTO dispatch_sms_first_scheduled VALUES(?,?)', (job_id, time.time())).rowcount == 1
         if first and (previous_job.get('request') or previous_status not in ('Scheduled', 'Confirmed')):
             event = 'scheduled'
-    if not event or (event != 'scheduled' and previous_status == job.get('status')) or job.get('request'):
+    if not event or (event not in ('scheduled','canceled') and previous_status == job.get('status')) or (job.get('request') and event != 'canceled'):
         return
     if not dispatch_sms_settings(c)[event + '_enabled']:
         return
@@ -300,7 +336,7 @@ def dispatch_sms_transition(c, u, job_id, revision, previous, job):
         return
     if any(x['status'] in DISPATCH_SMS_ACTIVE for x in dispatch_sms_history(c, job_id, event)):
         return
-    dispatch_sms_enqueue(c, u, job_id, revision, job, event, 'automatic', key)
+    dispatch_sms_enqueue(c, u, job_id, revision, job, event, 'automatic', key, message)
 
 
 def dispatch_sms_manual(c, u, data):
@@ -324,7 +360,7 @@ def dispatch_sms_manual(c, u, data):
     if data.get('event') and data.get('message_version') != snapshot['message_version']:
         raise Problem('Message wording changed. Review the message again before sending.', 409)
     event = snapshot['event']
-    if (event == 'on_way' and job.get('status') in ('Completed', 'Canceled')) or (event == 'completed' and job.get('status') != 'Completed'):
+    if (event == 'on_way' and job.get('status') in ('Completed', 'Canceled')) or (event == 'completed' and job.get('status') != 'Completed') or (event == 'canceled' and job.get('status') != 'Canceled'):
         raise Problem('The appointment status does not match this message. Reopen the reservation to choose the correct text.', 409)
     if snapshot['pending']:
         raise Problem('This text is already waiting to be sent. Please wait; no second message was queued.', 409)
@@ -345,19 +381,21 @@ def dispatch_sms_process_one():
         entry = dict(row)
         job_row = c.execute('SELECT body FROM jobs WHERE id=?', (entry['job_id'],)).fetchone()
         job = json.loads(job_row['body']) if job_row else None
-        desired = {'on_way': 'In Route / In Progress', 'completed': 'Completed'}.get(entry['event'])
+        desired = {'on_way': 'In Route / In Progress', 'completed': 'Completed', 'canceled': 'Canceled'}.get(entry['event'])
         context = c.execute('SELECT start,end FROM dispatch_sms_confirmation_context WHERE message_id=?', (entry['id'],)).fetchone() if entry['event'] == 'scheduled' else None
         address = c.execute('SELECT address FROM dispatch_sms_confirmation_addresses WHERE message_id=?', (entry['id'],)).fetchone() if entry['event'] == 'scheduled' else None
         reason = ''
-        if entry['event'] not in ('scheduled', 'on_way', 'completed') and not entry['event'].startswith('preset:'):
+        if entry['event'] not in ('scheduled', 'on_way', 'completed', 'canceled') and not entry['event'].startswith('preset:'):
             reason = 'Custom texting is unavailable. Choose an OFFICE preset instead. No message was sent.'
         elif not entry['message'].endswith(DISPATCH_SMS_CONTACT_NOTE):
             # Retain the reviewed/stored content; never silently rewrite it at send time.
             reason = 'Message wording now includes store contact instructions. Review the text and send it again.'
-        elif not job or (desired and job.get('status') == 'Canceled') or (entry['event'] == 'on_way' and job.get('status') == 'Completed'):
+        elif not job or (entry['event'] in ('on_way','completed') and job.get('status') == 'Canceled') or (entry['event'] == 'on_way' and job.get('status') == 'Completed'):
             reason = 'Appointment was removed, canceled or completed before this text was sent.'
         elif entry['event'] == 'completed' and job.get('status') != 'Completed':
             reason = 'Appointment is no longer completed. Check it before sending a thank-you text.'
+        elif entry['event'] == 'canceled' and job.get('status') != 'Canceled':
+            reason = 'Appointment is no longer canceled. No cancellation text was sent.'
         elif entry['event'] == 'scheduled' and (not dispatch_sms_confirmation_available(job) or not context or any(job.get(key) != context[key] for key in ('start', 'end'))):
             reason = 'Appointment schedule changed before sending. Review it and send a new confirmation manually.'
         elif entry['event'] == 'scheduled' and (not address or job.get('address', '') != address['address']):

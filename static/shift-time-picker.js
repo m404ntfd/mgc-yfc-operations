@@ -1,10 +1,11 @@
-// Quarter-hour choices for scheduled shifts; typed times keep their exact minutes.
+// Shared shift/appointment choices. Typed times keep their exact minutes.
 (()=>{
- const form=document.getElementById('workShiftForm');if(!form)return;
+ function create(form,appointment=false){
+ if(!form)return {sync:()=>{}};
  const widgets=[],pad=value=>String(value).padStart(2,'0');
  for(const name of ['start','end']){
   const source=form.elements[name],title=name==='start'?'Start':'End',oldLabel=source.closest('label');
-  const field=document.createElement('fieldset');field.className='workDateTime';field.dataset.shiftTime=name;
+  const field=document.createElement('fieldset');field.className='workDateTime'+(appointment?' appointmentDateTime':'');field.dataset.shiftTime=name;
   field.innerHTML=`<legend>${title}</legend><div class="workDateTimeInputs">
    <label>Date<input type="date" data-time-date aria-label="${title} date" required></label>
    <label>Hour<input type="number" min="1" max="12" step="1" inputmode="numeric" data-time-hour aria-label="${title} hour" required></label>
@@ -15,6 +16,11 @@
    <div><strong>Minutes</strong><div class="workTimeWheel" data-minute-choices role="group" aria-label="${title} minute choices"></div></div>
    <div><strong>AM / PM</strong><div class="workTimeWheel" data-period-choices role="group" aria-label="${title} AM or PM choices"></div></div></div>
   </details><small class="workTypedMinutes" data-typed-minutes hidden></small>`;
+  if(appointment){
+   const index=originalFields.indexOf(oldLabel);if(index>=0)originalFields[index]=field;
+   if(name==='start'){field.querySelector('legend').replaceChildren(oldLabel.querySelector('#startLabel'));}
+   else field.querySelector('legend').textContent='End *';
+  }
   oldLabel.replaceWith(field);source.hidden=true;source.required=false;source.step='any';field.append(source);
   const date=field.querySelector('[data-time-date]'),hour=field.querySelector('[data-time-hour]'),minute=field.querySelector('[data-time-minute]'),period=field.querySelector('[data-time-period]'),choices=field.querySelector('details');
   const wheels=[];
@@ -50,6 +56,10 @@
   }
   wheel(hour,Array.from({length:12},(_,i)=>i+1),'[data-hour-choices]');wheel(minute,[0,15,30,45],'[data-minute-choices]');wheel(period,['AM','PM'],'[data-period-choices]');
   function sync(){
+   const required=appointment?!!user?.can_create:true;
+   field.hidden=source.disabled;
+   for(const input of [date,hour,minute,period]){input.disabled=source.disabled;input.required=required&&!source.disabled;}
+   source.required=false;
    const match=source.value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/),hours=match?Number(match[2]):name==='start'?9:17;
    date.value=match?.[1]||'';hour.value=pad(hours%12||12);minute.value=match?.[3]||'00';period.value=hours>=12?'PM':'AM';choices.open=false;reflect();
   }
@@ -60,6 +70,10 @@
   });
   source.addEventListener('input',sync);source.addEventListener('change',sync);widgets.push({sync,choices});sync();
  }
- window.WorkShiftTime={sync:()=>widgets.forEach(widget=>widget.sync())};
- form.addEventListener('reset',()=>queueMicrotask(()=>window.WorkShiftTime.sync()));
+ const controller={sync:()=>widgets.forEach(widget=>widget.sync())};
+ form.addEventListener('reset',()=>queueMicrotask(()=>controller.sync()));
+ return controller;
+ }
+ window.WorkShiftTime=create(document.getElementById('workShiftForm'));
+ window.AppointmentTime=create(document.getElementById('jobForm'),true);
 })();
