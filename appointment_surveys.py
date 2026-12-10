@@ -128,12 +128,11 @@ def survey_invitation(c, job_id, job):
         return dict(row)
     if not survey_settings(c)['enabled'] or job.get('request') or job.get('status') != 'Completed':
         raise Problem('Surveys are available only for completed appointments when enabled.', 409)
-    contact = c.execute('SELECT email FROM reservation_contacts WHERE job=?', (job_id,)).fetchone()
     names = job.get('staffNames')
     if not isinstance(names, list):
         names = [job['staff']] if job.get('staff') else []
     snapshot = {key: str(job.get(key, '')) for key in ('customer', 'address', 'phone', 'type', 'start', 'end')}
-    snapshot.update(email=str(contact['email'] if contact else job.get('email', '')),
+    snapshot.update(email=customer_reservation_email(c,job_id,job),
                     drivers=list(dict.fromkeys(str(name) for name in names if name)), job_id=job_id)
     now = time.time()
     c.execute('INSERT INTO appointment_surveys(id,job_id,token,created,expires,snapshot) VALUES(?,?,?,?,?,?)',

@@ -7,6 +7,8 @@ import server
 class CustomerTests(unittest.TestCase):
  def setUp(self):
   self.f=CoordinatorFixture();self.post('settings',store='Sample store',tax_bps=700,confirmed=True)
+  # This suite retains coverage of the opt-in legacy confirmation/reminder mode.
+  self.save('email',scheduled_enabled=False)
   self.job={'customer':'Sample customer','type':'Delivery','start':(dt.datetime.now()+dt.timedelta(hours=12)).isoformat(timespec='minutes'),'end':(dt.datetime.now()+dt.timedelta(hours=13)).isoformat(timespec='minutes'),'address':'123 Sample Street','status':'Scheduled','notes':'PRIVATE NOTES','phone':'PRIVATE PHONE'}
   with server.connect() as c:c.execute('INSERT INTO jobs VALUES(?,?,?)',('reservation-fixture',8,json.dumps(self.job)));c.execute('INSERT INTO photos VALUES(?,?,?)',('reservation-fixture',0,b'original-attachment'))
  def tearDown(self):self.f.close()

@@ -13,6 +13,7 @@ def post(path,**data):
  code,result=f.call('pos/'+path,dict(data,request=uuid.uuid4().hex));assert code==200,(path,result);return result
 try:
  post('settings',store='CoastYouth Retail',tax_bps=700,confirmed=True)
+ post('customer-settings-save',kind='email',revision=0,scheduled_enabled=False)
  for name,price,taxable in [('Adult shirt',599,True),('Paperback book',399,False)]:post('product-save',name=name,category='Retail',price=price,taxable=taxable,rules={})
  with server.connect() as c:
   c.execute('INSERT INTO jobs VALUES(?,?,?)',('preview-reservation',6,json.dumps({'customer':'Sample customer','type':'Delivery','start':(dt.datetime.now()+dt.timedelta(days=2)).isoformat(timespec='minutes'),'end':(dt.datetime.now()+dt.timedelta(days=2,hours=1)).isoformat(timespec='minutes'),'address':'123 Sample Street','status':'Scheduled','notes':'Not for customer display'})))

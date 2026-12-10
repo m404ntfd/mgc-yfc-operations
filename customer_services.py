@@ -6,6 +6,7 @@ from email.utils import formataddr
 CUSTOMER_DEFAULTS={
  'receipt':{'address':'','phone':'','footer':'Thank you for shopping with us!','policy':'','logo':''},
  'email':{'enabled':False,'sender':'','sender_name':'CoastYouth Retail','reminder_hours':24,
+          'scheduled_enabled':True,'on_way_enabled':True,'canceled_enabled':True,'completed_enabled':True,
           'confirmation_subject':'Your reservation at {store}',
           'confirmation_body':'Hello {customer},\n\nYour {type} reservation is confirmed for {start}.\n{address}\n\n{store}',
           'reminder_subject':'Reminder: your reservation at {store}',
@@ -23,6 +24,137 @@ CREATE TABLE IF NOT EXISTS reservation_message_versions(job TEXT PRIMARY KEY,sig
 CREATE TABLE IF NOT EXISTS customer_displays(token_hash TEXT PRIMARY KEY,owner TEXT NOT NULL,connection TEXT NOT NULL,expires REAL NOT NULL,heartbeat REAL NOT NULL,cart TEXT,sale INTEGER);
 CREATE TABLE IF NOT EXISTS customer_checkout_prompts(token_hash TEXT PRIMARY KEY,cart TEXT NOT NULL,revision INTEGER NOT NULL,expires REAL NOT NULL,body TEXT NOT NULL);
 ''')
+    customer_status_email_init(c)
+
+
+CUSTOMER_STATUS_EMAILS = {
+    'scheduled': 'Appointment confirmed', 'on_way': 'Our driver is on the way',
+    'canceled': 'Appointment canceled', 'completed': 'Thank you for your support',
+}
+
+
+def customer_status_email_init(c):
+    """Add milestones without rewriting appointments or sending historical mail."""
+    if c.execute("SELECT 1 FROM sqlite_master WHERE name='reservation_status_emails'").fetchone():
+        return
+    # Keep table creation and its historical markers atomic on an interrupted upgrade.
+    c.execute('SAVEPOINT appointment_email_migration')
+    try:
+        customer_status_email_seed(c)
+    except BaseException:
+        c.execute('ROLLBACK TO appointment_email_migration')
+        raise
+    finally:
+        c.execute('RELEASE appointment_email_migration')
+
+
+def customer_status_email_seed(c):
+    c.execute('''CREATE TABLE reservation_status_emails(
+        job TEXT NOT NULL,event TEXT NOT NULL,created REAL NOT NULL,delivery INTEGER,
+        PRIMARY KEY(job,event))''')
+    for row in c.execute('SELECT id,body FROM jobs').fetchall():
+        job=json.loads(row['body']);status=job.get('status');events=set()
+        if not job.get('request') and status not in (None,'Requested'):
+            events.add('scheduled')
+        if status in ('In Route / In Progress','Completed'):events.add('on_way')
+        if status=='Completed':events.add('completed')
+        if status=='Canceled':events.add('canceled')
+        for event in events:
+            c.execute('INSERT OR IGNORE INTO reservation_status_emails VALUES(?,?,0,NULL)',(row['id'],event))
+    # A status that has already been reached stays consumed after a later toggle.
+    tables={row[0] for row in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    for table,event in (('dispatch_sms_first_scheduled','scheduled'),('dispatch_sms_first_canceled','canceled')):
+        if table in tables:
+            c.execute('INSERT OR IGNORE INTO reservation_status_emails SELECT job_id,?,0,NULL FROM '+table,(event,))
+    if 'dispatch_sms_messages' in tables:
+        c.execute("INSERT OR IGNORE INTO reservation_status_emails SELECT job_id,event,0,NULL FROM dispatch_sms_messages WHERE event IN ('scheduled','on_way','canceled','completed')")
+    c.execute("INSERT OR IGNORE INTO reservation_status_emails SELECT job,substr(kind,13),0,id FROM customer_delivery WHERE kind IN ('appointment_scheduled','appointment_on_way','appointment_canceled','appointment_completed')")
+
+
+def customer_reservation_email(c,job_id,job):
+    """Prefer explicitly saved contact details; recognize the existing website form."""
+    contact=c.execute('SELECT email FROM reservation_contacts WHERE job=?',(job_id,)).fetchone()
+    if contact:return str(contact['email']).strip()
+    if 'email' in job:return str(job.get('email') or '').strip()
+    # Older public forms put their validated email immediately after the reference.
+    # Do not scrape arbitrary notes or guess an address from a customer's name.
+    match=re.match(r'\AWebsite reference: [A-Za-z0-9-]{8,80}\r?\nEmail: ([^\r\n]*)\r?(?:\n|$)',str(job.get('notes') or ''))
+    return match[1].strip() if match else ''
+
+
+def customer_job_with_email(c,row):
+    job=json.loads(row['body'])
+    contact=c.execute('SELECT revision FROM reservation_contacts WHERE job=?',(row['id'],)).fetchone()
+    return dict(job,id=row['id'],revision=row['revision'],email=customer_reservation_email(c,row['id'],job),
+                email_contact_revision=contact['revision'] if contact else 0)
+
+
+def customer_status_email_message(c,job_id,job,event,preview=False):
+    template=event
+    if event=='canceled':
+        row=c.execute('SELECT reason FROM dispatch_sms_first_canceled WHERE job_id=?',(job_id,)).fetchone()
+        reason=job.get('cancellation_reason','customer') if preview else (row['reason'] if row else 'store')
+        template='canceled_'+('customer' if reason=='customer' else 'store')
+    text=dispatch_sms_text(dispatch_sms_settings(c),template,job)
+    if text.endswith(DISPATCH_SMS_CONTACT_NOTE):text=text[:-len(DISPATCH_SMS_CONTACT_NOTE)].rstrip()
+    start,end=dispatch_sms_schedule(job)
+    details=['Appointment: '+str(job.get('type','')).lower(),
+             'Customer: '+str(job.get('customer','')),
+             'Date: '+(start.strftime('%m/%d/%Y') if start else 'Not scheduled'),
+             'Time: '+(start.strftime('%I:%M %p').lstrip('0')+'–'+end.strftime('%I:%M %p').lstrip('0') if start else 'Not scheduled'),
+             'Address: '+str(job.get('address',''))]
+    if event=='completed' and survey_settings(c)['enabled']:
+        token='Ab7kP2mQ8xV4nR9tY3wZ6g' if preview else survey_invitation(c,job_id,job)['token']
+        text+='\n\nTell us about your experience: '+SURVEY_LINK_BASE+token
+    text+='\n\n'+'\n'.join(details)+'\n\nPlease call the store to contact your driver. This email address does not accept replies.'
+    store=pos_settings(c)['store']
+    subject=CUSTOMER_STATUS_EMAILS[event]+' — '+store
+    return dict(subject=subject.replace('\r',' ').replace('\n',' '),text=text)
+
+
+def customer_status_email_transition(c,u,job_id,previous,job):
+    previous=previous if isinstance(previous,dict) else {'status':previous}
+    status=job.get('status')
+    event={'In Route / In Progress':'on_way','Canceled':'canceled','Completed':'completed'}.get(status)
+    if dispatch_sms_confirmation_available(job):event='scheduled'
+    if not event or (job.get('request') and event!='canceled'):return
+    if previous.get('status')==status and not (previous.get('request') and not job.get('request')):return
+    first=c.execute('INSERT OR IGNORE INTO reservation_status_emails VALUES(?,?,?,NULL)',(job_id,event,time.time())).rowcount
+    if not first:return
+    settings=customer_settings(c,'email')
+    if not settings['enabled'] or not settings[event+'_enabled']:return
+    recipient=customer_reservation_email(c,job_id,job)
+    state,detail='pending',''
+    try:recipient=customer_email(recipient)
+    except Problem:state,detail='skipped','No valid customer email address. No automatic email was sent.'
+    # Do not send a second confirmation already accepted or queued by the older workflow.
+    if event=='scheduled' and c.execute("SELECT 1 FROM customer_delivery WHERE job=? AND kind='confirmation' AND status IN ('pending','sending','sent','uncertain')",(job_id,)).fetchone():return
+    payload=customer_status_email_message(c,job_id,job,event) if state=='pending' else dict(subject=CUSTOMER_STATUS_EMAILS[event],text='')
+    payload['appointment']={key:job.get(key,'') for key in ('customer','type','start','end','address')}
+    fingerprint=hashlib.sha256(('appointment:'+job_id+':'+event).encode()).hexdigest()
+    now=time.time()
+    delivery=c.execute('''INSERT INTO customer_delivery(job,kind,fingerprint,recipient,due,status,body,error,updated)
+        VALUES(?,?,?,?,?,?,?,?,?)''',(job_id,'appointment_'+event,fingerprint,recipient,now,state,json.dumps(payload),detail,now)).lastrowid
+    c.execute('UPDATE reservation_status_emails SET delivery=? WHERE job=? AND event=?',(delivery,job_id,event))
+    dispatch_sms_audit(c,u['name'],'Appointment '+event+' email '+('queued' if state=='pending' else 'skipped: no valid email'),job_id)
+
+
+def customer_status_email_problem(c,row):
+    if not row['kind'].startswith('appointment_'):return ''
+    event=row['kind'][len('appointment_'):]
+    if event not in CUSTOMER_STATUS_EMAILS:return 'Unsupported appointment email.'
+    saved=c.execute('SELECT body FROM jobs WHERE id=?',(row['job'],)).fetchone()
+    if not saved:return 'Appointment was removed before this email was sent.'
+    job=json.loads(saved['body']);payload=json.loads(row['body'])
+    if not customer_settings(c,'email')[event+'_enabled']:return 'Automatic emails for this status were turned off.'
+    expected={'on_way':'In Route / In Progress','completed':'Completed','canceled':'Canceled'}.get(event)
+    if (event=='scheduled' and not dispatch_sms_confirmation_available(job)) or (expected and job.get('status')!=expected) or (job.get('request') and event!='canceled'):
+        return 'Appointment status changed before this email was sent.'
+    if payload.get('appointment')!={key:job.get(key,'') for key in ('customer','type','start','end','address')}:
+        return 'Appointment details changed before this email was sent.'
+    if row['recipient'].casefold()!=customer_reservation_email(c,row['job'],job).casefold():
+        return 'Customer email changed before this message was sent.'
+    return ''
 
 def customer_roundup_amount(cart):
     if not cart.get('lines') or cart.get('held') or cart.get('total',0)<=0 or any(l.get('donation') for l in cart['lines']):return 0
@@ -56,7 +188,10 @@ def customer_prompt(c,token,cart):
 
 def customer_settings(c,kind):
     row=c.execute('SELECT * FROM customer_settings WHERE kind=?',(kind,)).fetchone()
-    return dict(json.loads(row['body']) if row else CUSTOMER_DEFAULTS[kind],revision=row['revision'] if row else 0)
+    settings=dict(CUSTOMER_DEFAULTS[kind])
+    if row:settings.update(json.loads(row['body']))
+    settings['revision']=row['revision'] if row else 0
+    return settings
 
 def customer_email(value):
     if not isinstance(value,str) or len(value)>254 or not re.fullmatch(r'[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+',value):raise Problem('Enter one valid email address.')
@@ -177,6 +312,8 @@ def customer_schedule(c,now=None):
         valid=job and not job.get('request') and job.get('status')=='Scheduled'
         try:start=dt.datetime.fromisoformat(job['start']).timestamp() if valid else 0
         except (ValueError,KeyError,TypeError):start=0
+        try:customer_email(contact['email'])
+        except Problem:start=0
         signature=customer_fingerprint(job,contact) if valid else 'inactive'
         signature+=f":{contact['confirmations']}:{contact['reminders']}"
         version=c.execute('SELECT * FROM reservation_message_versions WHERE job=?',(contact['job'],)).fetchone()
@@ -185,10 +322,13 @@ def customer_schedule(c,now=None):
             generation+=1
             c.execute('INSERT INTO reservation_message_versions VALUES(?,?,?) ON CONFLICT(job) DO UPDATE SET signature=excluded.signature,generation=excluded.generation',(contact['job'],signature,generation))
         fingerprint=hashlib.sha256(f'{signature}:{generation}'.encode()).hexdigest() if valid else ''
-        c.execute("UPDATE customer_delivery SET status='canceled',error='Reservation or communication preference changed',updated=? WHERE job=? AND status IN ('pending','failed','blocked','uncertain') AND (fingerprint<>? OR due>=? OR ?=0)",(now,contact['job'],fingerprint,start,int(start>now)))
+        c.execute("UPDATE customer_delivery SET status='canceled',error='Reservation or communication preference changed',updated=? WHERE job=? AND kind IN ('confirmation','reminder') AND status IN ('pending','failed','blocked','uncertain') AND (fingerprint<>? OR due>=? OR ?=0)",(now,contact['job'],fingerprint,start,int(start>now)))
         for kind,enabled in [('confirmation',contact['confirmations']),('reminder',contact['reminders'])]:
             if not enabled or start<=now:
                 c.execute("UPDATE customer_delivery SET status='canceled',updated=? WHERE job=? AND kind=? AND status IN ('pending','failed','blocked','uncertain')",(now,contact['job'],kind));continue
+            # Once-per-appointment status confirmations replace new legacy
+            # confirmation enrollment. Keep existing delivery history and reminders.
+            if kind=='confirmation' and settings['scheduled_enabled']:continue
             due=now if kind=='confirmation' else start-settings['reminder_hours']*3600
             c.execute("INSERT OR IGNORE INTO customer_delivery(job,kind,fingerprint,recipient,due,status,body,updated) VALUES(?,?,?,?,?,'pending',?,?)",(contact['job'],kind,fingerprint,contact['email'],due,json.dumps(customer_message(c,job,kind)),now))
             c.execute("UPDATE customer_delivery SET body=? WHERE job=? AND kind=? AND fingerprint=? AND status='pending'",(json.dumps(customer_message(c,job,kind)),contact['job'],kind,fingerprint))
@@ -209,6 +349,10 @@ def customer_delivery_tick():
         if not settings['enabled'] or not customer_ready(c):return
         row=c.execute("SELECT * FROM customer_delivery WHERE status='pending' AND due<=? ORDER BY due,id LIMIT 1",(time.time(),)).fetchone()
         if not row:return
+        problem=customer_status_email_problem(c,row)
+        if problem:
+            c.execute("UPDATE customer_delivery SET status='canceled',error=?,updated=? WHERE id=?",(problem,time.time(),row['id']))
+            return
         sending_password=customer_password(c)
         ident=row['id'];payload=json.loads(row['body'])
         c.execute("UPDATE customer_delivery SET status='sending',updated=? WHERE id=?",(time.time(),ident))
@@ -236,15 +380,18 @@ def customer_get(c,u,path,query):
     if path=='customer-settings':
         if not has_permission(u,'manage_pos'):raise Problem('Manage POS permission required.',403)
         profile=stores_profile(c,query['store_id'][0]) if query.get('store_id') else None
-        return dict(receipt=dict(profile['receipt'],revision=profile['revision']) if profile else customer_settings(c,'receipt'),email=customer_settings(c,'email'),display=customer_settings(c,'display'),gmail_ready=customer_ready(c),server_time=dt.datetime.now().astimezone().isoformat())
+        sample=dict(customer='Sample customer',type='Pickup',start='2099-06-01T09:00',end='2099-06-01T10:00',address='123 Sample Street',status='Completed')
+        previews={event:customer_status_email_message(c,'',sample,event,preview=True) for event in CUSTOMER_STATUS_EMAILS}
+        previews['canceled_store']=customer_status_email_message(c,'',dict(sample,cancellation_reason='store'),'canceled',preview=True)
+        return dict(receipt=dict(profile['receipt'],revision=profile['revision']) if profile else customer_settings(c,'receipt'),email=customer_settings(c,'email'),display=customer_settings(c,'display'),gmail_ready=customer_ready(c),appointment_previews=previews,server_time=dt.datetime.now().astimezone().isoformat())
     if path=='reservation-messages':
         if not has_permission(u,'manage_pos') or not has_permission(u,'view_schedule'):raise Problem('POS settings and schedule permissions required.',403)
         customer_schedule(c)
         jobs=[]
         for r in c.execute('SELECT * FROM jobs ORDER BY id'):
             j=json.loads(r['body']);contact=c.execute('SELECT * FROM reservation_contacts WHERE job=?',(r['id'],)).fetchone()
-            jobs.append(dict(id=r['id'],customer=j.get('customer',''),start=j.get('start',''),status=j.get('status',''),contact=dict(contact) if contact else None))
-        return dict(jobs=jobs,deliveries=[dict(r,body=json.loads(r['body'])) for r in c.execute("SELECT * FROM customer_delivery WHERE kind<>'receipt' ORDER BY id DESC LIMIT 100")],enabled=customer_settings(c,'email')['enabled'],gmail_ready=customer_ready(c))
+            jobs.append(dict(id=r['id'],customer=j.get('customer',''),start=j.get('start',''),status=j.get('status',''),email=customer_reservation_email(c,r['id'],j),contact=dict(contact) if contact else None))
+        return dict(jobs=jobs,deliveries=[dict(r,body=json.loads(r['body'])) for r in c.execute("SELECT * FROM customer_delivery WHERE kind<>'receipt' ORDER BY id DESC LIMIT 100")],enabled=customer_settings(c,'email')['enabled'],scheduled_enabled=customer_settings(c,'email')['scheduled_enabled'],gmail_ready=customer_ready(c))
     return None
 
 def customer_post(handler,c,u,path,d,finish):
@@ -258,7 +405,7 @@ def customer_post(handler,c,u,path,d,finish):
         if d.get('revision')!=old['revision']:raise Problem('Settings changed. Reopen this screen before saving.',409)
         body={}
         for key,default in CUSTOMER_DEFAULTS[kind].items():
-            value=d.get(key,default)
+            value=d.get(key,old.get(key,default))
             if type(default) is bool:
                 if type(value) is not bool:raise Problem('Choose '+key+'.')
                 body[key]=value
@@ -293,6 +440,8 @@ def customer_post(handler,c,u,path,d,finish):
             customer_schedule(c)
             current=c.execute('SELECT status FROM customer_delivery WHERE id=?',(row['id'],)).fetchone()[0]
             if current not in ('failed','uncertain'):raise Problem('The reservation changed; this message is no longer current.',409)
+            problem=customer_status_email_problem(c,row)
+            if problem:raise Problem(problem+' This message cannot be retried.',409)
             c.execute("UPDATE customer_delivery SET status='pending',error='',updated=? WHERE id=?",(time.time(),row['id']))
             return finish({'ok':True},'Authorized reservation message retry')
         jid=pos_text(d.get('job'),'a reservation',64);row=c.execute('SELECT * FROM jobs WHERE id=?',(jid,)).fetchone()
@@ -300,6 +449,7 @@ def customer_post(handler,c,u,path,d,finish):
         job=json.loads(row['body'])
         if path=='reservation-preview':
             kind=d.get('kind')
+            if kind=='scheduled':return finish(customer_status_email_message(c,jid,job,'scheduled',preview=True),'Previewed reservation message')
             if kind not in ('confirmation','reminder'):raise Problem('Choose a message type.')
             return finish(customer_message(c,job,kind),'Previewed reservation message')
         old=c.execute('SELECT * FROM reservation_contacts WHERE job=?',(jid,)).fetchone()

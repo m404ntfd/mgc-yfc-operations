@@ -1,27 +1,27 @@
-# CoastYouth Retail Automatic Onboarding Usernames — v0.83.0
+# CoastYouth Retail Appointment Emails — v0.84.0
 
-OFFICE now creates a new employee's onboarding username from the first initial and last name. Entering Matthew Shackelford shows **MShackelford** automatically; the username no longer needs to be entered manually.
+Customers can receive appointment emails when a pickup or delivery is scheduled, the driver is on the way, the appointment is canceled, and the appointment is completed. Emails use the existing outgoing Gmail connection and work independently of text messages, including when the customer's phone cannot receive texts.
 
-## Onboarding invitations
+## Customer notifications
 
-- The username preview updates as the employee's first and last names are entered. Middle names do not change it.
-- The server checks existing usernames and login aliases without regard to capitalization. If a name is already used, it adds a number, such as **MShackelford2**, without changing the existing employee's account.
-- The final username appears in the invitation result and invitation email and works with the existing temporary-password and first-login password-change flow.
-- Duplicate submissions do not create duplicate accounts. Simultaneous invitations receive distinct usernames, and resending an existing invitation retains its original username.
-- Spaces and punctuation are removed from generated usernames; accented letters are retained. Existing users, usernames, PINs, permissions, invitations and onboarding records are unchanged.
+- Each selected stage sends once automatically per appointment. Repeated saves, status changes, and server restarts do not resend it. Existing appointments do not receive historical status emails after upgrading.
+- Emails use the messages configured in OFFICE's Dispatch notifications and include the customer, appointment type, date, time, and address. Cancellation wording follows the first selected reason: customer requested or canceled by store.
+- Completion emails include the appointment's survey link when surveys are enabled. The email and thank-you text use the same survey invitation.
+- An optional Customer email field is available in the appointment editor on desktop and mobile. Existing online-request emails are recognized without rewriting the original request notes. An older open form cannot overwrite a newly changed customer email address.
+- OFFICE → Customers → Customer messages → Reservation emails includes separate switches and sample previews for scheduled, on-the-way, canceled, and completed emails. The existing master delivery setting and Gmail connection are retained. These four status options default on when automatic email delivery is enabled.
+- Delivery history records accepted, skipped, failed, and uncertain messages. Uncertain delivery requires an explicit check of Gmail Sent before a retry. Emails with outdated appointment details or recipient addresses are not sent.
+- Optional reminder enrollment and historical email records remain available. Legacy enrolled confirmation emails remain supported when automatic scheduled-status emails are disabled.
 
 ## Installing this update
 
-Operations Server / Server Admin / Computer Setup: **0.83.0**. DESK **1.27.0**, OFFICE **1.23.0**, and STORE OPS **1.10.0** launcher versions are unchanged.
+Operations Server / Server Admin / Computer Setup: **0.84.0**. DESK **1.27.0**, OFFICE **1.23.0**, and STORE OPS **1.10.0** launcher versions are unchanged.
 
-Update the actual Operations server, then fully close and reopen OFFICE to load the new form. Existing desktop launchers do not need reinstalling for this change. Refresh any open browser or mobile pages. The all-in-one installer includes the current installers for every application. Publishing this release does not install or restart the live server.
+Update the actual Operations server, then fully close and reopen OFFICE and STORE OPS. Refresh browser and mobile pages. Existing desktop launchers do not need reinstalling for this change. The all-in-one installer includes the current installers for every application. Publication does not install or restart the live server.
 
-All v0.82.0 survey, outgoing Gmail, appointment scheduling and cancellation-text improvements remain included. Survey texting still requires its outgoing email connection and survey option to be configured in OFFICE; this release does not enable or send messages automatically.
+## Data preservation and checks
 
-## Data preservation and verification
+The new email milestone table is additive. Existing sales, reports, timecards, clock punches, open breaks, reservations, attachments, receipts, employee accounts, permissions, terminal registrations, message history, and encrypted credentials are retained.
 
-No database migration or existing-account rewrite is needed for this change. Existing sales, reports, timecards, clock punches, breaks, reservations, attachments, receipts, employee relationships, permissions, terminal registrations, message history and credentials are retained.
+Checks cover all four email stages, duplicate and concurrent submissions, landline/SMS failure independence, cancellation reasons, website-request approval, survey-link reuse, stale addresses, uncertain delivery, settings compatibility, and desktop/mobile editing. Populated upgrade checks verify the previous release's records, backup, repeated startup, and code rollback. All tests use fictional data and simulated delivery.
 
-Release checks cover generated usernames, collisions with existing account names and aliases, concurrent invitations, duplicate requests, reinvites, the invitation email, and the first-login password-change flow. Browser checks cover the OFFICE preview and an employee using the generated login. Populated upgrade checks exercise v0.82.0 and v0.77.0 data, backup, repeated startup and code rollback. Tests use isolated fictional records and do not send real emails or texts.
-
-Clover card payments remain disabled. This release continues the owner-authorized unsigned publication while Microsoft Artifact Signing setup is pending.
+All earlier published updates are included. Item color-tag selection is the next development task and is not included in this release. Clover card payments remain disabled. This release continues the owner-authorized unsigned publication while Microsoft Artifact Signing setup is pending.
