@@ -21,6 +21,26 @@ try:
   p.locator('#officeBack').click();expect(p.locator('#itemDiscardLeave')).to_be_visible();p.screenshot(path=str(out/'OFFICE-Unsaved-Item.png'));p.locator('#itemKeepEditing').click();expect(form).to_be_visible();p.locator('#officeBack').click();p.locator('#itemSaveLeave').click();expect(p.locator('#officeTiles')).to_be_visible();office_setting(p,'catalog').click();p.locator('#flowProductChoice').select_option(index=1);expect(p.locator('[data-item-tax][value=sample]')).to_be_checked();p.locator('#officeBack').click()
   office_setting(p,'discount-rules').click();p.locator('[data-finance-tab=surcharges]').click();expect(p.locator('[name=max_surcharge]')).to_be_visible();expect(p.locator('[name=max_discount]')).to_be_hidden();p.locator('[data-finance-tab=cards]').click();expect(p.locator('[data-finance-panel=cards]')).to_contain_text('future updates');p.locator('#officeBack').click()
   office_setting(p,'hr-onboarding').click();frame=p.frame_locator('#hrOfficeFrame');expect(frame.locator('#adminSection')).to_contain_text('Jamie Sample');p.screenshot(path=str(out/'OFFICE-Onboarding-Dashboard.png'));frame.locator('[data-admin=invite]').click();p.screenshot(path=str(out/'OFFICE-New-Employee.png'))
+  new_employee=frame.locator('#newEmployee');username=new_employee.locator('[name=username]')
+  expect(username).to_have_value('');expect(username).not_to_be_editable()
+  new_employee.locator('[name=first]').fill('Matthew');expect(username).to_have_value('')
+  new_employee.locator('[name=last]').fill('Shackelford');expect(username).to_have_value('MShackelford')
+  new_employee.locator('[name=middle]').fill('Sample');expect(username).to_have_value('MShackelford')
+  new_employee.locator('[name=first]').fill('James');expect(username).to_have_value('JShackelford')
+  new_employee.locator('[name=first]').fill('');expect(username).to_have_value('')
+  new_employee.locator('[name=first]').fill('Matthew')
+  new_employee.locator('[name=phone]').fill('228-555-0100');new_employee.locator('[name=email]').fill('sample@example.test')
+  new_employee.screenshot(path=str(out/'OFFICE-Automatic-Onboarding-Username.png'))
+  with p.expect_response(lambda response:response.url.endswith('/api/hr/invite') and response.request.method=='POST') as created:
+   new_employee.locator('button').click()
+  invitation=created.value.json();assert invitation['username']=='MShackelford',invitation
+  expect(frame.locator('#invitationResult')).to_contain_text('Username: MShackelford');expect(username).to_have_value('')
+  for name,value in dict(first='Mark',last='Shackelford',phone='228-555-0100',email='another@example.test').items():new_employee.locator('[name='+name+']').fill(value)
+  expect(username).to_have_value('MShackelford')
+  with p.expect_response(lambda response:response.url.endswith('/api/hr/invite') and response.request.method=='POST') as duplicate:
+   new_employee.locator('button').click()
+  assert duplicate.value.json()['username']=='MShackelford2'
+  expect(frame.locator('#invitationResult')).to_contain_text('Username: MShackelford2')
   employee=browser.new_context(viewport={'width':1280,'height':1000});e=employee.new_page();e.on('pageerror',lambda x:errors.append(str(x)));e.goto(origin+'/onboarding#'+invitation['link'].split('#')[1]);e.locator('[name=username]').fill(invitation['username']);e.locator('[name=password]').fill(invitation['temporary_password']);e.locator('#inviteLogin button').click();expect(e.locator('#newPassword')).to_be_visible();e.locator('#newPassword [name=password]').fill('sample-secure-password');e.locator('#newPassword [name=repeat]').fill('sample-secure-password');e.locator('#newPassword button').click();expect(e.locator('#consentForm')).to_be_visible();e.screenshot(path=str(out/'Employee-Onboarding-Welcome.png'));e.locator('#helpBubble').click();e.locator('#helpForm textarea').fill('SAMPLE: Could you help me complete my paperwork?');e.locator('#helpForm button').click();expect(e.locator('#status')).to_contain_text('sent to HR');frame.locator('[data-admin=dashboard]').click();frame.locator('#refresh').click();expect(frame.locator('#adminSection')).to_contain_text('1');e.set_viewport_size({'width':390,'height':844});e.screenshot(path=str(out/'Employee-Onboarding-Mobile.png'));assert e.evaluate('document.documentElement.scrollWidth<=innerWidth')
   assert not errors,errors;browser.close()
 finally:f.close()

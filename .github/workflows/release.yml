@@ -46,7 +46,7 @@ jobs:
       - run: python -m unittest test_release_signing
       - run: python -m unittest test_desk_connection test_register_shifts test_online_requests
       - run: python -m unittest test_clover_connection test_clover_setup
-      - run: python -m unittest test_cash_advances test_thrift_retail.ThriftTests test_retail_stores.StoreTests test_pickup_followup.PickupTests test_hr_catalog test_catalog_hierarchy test_hr_browser test_hr_completion test_hr_formats test_hr_sources
+      - run: python -m unittest test_cash_advances test_thrift_retail.ThriftTests test_retail_stores.StoreTests test_pickup_followup.PickupTests test_hr_catalog test_hr_usernames test_catalog_hierarchy test_hr_browser test_hr_completion test_hr_formats test_hr_sources
       - run: python -m unittest test_schedule_redesign test_manager_scheduling test_data_integrity test_update_connections test_update_coordination test_activity_controller test_pos test_pos_quantity.QuantityTests test_pos_credit test_pos_kiosk test_pos_updates
   upgrade-preservation:
     runs-on: windows-latest
@@ -59,7 +59,7 @@ jobs:
       - run: python build_release.py
       - uses: actions/checkout@v4
         with:
-          ref: v0.81.0
+          ref: v0.82.0
           path: .release-upgrade-baseline
       - name: Verify existing records, backup and rollback before signing
         env:
@@ -457,4 +457,4 @@ jobs:
             echo "Release already exists; leaving published assets unchanged."
             exit 0
           fi
-          gh release create "$tag" dist/*.exe dist/Store-Dispatch-Update.zip --target "$GITHUB_SHA" --title "CoastYouth Retail Customer Surveys and Dispatch $tag" --notes-file RELEASE-NOTES.md
+          gh release create "$tag" dist/*.exe dist/Store-Dispatch-Update.zip --target "$GITHUB_SHA" --title "CoastYouth Retail Automatic Onboarding Usernames $tag" --notes-file RELEASE-NOTES.md

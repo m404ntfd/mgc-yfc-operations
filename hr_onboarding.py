@@ -1,5 +1,6 @@
 """Invitation-only HR workflow. Sensitive payloads encrypted separately from operational data."""
 from cryptography.fernet import Fernet, InvalidToken
+import unicodedata
 HR_REFERENCE_FORMS=[] # prepared HR reference forms
 HR_SESSIONS={}
 HR_EMPLOYERS=['Mississippi Gulf Coast Youth for Christ','Thrift Mart (Mississippi Gulf Coast Youth for Christ dba Thrift Mart)']
@@ -200,6 +201,22 @@ def hr_file(d,template=False):
     if not mime:raise Problem('Use PDF, PNG or JPEG'+(' (or DOCX for a blank template).' if template else '.'))
     return raw,mime
 
+def hr_invitation_username(c,first,last):
+    """Choose a new login while the invitation handler holds the server lock."""
+    def letters(value):
+        value=''.join(ch for ch in unicodedata.normalize('NFC',value) if unicodedata.category(ch)[0] in ('L','M'))
+        return value[next((i for i,ch in enumerate(value) if ch.isalpha()),len(value)):]
+    first,last=letters(first),letters(last)
+    if not first or not last:raise Problem('Enter a first and last name containing letters to create the username.')
+    base=(first[0].upper()+last[0].upper()+last[1:])[:80]
+    used={r[0].casefold() for r in c.execute('SELECT name FROM users UNION SELECT username FROM user_identity')}
+    used.add('guest')
+    username=base;number=2
+    while username.casefold() in used:
+        suffix=str(number);username=base[:80-len(suffix)]+suffix;number+=1
+    return username
+
+
 def hr_post(h,c,path,d):
     hr_secure(h)
     if path.startswith('browser-'):return hr_browser_post(h,c,path,d)
@@ -278,7 +295,7 @@ def hr_post(h,c,path,d):
         if c.execute('SELECT 1 FROM hr_enrollments WHERE id=?',(request,)).fetchone():return h.send({'ok':True,'id':request,'already_created':True})
         first=pos_text(d.get('first'),'first name',80);last=pos_text(d.get('last'),'last name',80);email=customer_email(d.get('email'));employer=d.get('employer')
         if employer not in HR_EMPLOYERS:raise Problem('Select the employer.')
-        username=pos_text(d.get('username'),'username',80);temp=secrets.token_urlsafe(14);h.add_user(c,username,temp,False)
+        username=hr_invitation_username(c,first,last);temp=secrets.token_urlsafe(14);h.add_user(c,username,temp,False)
         c.execute('INSERT INTO permissions VALUES(?,?,?)',(username,0,0));c.execute('INSERT INTO user_grants VALUES(?,?)',(username,json.dumps({k:False for k in PERMISSIONS})))
         token=secrets.token_urlsafe(32);body=dict(first=first,middle=customer_text(d.get('middle',''),'middle name',80),last=last,phone=customer_text(d.get('phone',''),'phone',60),email=email,employer=employer,state='MS',password_changed=False)
         c.execute("INSERT INTO hr_enrollments VALUES(?,?,?,?,0,'invited',?)",(request,username,hashlib.sha256(token.encode()).hexdigest(),time.time()+604800,hr_pack(body)));link='https://operations.coastyfc.com/onboarding#'+token

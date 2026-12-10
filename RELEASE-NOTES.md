@@ -1,40 +1,27 @@
-# CoastYouth Retail Customer Surveys & Dispatch — v0.82.0
+# CoastYouth Retail Automatic Onboarding Usernames — v0.83.0
 
-Completed Thrift Mart pickups and deliveries can include a private survey link in their thank-you texts. OFFICE includes survey setup, outgoing Gmail verification, delivery status, and dashboard averages.
+OFFICE now creates a new employee's onboarding username from the first initial and last name. Entering Matthew Shackelford shows **MShackelford** automatically; the username no longer needs to be entered manually.
 
-## Customer surveys
+## Onboarding invitations
 
-- The approved survey is published at the hidden Thrift Mart `/s/` route. It is excluded from navigation and the sitemap and requests no search indexing.
-- Each completed appointment receives a unique opaque link. The link contains no customer name, address, telephone, email, or driver names, and the public page does not expose those details.
-- Responses are saved once. Retrying a submission cannot create duplicate responses or email deliveries.
-- Each response is emailed separately to **office@coastyfc.com** and **director@coastyfc.com**. Customer details, appointment date/time and assigned drivers appear above the complete survey. Missing contact information is labeled as not recorded.
-- After submitting, all customers can return to the Thrift Mart website or leave a Google review, regardless of their answers.
-- OFFICE and STORE OPS dashboard reports show rating averages, counts, arrival timing, follow-up requests and comments. Filter by submission date and pickup/delivery. N/A answers are excluded from rating averages.
-- Survey links are disabled until configured. Enabling them affects future thank-you texts; no old appointments are texted. The existing one-automatic-thank-you-per-appointment rule remains in place. Manual resends reuse the same link.
+- The username preview updates as the employee's first and last names are entered. Middle names do not change it.
+- The server checks existing usernames and login aliases without regard to capitalization. If a name is already used, it adds a number, such as **MShackelford2**, without changing the existing employee's account.
+- The final username appears in the invitation result and invitation email and works with the existing temporary-password and first-login password-change flow.
+- Duplicate submissions do not create duplicate accounts. Simultaneous invitations receive distinct usernames, and resending an existing invitation retains its original username.
+- Spaces and punctuation are removed from generated usernames; accented letters are retained. Existing users, usernames, PINs, permissions, invitations and onboarding records are unchanged.
 
-## Setup on the actual Operations server
+## Installing this update
 
-1. Update the existing Operations server to **0.82.0**, then fully close and reopen OFFICE.
-2. In **Store Ops Settings → Dispatch → Dispatch notifications**, find **Appointment-linked customer survey → Outgoing Gmail connection**.
-3. An administrator enters the sending Gmail/Google Workspace address, sender name and 16-letter Google app password, then chooses **Save & verify email**. This verifies Gmail authentication without sending an email. The credential is encrypted on the server and never returned by an API. No restart is required.
-4. Enable **Include a survey in thank-you texts** and save. Keep automatic thank-you texts enabled in dispatch texting settings. The shorter survey wording replaces the regular thank-you template while this option is on.
-5. Review the default 90-day link lifetime and message preview. Mobiz opt-out wording may affect the final number of SMS segments.
+Operations Server / Server Admin / Computer Setup: **0.83.0**. DESK **1.27.0**, OFFICE **1.23.0**, and STORE OPS **1.10.0** launcher versions are unchanged.
 
-The outgoing sender is shared by reservation emails and survey responses. HR retains its separate sender and credential. Connecting Gmail does not change the reservation-email enabled setting, templates, contacts, or customer preferences. Existing environment-based Gmail credentials remain supported until replaced in OFFICE. Do not paste passwords into a support chat.
+Update the actual Operations server, then fully close and reopen OFFICE to load the new form. Existing desktop launchers do not need reinstalling for this change. Refresh any open browser or mobile pages. The all-in-one installer includes the current installers for every application. Publishing this release does not install or restart the live server.
 
-## Appointment scheduling and cancellation
+All v0.82.0 survey, outgoing Gmail, appointment scheduling and cancellation-text improvements remain included. Survey texting still requires its outgoing email connection and survey option to be configured in OFFICE; this release does not enable or send messages automatically.
 
-- Staff selections close after a choice or an outside tap. Vehicle controls release focus after selection.
-- Appointment time controls offer :00, :15, :30 and :45 while preserving manually typed dates and times.
-- The first canceled save asks whether the customer requested cancellation or the store canceled it. Dismissing the choice retains the draft without saving.
-- OFFICE provides separate cancellation messages for those reasons. Only one cancellation text can be sent automatically per appointment, including after later status changes. Existing canceled records do not receive retroactive texts. Authorized staff can resend manually.
+## Data preservation and verification
 
-## Installation and data preservation
+No database migration or existing-account rewrite is needed for this change. Existing sales, reports, timecards, clock punches, breaks, reservations, attachments, receipts, employee relationships, permissions, terminal registrations, message history and credentials are retained.
 
-Operations Server / Server Admin / Computer Setup: **0.82.0**. DESK **1.27.0**, OFFICE **1.23.0**, and STORE OPS **1.10.0** launcher versions are unchanged. Updating the actual Operations server supplies these screens to existing clients; close and reopen desktop apps and refresh mobile pages afterward.
+Release checks cover generated usernames, collisions with existing account names and aliases, concurrent invitations, duplicate requests, reinvites, the invitation email, and the first-login password-change flow. Browser checks cover the OFFICE preview and an employee using the generated login. Populated upgrade checks exercise v0.82.0 and v0.77.0 data, backup, repeated startup and code rollback. Tests use isolated fictional records and do not send real emails or texts.
 
-All existing sales, reports, timecards, punches, breaks, reservations, attachments, receipts, employees, permissions, terminal registrations, message history and credentials are retained. New survey and email-connection tables are additive. Backups include the outgoing email encryption key, and restore checks reject incomplete or mismatched keys. Publication does not install or restart the live server.
-
-Release checks include fictional customer survey flows, permissions, independent email deliveries, retries, Gmail verification without sending, desktop/mobile layouts, and populated upgrades with backup and rollback. No real customer message was sent during testing.
-
-Onboarding remains separate. Clover card payments remain disabled. This release continues the owner-authorized unsigned publication while Microsoft Artifact Signing setup is pending.
+Clover card payments remain disabled. This release continues the owner-authorized unsigned publication while Microsoft Artifact Signing setup is pending.

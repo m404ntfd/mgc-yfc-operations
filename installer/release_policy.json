@@ -1,5 +1,5 @@
 {
-  "unsigned_version": "0.82.0",
+  "unsigned_version": "0.83.0",
   "authorized_on": "2026-12-10",
-  "reason": "Owner approved setting up the customer survey on December 10, 2026 and previously requested publication of pending appointment changes, continuing the authorized unsigned releases while Microsoft publisher signing is pending. Limit this exception to v0.82.0. Preserve all existing operational data. Include encrypted outgoing Gmail setup and require configuration before enabling survey texts. Keep onboarding separate and Clover card payments disabled."
+  "reason": "Owner requested publication of all remaining application updates on December 10, 2026 after confirmation that automatic onboarding usernames were the only remaining change. Continue the owner's authorization to publish unsigned while Microsoft Artifact Signing is pending. Limit this exception to v0.83.0. Preserve all existing operational records and employee usernames. Keep Clover card payments disabled."
 }

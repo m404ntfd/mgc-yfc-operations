@@ -38,7 +38,8 @@ class HrCatalogTests(unittest.TestCase):
   args=dict(request=uuid.uuid4().hex,first='Sample',middle='',last='Person',phone='228-555-0100',email='example@example.test',username='Sample person',employer=server.HR_EMPLOYERS[0])
   a=self.ok('invite',args);b=self.ok('invite',args);self.assertTrue(b['already_created'])
   with server.connect() as c:
-   self.assertEqual(c.execute("SELECT COUNT(*) FROM users WHERE name='Sample person'").fetchone()[0],1)
+   self.assertEqual(a['username'],'SPerson')
+   self.assertEqual(c.execute('SELECT COUNT(*) FROM users WHERE name=?',(a['username'],)).fetchone()[0],1)
    c.execute('UPDATE hr_enrollments SET expires=0 WHERE id=?',(a['id'],))
   self.assertEqual(self.call('login',dict(token=a['link'].split('#')[1],username=a['username'],password=a['temporary_password']),self.f.client('k'))[0],401)
  def test_catalog_multitax_snapshot_discount_and_sale(self):
