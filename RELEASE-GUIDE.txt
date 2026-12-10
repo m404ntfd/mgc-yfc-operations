@@ -6,7 +6,8 @@ See installer/SIGNING-SETUP.md for initial Azure and GitHub setup. The owner has
 authorized v0.81.0 without signing while Azure support is pending; the exact
 version is recorded in installer/release_policy.json. Later versions require
 signing unless separately authorized. There is no automatic unsigned fallback.
-Update VERSION and RELEASE-NOTES.md, then push main. GitHub Actions tests on
+Update VERSION, remote/remote_manager.py's VERSION and RELEASE-NOTES.md,
+then push main. GitHub Actions tests on
 Windows/Linux, builds the Remote Manager and unified installer, tests an actual
 installed server, then publishes the installer and the legacy update asset.
 Only public stable releases with a valid three-part version are installed.
