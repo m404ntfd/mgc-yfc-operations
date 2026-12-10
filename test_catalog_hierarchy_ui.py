@@ -20,7 +20,7 @@ try:
   assert office_setting(p,'catalog-options').count()==0
   office_setting(p,'revenue-centers').click();form=p.locator('#catalogOptionsForm')
   for action in ['copy','delete','edit']:expect(p.locator('[data-setup-action='+action+']')).to_be_disabled()
-  form.locator('[name=entry_name]').fill('Retail sales');form.locator('[type=submit]').click();expect(p.locator('#catalogSaved')).to_have_text('Revenue Center added.');expect(p.locator('[aria-selected=true]')).to_contain_text('Retail sales')
+  form.locator('[name=entry_name]').fill('Retail sales');form.locator('[type=submit]').click();expect(p.locator('#catalogSaved')).to_have_text('Revenue Center added.');expect(p.locator('[data-setup-row][aria-selected=true]')).to_contain_text('Retail sales')
   p.screenshot(path=str(out/'OFFICE-Revenue-Centers.png'))
   p.locator('[data-catalog-section=departments]').click();form.locator('[name=entry_name]').fill('Home goods');form.locator('[name=entry_parent]').select_option(label='Retail sales');form.locator('[type=submit]').click();expect(p.locator('#catalogSaved')).to_have_text('Department added.')
   p.locator('[data-setup-action=copy]').click();expect(form.locator('[name=entry_name]')).to_have_value('Home goods (copy)');expect(p.locator('[data-setup-row]')).to_have_count(1);form.locator('[name=entry_name]').fill('Apparel');form.locator('[type=submit]').click();expect(p.locator('[data-setup-row]')).to_have_count(2)

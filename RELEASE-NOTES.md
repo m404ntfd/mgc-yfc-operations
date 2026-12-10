@@ -10,6 +10,7 @@ OFFICE now includes Website Activity for Coast YFC, Thrift Mart, and Binopoly. A
 - Export page and form totals to CSV.
 - Administrators have access. Other users need **View website page counts and form submission logs** in their permissions; this permission also allows OFFICE access without clocking in or needing POS access.
 - The report uses OFFICE's current theme and adapts to mobile screens.
+- OFFICE search results stay inside the available screen height when navigation wraps on smaller displays.
 
 ## Collection and privacy
 

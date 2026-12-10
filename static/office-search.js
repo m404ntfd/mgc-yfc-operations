@@ -39,6 +39,13 @@
  const normalize=value=>String(value).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
  const entries=()=>officeMenuCards();
  function close(){popup.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');}
+ function fitPopup(){
+  if(popup.hidden)return;
+  // Wrapped navigation and a mobile keyboard change the space below the search.
+  const viewport=window.visualViewport;
+  const bottom=(viewport?.offsetTop||0)+(viewport?.height||innerHeight);
+  popup.style.maxHeight=Math.max(0,bottom-popup.getBoundingClientRect().top-12)+'px';
+ }
  function sync(){
   host.hidden=!user||!$('auth').hidden||$('posRoot').hidden;
   if(host.hidden||sessionName!==user?.name){input.value='';results.replaceChildren();renderedMarkup='';matches=[];clear.hidden=true;close();}
@@ -62,9 +69,13 @@
   // Preserve result nodes when a Save / Discard dialog returns focus here.
   if(markup!==renderedMarkup){results.innerHTML=markup;renderedMarkup=markup;}
   summary.textContent=!query?'Find a setting by name or keyword.':matches.length?matches.length+' matching '+(matches.length===1?'setting':'settings'):'No matching settings available for your role. Try another word.';
-  popup.hidden=false;input.setAttribute('aria-expanded','true');select(matches.length?0:-1);
+  popup.hidden=false;input.setAttribute('aria-expanded','true');fitPopup();select(matches.length?0:-1);
  }
  input.addEventListener('input',render);input.addEventListener('focus',render);
+ window.addEventListener('resize',fitPopup);
+ window.addEventListener('scroll',fitPopup,{capture:true,passive:true});
+ window.visualViewport?.addEventListener('resize',fitPopup);
+ new ResizeObserver(fitPopup).observe(host);
  input.addEventListener('keydown',e=>{
   if(e.isComposing)return;
   if(e.key==='Escape'){e.preventDefault();close();return;}

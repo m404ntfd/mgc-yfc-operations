@@ -373,7 +373,9 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
  .retailOffice #officeGlobalFooter>p{font-size:12px;font-weight:600;margin:0;color:var(--rt-text,#19334a)}
  .retailOffice #officeGlobalFooter>p span{display:block;font-weight:400;font-size:11px;color:var(--rt-muted,#405b70);margin-top:5px}
  .retailOffice #officeGlobalFooter #officeSettingsSearch{flex:1 1 210px;min-width:160px;max-width:340px;margin-left:auto}
- .retailOffice #officeNav #officeSearchPopup{z-index:10}
+ .retailOffice #officeNav #officeSearchPopup{z-index:10;display:flex;flex-direction:column}
+ .retailOffice #officeSearchPopup #officeSearchResults{min-height:0;flex:0 1 auto}
+ .retailOffice #officeSearchPopup>p{flex-shrink:0}
  .retailOffice #officeNav [hidden]{display:none!important}
  .retailOffice #officeNav:has(#officeStoreScope[hidden]) #officeGlobalScope{flex-basis:100%}
  #officeTiles .officeHomeScope{grid-column:1/-1;font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:6px 0 0;color:var(--rt-muted,#405b70)}
