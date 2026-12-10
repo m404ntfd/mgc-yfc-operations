@@ -1,35 +1,40 @@
-# CoastYouth Retail Website Activity — v0.81.0
+# CoastYouth Retail Customer Surveys & Dispatch — v0.82.0
 
-OFFICE now includes Website Activity for Coast YFC, Thrift Mart, and Binopoly. Authorized users can review visits by site and page, confirmed form-submission counts, and a submission list in the normal OFFICE theme.
+Completed Thrift Mart pickups and deliveries can include a private survey link in their thank-you texts. OFFICE includes survey setup, outgoing Gmail verification, delivery status, and dashboard averages.
 
-## Website reporting
+## Customer surveys
 
-- Open **Global → Websites → Website reporting → Website Activity**.
-- Filter by date, website, page, and form. Reporting dates use Central time.
-- Review page counts, form counts, and a paginated list showing when and where a form was submitted, its form name, and a reference.
-- Export page and form totals to CSV.
-- Administrators have access. Other users need **View website page counts and form submission logs** in their permissions; this permission also allows OFFICE access without clocking in or needing POS access.
-- The report uses OFFICE's current theme and adapts to mobile screens.
-- OFFICE search results stay inside the available screen height when navigation wraps on smaller displays.
+- The approved survey is published at the hidden Thrift Mart `/s/` route. It is excluded from navigation and the sitemap and requests no search indexing.
+- Each completed appointment receives a unique opaque link. The link contains no customer name, address, telephone, email, or driver names, and the public page does not expose those details.
+- Responses are saved once. Retrying a submission cannot create duplicate responses or email deliveries.
+- Each response is emailed separately to **office@coastyfc.com** and **director@coastyfc.com**. Customer details, appointment date/time and assigned drivers appear above the complete survey. Missing contact information is labeled as not recorded.
+- After submitting, all customers can return to the Thrift Mart website or leave a Google review, regardless of their answers.
+- OFFICE and STORE OPS dashboard reports show rating averages, counts, arrival timing, follow-up requests and comments. Filter by submission date and pickup/delivery. N/A answers are excluded from rating averages.
+- Survey links are disabled until configured. Enabling them affects future thank-you texts; no old appointments are texted. The existing one-automatic-thank-you-per-appointment rule remains in place. Manual resends reuse the same link.
 
-## Collection and privacy
+## Setup on the actual Operations server
 
-- Website tracking is published on all three sites. Counts begin with this deployment; historical traffic is not imported.
-- Confirmed submissions are counted after their existing save succeeds. Repeated processing of the same submission does not count it twice.
-- Website Activity contains counts and submission metadata only. It does not copy submitted answers, customer contact details, raw IP addresses, or URL query strings into analytics.
-- Forms handled entirely by external services are not included. A link from Thrift Mart or Binopoly to a Coast YFC form is reported under the Coast YFC page where the form is submitted.
-- Report access requires a signed-in, authorized Operations account. Access is rechecked for each request, and report rows are cleared on sign-out.
+1. Update the existing Operations server to **0.82.0**, then fully close and reopen OFFICE.
+2. In **Store Ops Settings → Dispatch → Dispatch notifications**, find **Appointment-linked customer survey → Outgoing Gmail connection**.
+3. An administrator enters the sending Gmail/Google Workspace address, sender name and 16-letter Google app password, then chooses **Save & verify email**. This verifies Gmail authentication without sending an email. The credential is encrypted on the server and never returned by an API. No restart is required.
+4. Enable **Include a survey in thank-you texts** and save. Keep automatic thank-you texts enabled in dispatch texting settings. The shorter survey wording replaces the regular thank-you template while this option is on.
+5. Review the default 90-day link lifetime and message preview. Mobiz opt-out wording may affect the final number of SMS segments.
+
+The outgoing sender is shared by reservation emails and survey responses. HR retains its separate sender and credential. Connecting Gmail does not change the reservation-email enabled setting, templates, contacts, or customer preferences. Existing environment-based Gmail credentials remain supported until replaced in OFFICE. Do not paste passwords into a support chat.
+
+## Appointment scheduling and cancellation
+
+- Staff selections close after a choice or an outside tap. Vehicle controls release focus after selection.
+- Appointment time controls offer :00, :15, :30 and :45 while preserving manually typed dates and times.
+- The first canceled save asks whether the customer requested cancellation or the store canceled it. Dismissing the choice retains the draft without saving.
+- OFFICE provides separate cancellation messages for those reasons. Only one cancellation text can be sent automatically per appointment, including after later status changes. Existing canceled records do not receive retroactive texts. Authorized staff can resend manually.
 
 ## Installation and data preservation
 
-Operations Server / Server Admin / Computer Setup: **0.81.0**. The all-in-one includes DESK **1.27.0**, OFFICE **1.23.0**, and STORE OPS **1.10.0**. Desktop launcher versions are unchanged because this update is supplied by the Operations server.
+Operations Server / Server Admin / Computer Setup: **0.82.0**. DESK **1.27.0**, OFFICE **1.23.0**, and STORE OPS **1.10.0** launcher versions are unchanged. Updating the actual Operations server supplies these screens to existing clients; close and reopen desktop apps and refresh mobile pages afterward.
 
-Update the actual Operations server in its existing installation and data folders, then fully close and reopen OFFICE. Clients already running the listed desktop versions do not need a separate launcher reinstall for Website Activity. Publishing does not install or restart the live server.
+All existing sales, reports, timecards, punches, breaks, reservations, attachments, receipts, employees, permissions, terminal registrations, message history and credentials are retained. New survey and email-connection tables are additive. Backups include the outgoing email encryption key, and restore checks reject incomplete or mismatched keys. Publication does not install or restart the live server.
 
-This update does not replace operational records. Existing sales, reports, timecards, open punches and breaks, reservations, attachments, receipts, allocations, employee identities, permissions, terminal registrations, texting credentials, and message history are retained. Website analytics use separate, additive website tables.
+Release checks include fictional customer survey flows, permissions, independent email deliveries, retries, Gmail verification without sending, desktop/mobile layouts, and populated upgrades with backup and rollback. No real customer message was sent during testing.
 
-Release checks cover report permissions, filters, pagination, exports, themes, mobile layout, and populated upgrades with backup, repeated startup, and rollback. Testing uses synthetic records and sends no real customer texts or form submissions.
-
-The customer survey remains an unpublished preview. Onboarding remains separate, and Clover card payments remain disabled.
-
-This release continues the authorized unsigned approach while Microsoft publisher signing is pending. The version-specific exception is limited to v0.81.0; Windows protection settings remain enabled.
+Onboarding remains separate. Clover card payments remain disabled. This release continues the owner-authorized unsigned publication while Microsoft Artifact Signing setup is pending.

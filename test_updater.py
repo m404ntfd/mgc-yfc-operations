@@ -32,8 +32,10 @@ class UpdateTests(unittest.TestCase):
   with self.assertRaises(ValueError):updater.inspect(self.archive(),'0.2.2')
  def test_install_preserves_data(self):
   (self.data/'dispatch-sms-encryption.key').write_bytes(b'synthetic-test-key')
+  (self.data/'customer-email-encryption.key').write_bytes(b'synthetic-email-key')
   self.stage();backup=updater.apply();self.assertEqual(updater.current(),'0.2.1')
   for folder in (self.data,backup):self.assertEqual((folder/'dispatch-sms-encryption.key').read_bytes(),b'synthetic-test-key')
+  for folder in (self.data,backup):self.assertEqual((folder/'customer-email-encryption.key').read_bytes(),b'synthetic-email-key')
   for db in [self.data/'schedule.db',backup/'schedule.db']:
    with closing(sqlite3.connect(db)) as c:self.assertEqual(c.execute('SELECT customer FROM jobs').fetchone()[0],'Keep me')
   self.assertFalse((self.data/'pending-update').exists());updater.rollback_code(backup);self.assertEqual(updater.current(),'0.2.0')

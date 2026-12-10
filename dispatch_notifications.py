@@ -19,6 +19,7 @@ DISPATCH_SMS_CONTACT_NOTE = 'To contact your driver, please call the store. Driv
 
 def dispatch_sms_init(c):
     mobiz_init(c)
+    survey_init(c)
     c.execute('''CREATE TABLE IF NOT EXISTS dispatch_sms_settings(
         id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, body TEXT NOT NULL)''')
     c.execute('''CREATE TABLE IF NOT EXISTS dispatch_sms_messages(
@@ -176,7 +177,9 @@ def dispatch_sms_with_contact_note(message):
     return message if message.endswith(DISPATCH_SMS_CONTACT_NOTE) else message+'\n\n'+DISPATCH_SMS_CONTACT_NOTE
 
 
-def dispatch_sms_text(settings, event, job):
+def dispatch_sms_text(settings, event, job, c=None, job_id=None):
+    if event == 'completed' and c is not None and job_id and survey_settings(c)['enabled'] and job.get('status') == 'Completed':
+        return survey_thank_you(c, job_id, job)
     values = {'customer': str(job.get('customer', ''))[:120], 'type': str(job.get('type', '')).lower()}
     start, end = dispatch_sms_schedule(job)
     values.update(date=start.strftime('%m/%d/%Y') if start else '',
@@ -253,7 +256,7 @@ def dispatch_sms_snapshot(c, u, job_id, choice=None):
             if job.get('status') != 'Canceled' or not cancellation or cancellation['reason'] not in DISPATCH_CANCELLATION_REASONS:
                 raise Problem('No current cancellation message is available. Choose a configured preset instead.',409)
             template = 'canceled_'+cancellation['reason']
-        message = dispatch_sms_text(settings, template, job)
+        message = dispatch_sms_text(settings, template, job, c, job_id)
         title = {'scheduled': 'Text Appointment Confirmation', 'completed': 'Text Thank You', 'on_way': 'Text On Our Way', 'canceled': 'Text Cancellation'}[event]
     elif event == 'custom':
         raise Problem('Custom texting is unavailable. Choose a preset message configured in OFFICE.')
@@ -294,7 +297,7 @@ def dispatch_sms_enqueue(c, u, job_id, revision, job, event, mode, request_key, 
     ident = secrets.token_hex(16)
     c.execute('INSERT INTO dispatch_sms_messages(id,job_id,event,mode,request_key,source_revision,phone,message,status,created_at,updated_at,actor,detail) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
               (ident, job_id, event, mode, request_key, revision, phone,
-               dispatch_sms_text(settings, event, job) if message is None else message, status, now, now, u['name'], detail))
+               dispatch_sms_text(settings, event, job, c, job_id) if message is None else message, status, now, now, u['name'], detail))
     if event == 'scheduled':
         c.execute('INSERT INTO dispatch_sms_confirmation_context VALUES(?,?,?)', (ident, job['start'], job['end']))
         c.execute('INSERT INTO dispatch_sms_confirmation_addresses VALUES(?,?)', (ident, job.get('address', '')))
@@ -387,7 +390,7 @@ def dispatch_sms_process_one():
         reason = ''
         if entry['event'] not in ('scheduled', 'on_way', 'completed', 'canceled') and not entry['event'].startswith('preset:'):
             reason = 'Custom texting is unavailable. Choose an OFFICE preset instead. No message was sent.'
-        elif not entry['message'].endswith(DISPATCH_SMS_CONTACT_NOTE):
+        elif not entry['message'].endswith((DISPATCH_SMS_CONTACT_NOTE, SURVEY_CONTACT_NOTE)):
             # Retain the reviewed/stored content; never silently rewrite it at send time.
             reason = 'Message wording now includes store contact instructions. Review the text and send it again.'
         elif not job or (entry['event'] in ('on_way','completed') and job.get('status') == 'Canceled') or (entry['event'] == 'on_way' and job.get('status') == 'Completed'):

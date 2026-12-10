@@ -37,6 +37,7 @@ jobs:
       - run: python -m unittest test_server_controller test_ops_access test_job_catalog
       - run: python -m unittest test_application_access test_mobile_experience test_website_activity
       - run: python -m unittest test_dispatch_notifications test_dispatch_cancellation test_mobiz_sms
+      - run: python -m unittest test_appointment_surveys test_survey_dashboard test_customer_email_connection
       - name: Verify Windows startup and failed-update dialogs
         if: runner.os == 'Windows'
         run: python test_startup_updates_ui.py
@@ -58,7 +59,7 @@ jobs:
       - run: python build_release.py
       - uses: actions/checkout@v4
         with:
-          ref: v0.80.0
+          ref: v0.81.0
           path: .release-upgrade-baseline
       - name: Verify existing records, backup and rollback before signing
         env:
@@ -115,6 +116,10 @@ jobs:
       - run: python test_shift_time_picker_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_appointment_editor_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
+      - run: python test_appointment_surveys_ui.py
+        if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
+      - run: python test_survey_dashboard_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_update_connections_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
@@ -452,4 +457,4 @@ jobs:
             echo "Release already exists; leaving published assets unchanged."
             exit 0
           fi
-          gh release create "$tag" dist/*.exe dist/Store-Dispatch-Update.zip --target "$GITHUB_SHA" --title "CoastYouth Retail Website Activity $tag" --notes-file RELEASE-NOTES.md
+          gh release create "$tag" dist/*.exe dist/Store-Dispatch-Update.zip --target "$GITHUB_SHA" --title "CoastYouth Retail Customer Surveys and Dispatch $tag" --notes-file RELEASE-NOTES.md

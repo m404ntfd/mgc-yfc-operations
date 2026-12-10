@@ -16,6 +16,7 @@ def customer_init(c):
     c.executescript('''
 CREATE TABLE IF NOT EXISTS office_user_details(account TEXT PRIMARY KEY,revision INTEGER NOT NULL,body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS customer_settings(kind TEXT PRIMARY KEY,revision INTEGER NOT NULL,body TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS customer_email_connection(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,credentials BLOB NOT NULL,verified_at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS reservation_contacts(job TEXT PRIMARY KEY,email TEXT NOT NULL,confirmations INTEGER NOT NULL,reminders INTEGER NOT NULL,revision INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS customer_delivery(id INTEGER PRIMARY KEY,job TEXT NOT NULL,kind TEXT NOT NULL,fingerprint TEXT NOT NULL,recipient TEXT NOT NULL,due REAL NOT NULL,status TEXT NOT NULL,body TEXT NOT NULL,error TEXT NOT NULL DEFAULT '',updated REAL NOT NULL,UNIQUE(job,kind,fingerprint));
 CREATE TABLE IF NOT EXISTS reservation_message_versions(job TEXT PRIMARY KEY,signature TEXT NOT NULL,generation INTEGER NOT NULL);
@@ -61,13 +62,95 @@ def customer_email(value):
     if not isinstance(value,str) or len(value)>254 or not re.fullmatch(r'[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+',value):raise Problem('Enter one valid email address.')
     return value.strip()
 
-def customer_password():
-    # Keep credentials out of the operational database and API responses.
+def customer_email_cipher(c,create=False):
+    path=DATA/'customer-email-encryption.key'
+    if not path.exists():
+        row=c.execute('SELECT credentials FROM customer_email_connection WHERE id=1').fetchone()
+        if not create or (row and row['credentials']):
+            raise Problem('The outgoing email encryption key is missing. Restore the matching key from the server backup.',503)
+        try:
+            with path.open('xb') as stream:stream.write(Fernet.generate_key())
+            try:os.chmod(path,0o600)
+            except OSError:pass
+        except FileExistsError:pass
+    try:return Fernet(path.read_bytes())
+    except (ValueError,TypeError):raise Problem('The outgoing email key is invalid. Restore the matching server backup.',503) from None
+
+def customer_email_credential(c):
+    row=c.execute('SELECT credentials FROM customer_email_connection WHERE id=1').fetchone()
+    if not row or not row['credentials']:return None
+    try:return json.loads(customer_email_cipher(c).decrypt(row['credentials']))
+    except (InvalidToken,ValueError,UnicodeError):raise Problem('The outgoing email credential cannot be opened. Restore its matching server backup.',503) from None
+
+def customer_password(c=None):
+    # A saved credential takes precedence over the legacy server environment.
+    # Neither form is ever returned by an API or included in an audit entry.
+    if c is None:
+        with connect() as connection:return customer_password(connection)
+    credential=customer_email_credential(c)
+    if credential:
+        if credential['sender'].lower()!=customer_settings(c,'email')['sender'].lower():raise Problem('The sending address changed. Save and verify its Google app password in the survey email connection.',400)
+        return credential['app_password']
     return os.environ.get('COASTYOUTH_GMAIL_APP_PASSWORD','').replace(' ','')
 
 def customer_ready(c):
     s=customer_settings(c,'email')
-    return bool(s['sender'] and customer_password())
+    try:return bool(s['sender'] and customer_password(c))
+    except Problem:return False
+
+def customer_email_public(c):
+    row=c.execute('SELECT revision,verified_at FROM customer_email_connection WHERE id=1').fetchone()
+    settings=customer_settings(c,'email')
+    return dict(revision=row['revision'] if row else 0,settings_revision=settings['revision'],
+        sender=settings['sender'],sender_name=settings['sender_name'],ready=customer_ready(c),
+        verified_at=row['verified_at'] if row else 0)
+
+def customer_email_require_admin(handler):
+    u=handler.user()
+    if not u['admin']:raise Problem('Administrator access is required to connect the outgoing email account.',403)
+    local=handler.client_address[0] in ('127.0.0.1','::1') and not any(handler.headers.get(h) for h in ('X-Forwarded-For','X-Forwarded-Proto','CF-Connecting-IP'))
+    if handler.external_scheme()!='https' and not local:
+        raise Problem('Open OFFICE through https://operations.coastyfc.com or directly on the server to enter the email credential securely.',403)
+    if RESTART or STOPPING or MAINTENANCE_APPLYING:raise Problem('Wait for the server update to finish before changing email settings.',503)
+    flow_guard(handler)
+    return u
+
+def customer_email_verify(sender,secret):
+    # Authentication only: this check never sends a message.
+    with smtplib.SMTP('smtp.gmail.com',587,timeout=15) as smtp:
+        smtp.ehlo();smtp.starttls(context=ssl.create_default_context());smtp.ehlo();smtp.login(sender,secret)
+
+def customer_email_connection_post(handler,data):
+    with LOCK,connect() as c:
+        customer_email_require_admin(handler)
+        current=customer_email_public(c)
+        for key in ('revision','settings_revision'):
+            if type(data.get(key)) is not int or data[key]!=current[key]:raise Problem('Outgoing email settings changed. Refresh before saving.',409)
+        sender=customer_email(data.get('sender',''))
+        name=customer_text(data.get('sender_name',''),'sender name',160)
+        if not name or any(ch in name for ch in '\r\n'):raise Problem('Enter a sender name on one line.')
+        supplied=data.get('app_password','')
+        if not isinstance(supplied,str):raise Problem('Enter the 16-letter Google app password.')
+        secret=supplied.replace(' ','')
+        if secret and not re.fullmatch('[A-Za-z]{16}',secret):raise Problem('Enter the 16-letter Google app password, not your normal account password.')
+        if not secret:
+            if sender.lower()!=current['sender'].lower():raise Problem('Enter an app password for the new sending address.')
+            secret=customer_password(c)
+        if not secret:raise Problem('Enter the 16-letter Google app password.')
+    try:customer_email_verify(sender,secret)
+    except smtplib.SMTPAuthenticationError:raise Problem('Gmail did not accept this address and app password. Check them and try again.',400) from None
+    except Exception:raise Problem('Could not verify the Gmail connection. Settings were not changed. Try again shortly.',503) from None
+    with LOCK,connect() as c:
+        u=customer_email_require_admin(handler)
+        latest=customer_email_public(c)
+        if any(latest[key]!=current[key] for key in ('revision','settings_revision')):raise Problem('Outgoing email settings changed during verification. Refresh and try again.',409)
+        packed=customer_email_cipher(c,create=True).encrypt(json.dumps(dict(sender=sender,app_password=secret)).encode())
+        c.execute('INSERT INTO customer_email_connection VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,credentials=excluded.credentials,verified_at=excluded.verified_at',(current['revision']+1,packed,time.time()))
+        settings=customer_settings(c,'email');settings.pop('revision',None)
+        settings.update(sender=sender,sender_name=name)
+        c.execute('INSERT INTO customer_settings VALUES(?,?,?) ON CONFLICT(kind) DO UPDATE SET revision=excluded.revision,body=excluded.body',('email',current['settings_revision']+1,json.dumps(settings)))
+        dispatch_sms_audit(c,u['name'],'Outgoing Gmail connection verified; no email sent','')
+        return handler.send(customer_email_public(c))
 
 def customer_text(value,label,limit=2000):
     if not isinstance(value,str) or len(value)>limit:raise Problem('Invalid '+label+'.')
@@ -139,10 +222,12 @@ def customer_delivery_tick():
 def customer_worker():
     with LOCK,connect() as c:c.execute("UPDATE customer_delivery SET status='uncertain',error='Server restarted during delivery. Check Gmail Sent before retrying.' WHERE status='sending'")
     with LOCK,connect() as c:c.execute("UPDATE hr_mail SET status='uncertain',error='Server restarted during delivery. Check Gmail Sent before replacing the invitation.' WHERE status='sending'")
+    with LOCK,connect() as c:c.execute("UPDATE appointment_survey_mail SET status='uncertain',detail='Server restarted during delivery. Check Gmail Sent before retrying.',updated=? WHERE status='sending'",(time.time(),))
     while not STOPPING:
         try:
             customer_delivery_tick()
             hr_mail_tick()
+            survey_delivery_tick()
         except Exception:pass
         time.sleep(10)
 

@@ -4,6 +4,9 @@ from pathlib import Path
 def prepare(root=None):
  root=Path(root or Path(__file__).parent)
  inventory=root/'static/office-expansion.js'
+ survey_editor=root/'static/office-ops-settings.js'
+ survey_content=re.sub(r'\n*// BEGIN APPOINTMENT SURVEY EDITOR.*?// END APPOINTMENT SURVEY EDITOR\n*','\n',survey_editor.read_text(encoding='utf-8'),flags=re.S)
+ survey_editor.write_text(survey_content.rstrip()+'\n// BEGIN APPOINTMENT SURVEY EDITOR\n'+(root/'static/appointment-surveys.js').read_text(encoding='utf-8')+'\n// END APPOINTMENT SURVEY EDITOR\n',encoding='utf-8')
  content=inventory.read_text(encoding='utf-8')
  content=re.sub(r'// BEGIN COMPUTER INVENTORY.*?// END COMPUTER INVENTORY',lambda _: '// BEGIN COMPUTER INVENTORY\n'+(root/'static/computer-inventory.js').read_text(encoding='utf-8')+'\n// END COMPUTER INVENTORY',content,flags=re.S)
  inventory.write_text(content,encoding='utf-8')
@@ -124,6 +127,8 @@ def prepare(root=None):
  source=source.replace('# END ONLINE REQUESTS','# END ONLINE REQUESTS\n\n# BEGIN MOBIZ SMS\n'+(root/'mobiz_sms.py').read_text(encoding='utf-8')+'\n# END MOBIZ SMS',1)
  source=re.sub(r'\n*# BEGIN DISPATCH NOTIFICATIONS.*?# END DISPATCH NOTIFICATIONS\n*','\n',source,flags=re.S)
  source=source.replace('# END ONLINE REQUESTS','# END ONLINE REQUESTS\n\n# BEGIN DISPATCH NOTIFICATIONS\n'+(root/'dispatch_notifications.py').read_text(encoding='utf-8')+'\n# END DISPATCH NOTIFICATIONS',1)
+ source=re.sub(r'\n*# BEGIN APPOINTMENT SURVEYS.*?# END APPOINTMENT SURVEYS\n*','\n',source,flags=re.S)
+ source=source.replace('# END ONLINE REQUESTS','# END ONLINE REQUESTS\n\n# BEGIN APPOINTMENT SURVEYS\n'+(root/'appointment_surveys.py').read_text(encoding='utf-8')+'\n# END APPOINTMENT SURVEYS',1)
  for filename,module,begin,end in [('app.js','dispatch-notifications.js','// BEGIN DISPATCH NOTIFICATIONS','// END DISPATCH NOTIFICATIONS'),('style.css','dispatch-notifications.css','/* BEGIN DISPATCH NOTIFICATIONS */','/* END DISPATCH NOTIFICATIONS */')]:
   target=root/'static'/filename;content=target.read_text(encoding='utf-8')
   content=re.sub(r'\n*'+re.escape(begin)+'.*?'+re.escape(end)+r'\n*','\n',content,flags=re.S)

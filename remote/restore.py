@@ -1,7 +1,7 @@
 """Offline restore for complete Thrift Mart Dispatch backups."""
 import hashlib,contextlib,json,os,shutil,sqlite3,tempfile,time,zipfile
 from pathlib import Path
-ALLOWED={'schedule.db','updates.json','backup-settings.json','manifest.json','hr-encryption.key','dispatch-sms-encryption.key'}
+ALLOWED={'schedule.db','updates.json','backup-settings.json','manifest.json','hr-encryption.key','dispatch-sms-encryption.key','customer-email-encryption.key'}
 @contextlib.contextmanager
 def data_lock(data):
     data=Path(data);data.mkdir(parents=True,exist_ok=True)
@@ -28,6 +28,7 @@ def restore_backup(source,data):
             if manifest.get('application')!='thrift-mart-dispatch' or manifest.get('format')!=1:raise ValueError('Unrecognized backup format.')
             if manifest.get('hr_key_sha256') and ('hr-encryption.key' not in names or hashlib.sha256(z.read('hr-encryption.key')).hexdigest()!=manifest['hr_key_sha256']):raise ValueError('Backup HR encryption key failed verification.')
             if manifest.get('dispatch_sms_key_sha256') and ('dispatch-sms-encryption.key' not in names or hashlib.sha256(z.read('dispatch-sms-encryption.key')).hexdigest()!=manifest['dispatch_sms_key_sha256']):raise ValueError('Backup dispatch texting key failed verification.')
+            if manifest.get('customer_email_key_sha256') and ('customer-email-encryption.key' not in names or hashlib.sha256(z.read('customer-email-encryption.key')).hexdigest()!=manifest['customer_email_key_sha256']):raise ValueError('Backup outgoing email key failed verification.')
             for n in names:
                 if n!='manifest.json':(temp/n).write_bytes(z.read(n))
         for n in ('updates.json','backup-settings.json'):
@@ -47,13 +48,21 @@ def restore_backup(source,data):
                     from cryptography.fernet import Fernet,InvalidToken
                     try:Fernet(key.read_bytes()).decrypt(row[0])
                     except (ValueError,InvalidToken):raise ValueError('The dispatch texting key does not match the saved connection.') from None
+            if 'customer_email_connection' in tables:
+                row=c.execute('SELECT credentials FROM customer_email_connection WHERE length(credentials)>0').fetchone()
+                if row:
+                    key=temp/'customer-email-encryption.key'
+                    if not key.exists():raise ValueError('This backup is missing the outgoing email key. Do not restore incomplete connection data.')
+                    from cryptography.fernet import Fernet,InvalidToken
+                    try:Fernet(key.read_bytes()).decrypt(row[0])
+                    except (ValueError,InvalidToken):raise ValueError('The outgoing email key does not match the saved connection.') from None
         # A replacement PC may not have the original OneDrive location. Keep it as a
         # hint, but require deliberate reconnection before writing new cloud backups.
         settings=temp/'backup-settings.json'
         if settings.exists():
             cfg=json.loads(settings.read_text());cfg['enabled']=False;settings.write_text(json.dumps(cfg))
         before=data/'restore-safety'/str(time.time_ns());before.mkdir(parents=True)
-        names=('schedule.db','updates.json','backup-settings.json','hr-encryption.key','dispatch-sms-encryption.key')
+        names=('schedule.db','updates.json','backup-settings.json','hr-encryption.key','dispatch-sms-encryption.key','customer-email-encryption.key')
         existed={n:(data/n).exists() for n in names}
         for n in names:
             if existed[n]:shutil.copy2(data/n,before/n)
