@@ -80,6 +80,9 @@ def prepare(root=None):
   target.write_text(content.rstrip()+'\n/* BEGIN WORK ACCESS */\n'+(root/'static/work-access.css').read_text(encoding='utf-8')+'\n/* END WORK ACCESS */\n',encoding='utf-8')
  source=re.sub(r'\n*# BEGIN APPLICATION ACCESS.*?# END APPLICATION ACCESS\n*','\n',source,flags=re.S)
  source=source.replace('def work_assignment(c,account):','# BEGIN APPLICATION ACCESS\n'+(root/'application_access.py').read_text(encoding='utf-8')+'\n# END APPLICATION ACCESS\n\ndef work_assignment(c,account):',1)
+ for filename,module,begin,end in [('pos.js','website-activity.js','// BEGIN WEBSITE ACTIVITY','// END WEBSITE ACTIVITY'),('pos.css','website-activity.css','/* BEGIN WEBSITE ACTIVITY */','/* END WEBSITE ACTIVITY */')]:
+  target=root/'static'/filename;content=re.sub(r'\n*'+re.escape(begin)+'.*?'+re.escape(end)+r'\n*','\n',target.read_text(encoding='utf-8'),flags=re.S)
+  target.write_text(content.rstrip()+'\n'+begin+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n'+end+'\n',encoding='utf-8')
  pos={name:(root/'static'/name).read_text(encoding='utf-8') for name in ('pos.html','pos.js','pos.css','customer-display.html','customer-display.js','customer-display.css','hr.html','hr.js','hr.css')}
  source,count=re.subn(r'^POS_ASSETS=.* # prepared POS application assets$',lambda _: 'POS_ASSETS='+repr(pos)+' # prepared POS application assets',source,flags=re.M)
  if count!=1:raise ValueError('POS asset marker missing')
@@ -103,6 +106,8 @@ def prepare(root=None):
  source=re.sub(r'# BEGIN GIVING.*?# END GIVING',lambda _: '# BEGIN GIVING\n'+(root/'giving.py').read_text(encoding='utf-8')+'\n# END GIVING',source,flags=re.S)
  source=re.sub(r'# BEGIN REGISTER SHIFTS.*?# END REGISTER SHIFTS',lambda _: '# BEGIN REGISTER SHIFTS\n'+(root/'retail_shifts.py').read_text(encoding='utf-8')+'\n# END REGISTER SHIFTS',source,flags=re.S)
  source=re.sub(r'# BEGIN ONLINE REQUESTS.*?# END ONLINE REQUESTS',lambda _: '# BEGIN ONLINE REQUESTS\n'+(root/'online_requests.py').read_text(encoding='utf-8')+'\n# END ONLINE REQUESTS',source,flags=re.S)
+ source=re.sub(r'\n*# BEGIN WEBSITE ACTIVITY.*?# END WEBSITE ACTIVITY\n*','\n',source,flags=re.S)
+ source=source.replace('# BEGIN ONLINE REQUESTS','# BEGIN WEBSITE ACTIVITY\n'+(root/'website_activity.py').read_text(encoding='utf-8')+'\n# END WEBSITE ACTIVITY\n\n# BEGIN ONLINE REQUESTS',1)
  for filename,module,begin,end in [('app.js','online-requests.js','// BEGIN ONLINE REQUESTS','// END ONLINE REQUESTS'),('style.css','online-requests.css','/* BEGIN ONLINE REQUESTS */','/* END ONLINE REQUESTS */')]:
   target=root/'static'/filename;content=target.read_text(encoding='utf-8')
   content=re.sub(re.escape(begin)+'.*?'+re.escape(end),'',content,flags=re.S)

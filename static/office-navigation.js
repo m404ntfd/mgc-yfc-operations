@@ -9,11 +9,13 @@ const officeNavigationSections=[
  ['accounting','Accounting','▤','Employee receipts, reimbursement requests and saved documents.'],
  ['staff','Staff','♙','Users, permissions, onboarding and timekeeping.'],
  ['reports','Reports','▥','Sales, store activity and labor reports.'],
+ ['websites','Websites','◎','Traffic and form activity across the three public websites.'],
  ['ops-settings','Store Ops Settings','⚙','Shared Operations settings, dispatch setup, backups and server updates.'],
  ['system','System','⚙','Shared catalog rules, checkout settings, printers and installed versions.']
 ];
 const officeStoreSections=new Set(['products','sales','store']);
 const officeNavigationGroups=[
+ {section:'websites',id:'website-reporting',title:'Website reporting',description:'Shared website reports, independent of the active retail store.',actions:['website-activity']},
  {section:'ops-settings',id:'ops-administration',title:'Administration',description:'These settings apply to the shared Operations server and all stores.',actions:['ops-page-colors','ops-mobile','ops-backups','ops-updates','ops-recent-changes','ops-jobs','ops-receipts']},
  {section:'ops-settings',id:'ops-dispatch',title:'Dispatch',description:'Pickup and delivery vehicles and customer notifications.',actions:['ops-vehicles','ops-notifications']},
  {section:'accounting',id:'receipts',title:'Receipts & Accounting',description:'Use the shared Operations receipt records and accounting tools.',actions:['receipt-all','receipt-accounting']},
@@ -161,6 +163,7 @@ if(officeMode){
   officeOpenedAction=action;officeRender();
   if(action==='office-appearance')retailAppearanceButton.click();
   else if(action==='connection-settings')await officeConnectionSettings();
+  else if(action==='website-activity')await officeWebsiteActivityOpen();
   else await openExisting(action);
   officeRender();
  };
