@@ -109,10 +109,12 @@ def shifts_report(c,ident):
     result=dict(row);meta=json.loads(result.pop('body'));result.update(meta)
     events=[dict(kind=r['kind'],reference=r['reference'],at=r['at'],**json.loads(r['body'])) for r in c.execute('SELECT * FROM retail_shift_events WHERE shift=? ORDER BY at,kind,reference',(ident,))]
     sales=[e for e in events if e['kind']=='sale'];voids=[e for e in events if e['kind']=='void'];refunds=[e for e in events if e['kind']=='refund'];advances=[e for e in events if e['kind']=='advance']
-    cash=sum(e['sale'].get('tender',0)-e['sale'].get('change',0) for e in sales)
+    payments=[e['payment'] for e in events if e['kind']=='payment']
+    legacy=[e for e in sales if not e['sale'].get('payments')]
+    cash=sum(e['sale'].get('tender',0)-e['sale'].get('change',0) for e in legacy)+sum(p['amount'] for p in payments if p['method']=='cash')
     cash_refunds=sum(e['refund'].get('cash',0) for e in refunds)
     advances_total=sum(e['advance']['amount'] for e in advances)
-    result.update(events=events,completed=len(sales),voided=len(voids),sales_total=sum(e['sale']['total'] for e in sales),tax=sum(e['sale']['tax'] for e in sales),cash_rounding=sum(e['sale'].get('cash_rounding',0) for e in sales),cash=cash,store_credit=sum(e['sale'].get('store_credit',0) for e in sales),cash_refunds=cash_refunds,credit_refunds=sum(e['refund'].get('store_credit',0) for e in refunds),advances=advances_total,net_cash=cash-cash_refunds-advances_total,users=sorted({e.get('cashier','') for e in events}-{''}))
+    result.update(events=events,completed=len(sales),voided=len(voids),sales_total=sum(e['sale']['total'] for e in sales),tax=sum(e['sale']['tax'] for e in sales),cash_rounding=sum(e['sale'].get('cash_rounding',0) for e in legacy)+sum(p.get('cash_rounding',0) for p in payments),cash=cash,store_credit=sum(e['sale'].get('store_credit',0) for e in legacy)+sum(p['amount'] for p in payments if p['method']=='store_credit'),cash_refunds=cash_refunds,credit_refunds=sum(e['refund'].get('store_credit',0) for e in refunds),advances=advances_total,net_cash=cash-cash_refunds-advances_total,users=sorted({e.get('cashier','') for e in events}-{''}))
     return result
 
 def shifts_close(c,shift,actor,automatic=False,stamp=None):
@@ -123,6 +125,9 @@ def shifts_close(c,shift,actor,automatic=False,stamp=None):
     for row in rows:
         if c.execute('SELECT 1 FROM pos_sales WHERE cart=?',(row['id'],)).fetchone():raise Problem('A paid receipt still has an open cart. Ask an administrator to review it before closing.',409)
         cart=pos_cart(row)
+        if cart.get('payments'):
+            retail_event(c,row['id'],actor,'paid-balance-carried-forward',dict(shift=shift['id'],remaining=checkout_unpaid(cart)))
+            continue
         name=c.execute('SELECT name FROM receipt_profiles WHERE profile_id=?',(row['owner'],)).fetchone()
         reason='Automatic end of business day — unpaid transaction'
         shifts_cart_event(c,cart,'void',row['id'],dict(cashier=name[0] if name else 'Former employee',owner=row['owner'],reason=reason,total=0,collected=0,original=cart),shift['deadline'])

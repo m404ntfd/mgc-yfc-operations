@@ -157,13 +157,16 @@ def customer_status_email_problem(c,row):
     return ''
 
 def customer_roundup_amount(cart):
-    if not cart.get('lines') or cart.get('held') or cart.get('total',0)<=0 or any(l.get('donation') for l in cart['lines']):return 0
+    if cart.get('payments') or not cart.get('lines') or cart.get('held') or cart.get('total',0)<=0 or any(l.get('donation') for l in cart['lines']):return 0
     return (-cart['total'])%100
 
 def customer_prompt_state(c,token,cart_id,d):
     # Called only after the display's staff/terminal ownership checks succeed.
     key=hashlib.sha256(str(token).encode()).hexdigest()
     c.execute('DELETE FROM customer_checkout_prompts WHERE expires<?',(time.time(),))
+    if cart_id:
+        current=c.execute("SELECT revision FROM pos_carts WHERE id=? AND status='open'",(cart_id,)).fetchone()
+        if current:c.execute('INSERT INTO retail_checkout_views VALUES(?,?,?,?,?) ON CONFLICT(token_hash) DO UPDATE SET cart=excluded.cart,revision=excluded.revision,method=excluded.method,expires=excluded.expires',(key,cart_id,current[0],'credit' if d.get('payment_method')=='credit' else 'cash',time.time()+8))
     prompt=d.get('roundup')
     if not prompt or not cart_id or d.get('sale'):
         c.execute('DELETE FROM customer_checkout_prompts WHERE token_hash=?',(key,));return
@@ -177,13 +180,16 @@ def customer_prompt_state(c,token,cart_id,d):
     if not isinstance(supplied_theme,dict):raise Problem('Invalid checkout colors.')
     for name,value in supplied_theme.items():
         if name in ('surface','text','muted','accent','on-accent','border') and isinstance(value,str) and re.fullmatch(r'#[0-9a-fA-F]{6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)',value):theme[name]=value
-    body=dict(amount=amount,total=cart['total']+amount,theme=theme)
+    body=dict(cart=cart_id,revision=cart['revision'],amount=amount,total=cart['total']+amount,theme=theme)
     c.execute('INSERT INTO customer_checkout_prompts VALUES(?,?,?,?,?) ON CONFLICT(token_hash) DO UPDATE SET cart=excluded.cart,revision=excluded.revision,expires=excluded.expires,body=excluded.body',(key,cart_id,cart['revision'],time.time()+8,json.dumps(body)))
 
 def customer_prompt(c,token,cart):
     key=hashlib.sha256(str(token).encode()).hexdigest()
     row=c.execute('SELECT * FROM customer_checkout_prompts WHERE token_hash=? AND cart=? AND revision=? AND expires>?',(key,cart['id'],cart['revision'],time.time())).fetchone()
-    if row and customer_roundup_amount(cart) and thrift_settings(c)['donations']:return json.loads(row['body'])
+    if row and customer_roundup_amount(cart) and thrift_settings(c)['donations']:
+        body=json.loads(row['body']);choice=c.execute('SELECT choice FROM retail_roundup_choices WHERE cart=? AND revision=?',(cart['id'],cart['revision'])).fetchone()
+        if choice:body['choice']=bool(choice[0])
+        return body
     return None
 
 def customer_settings(c,kind):
@@ -473,7 +479,8 @@ def customer_post(handler,c,u,path,d,finish):
         if sale and not c.execute('SELECT 1 FROM pos_sales WHERE id=? AND owner=?',(sale,u['receipt_owner'])).fetchone():raise Problem('Receipt not available.',403)
         customer_prompt_state(c,token,cart,d)
         c.execute('UPDATE customer_displays SET cart=?,sale=?,heartbeat=? WHERE token_hash=?',(cart,sale,time.time(),key))
-        return handler.send({'ok':True})
+        choice=checkout_display_choice(c,token,cart);c.commit()
+        return handler.send({'ok':True,'roundup_choice':choice})
     return None
 
 def customer_display(c,token):
@@ -487,13 +494,13 @@ def customer_display(c,token):
         sale=c.execute('SELECT body FROM pos_sales WHERE id=?',(row['sale'],)).fetchone()
         if sale:
             data=json.loads(sale[0]);at=dt.datetime.fromisoformat(data['at']).timestamp()
-            if time.time()-at<20:result.update(state='paid',total=data['total'],change=data.get('change',0))
+            if time.time()-at<20:result.update(checkout_amounts(data),state='paid',change=data.get('change',0))
         return result
     cart=c.execute("SELECT * FROM pos_carts WHERE id=? AND status='open'",(row['cart'],)).fetchone()
     if cart:
         data=pos_cart(cart)
         if not data.get('held'):
-            result.update(state='sale',lines=[dict(name=l['name'],quantity=l['quantity'],subtotal=l['subtotal'],weight_milli=l.get('weight_milli'),price_per_lb=l.get('price_per_lb')) for l in data['lines']],subtotal=data['subtotal'],tax=data['tax'],total=data['total'])
+            result.update(state='sale',**checkout_display_view(c,token,data))
             result['donation_prompt']='Would you like to round up or add a donation? Please tell your cashier.' if thrift_settings(c)['donations'] and not any(l.get('donation') for l in data['lines']) else ''
             result['roundup']=customer_prompt(c,token,data)
             if data.get('adjustment'):result['adjustment']={k:data['adjustment'][k] for k in ('mode','amount')}

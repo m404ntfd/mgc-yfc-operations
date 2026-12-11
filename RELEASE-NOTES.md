@@ -1,17 +1,21 @@
-# CoastYouth Retail Color Tag Layout — v0.85.1
+# CoastYouth Retail Checkout and Customer Display — v0.86.0
 
-Color-discount buttons in DESK now wrap into visible rows without a separate scrollbar inside the color choices. The unit-price keypad is wider on desktop so the usual color choices fit across it, while smaller screens retain a responsive layout.
+DESK now supports partial cash and store-credit payments, with each applied payment and the remaining balance shown to the cashier and customer. Store-credit accounts are selected in a searchable popup, with Okay, Cancel, and Change controls. Searches include account, customer, and employee names.
 
-This is a layout-only fix. Tag colors, discounts, product prices, checkout behavior, permissions, and existing data are unchanged. It includes all updates previously released in v0.85.0.
+The customer touchscreen can answer the round-up question directly. Payment screens default to cash totals and display any configured cash rounding. Completed transactions show larger change due. Both receipt and customer views show the subtotal before discounts and taxes, a total-discount line, and item savings including allocated transaction discounts. The top-right Reservations link is now Store Ops.
+
+## Payment preservation
+
+Applied payments are recorded atomically and protected against duplicate retries. Partial payments survive reopening and interrupted connections. Partly paid transactions cannot be discarded or silently voided at end of day; they remain available to finish. Store-credit debits, refunds, cash drawer totals, shift reports, training transactions, and inventory reservations are covered by isolated regression tests. Card payments remain disabled.
 
 ## Installation
 
-Update the actual Operations server to **0.85.1**, then fully close and reopen DESK. Refresh browser/mobile pages. Computers already running DESK **1.28.0**, OFFICE **1.24.0**, and STORE OPS **1.11.0** do not need their desktop launchers reinstalled for this layout fix. The all-in-one installer bundles these current application installers.
+Update the actual Operations server to **0.86.0**, then fully close and reopen DESK and its customer display. Refresh browser pages. Computers already running DESK **1.28.0**, OFFICE **1.24.0**, and STORE OPS **1.11.0** do not need their desktop launchers reinstalled for these server-delivered changes. The all-in-one installer bundles the current application installers.
 
-## Validation and preservation
+## Validation and existing data
 
-The color-tag desktop/mobile walkthrough passed, including readable colors across all themes, keyboard and touch input, fixed-price and weighed products, cancellation, and stale-price protection. Upgrade checks use isolated populated data and verify existing rows, attachments, open time punches and breaks, backup, repeated startup, and rollback.
+Checkout accounting and browser tests cover partial payments, multiple credit accounts, refunds, connection interruption recovery, customer round-up choices, discount displays, and desktop layouts. Upgrade checks use an isolated populated database and verify existing records and attachments, open time punches and breaks, backup, repeated startup, and rollback. Installer tests also check that reinstalling preserves existing data and configuration files.
 
-No database migration is introduced by this fix. Existing sales, reports, receipts, timecards, reservations, accounts, registrations, and settings are preserved. Publishing does not install an update on the live server.
+The update adds payment storage without replacing existing sales, accounts, reports, receipts, timecards, reservations, registrations, or settings. Publishing does not install the update on the live server.
 
-Microsoft publisher signing remains pending; this version follows the owner's authorization to publish unsigned without disabling Windows protection. Clover card payments remain disabled.
+Microsoft publisher signing remains pending; this version follows the owner's authorization to publish unsigned without disabling Windows protection.

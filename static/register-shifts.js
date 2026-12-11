@@ -11,9 +11,9 @@ officeNavigationGroups.find(g=>g.id==='sales'&&g.section==='reports').actions.pu
 function shiftReportHTML(r,detail=false){
  const totals=`<section class="shiftTotals">${shiftTotal('Completed sales (including tax)',r.sales_total)}${shiftTotal('Tax included',r.tax)}${shiftTotal('Cash rounding',r.cash_rounding)}${shiftTotal('Cash collected after change',r.cash)}${shiftTotal('Store credit collected',r.store_credit)}${shiftTotal('Cash refunds',r.cash_refunds)}${shiftTotal('Store credit refunds',r.credit_refunds)}${shiftTotal('Employee cash advances',r.advances)}${shiftTotal('Net cash movement',r.net_cash)}</section>`;
  const entries=r.events.map(e=>{
-  const amount=e.kind==='sale'?e.sale.total:e.kind==='advance'?-e.advance.amount:e.kind==='refund'?-(e.refund.cash+e.refund.store_credit):0;
-  const title={sale:'Receipt',void:'Unpaid void',advance:'Cash advance',refund:'Refund'}[e.kind];
-  const note=e.kind==='void'?e.reason+' · Original amount '+posMoney(e.original.total)+' · $0.00 collected':e.kind==='advance'?e.advance.employee_name+' · '+e.advance.reason:e.kind==='refund'?'Original receipt #'+e.refund.sale:e.sale.method.replaceAll('_',' ');
+  const amount=e.kind==='payment'?e.payment.amount:e.kind==='sale'?e.sale.total:e.kind==='advance'?-e.advance.amount:e.kind==='refund'?-(e.refund.cash+e.refund.store_credit):0;
+  const title={payment:'Payment applied',sale:'Receipt',void:'Unpaid void',advance:'Cash advance',refund:'Refund'}[e.kind];
+  const note=e.kind==='payment'?e.payment.method.replaceAll('_',' ')+(e.payment.account_name?' · '+e.payment.account_name:''):e.kind==='void'?e.reason+' · Original amount '+posMoney(e.original.total)+' · $0.00 collected':e.kind==='advance'?e.advance.employee_name+' · '+e.advance.reason:e.kind==='refund'?'Original receipt #'+e.refund.sale:e.sale.method.replaceAll('_',' ');
   const lines=detail?(e.sale?.lines||e.original?.lines||[]):[];
   return `<article class="shiftEntry"><div><strong>${esc(title)} #${esc(e.reference)}</strong><strong>${posMoney(amount)}</strong></div><p>${esc(e.cashier)} · ${esc(shiftDate(e.at))}</p><p>${esc(note)}</p>${lines.length?'<ul>'+lines.map(l=>`<li>${esc(l.quantity)} × ${esc(l.name)} — ${posMoney(l.subtotal)}${e.kind==='void'?' (voided)':''}</li>`).join('')+'</ul>':''}</article>`;
  }).join('');

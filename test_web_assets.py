@@ -30,7 +30,7 @@ class WebAssetTests(unittest.TestCase):
    shutil.copyfile(source/'retail_reports.py',root/'retail_reports.py')
    shutil.copyfile(source/'computer_registry.py',root/'computer_registry.py')
    shutil.copyfile(source/'thrift_retail.py',root/'thrift_retail.py')
-   for name in ('retail_stores.py','retail_fulfillment.py','catalog_setup.py','hr_onboarding.py','hr_browser.py','giving.py','checkout.py'):shutil.copyfile(source/name,root/name)
+   for name in ('retail_stores.py','retail_fulfillment.py','catalog_setup.py','hr_onboarding.py','hr_browser.py','giving.py','checkout.py','checkout_payments.py'):shutil.copyfile(source/name,root/name)
    prepare(root)
    self.assertIn((source/'static/ops-mobile.js').read_text(encoding='utf-8'),(root/'static/app.js').read_text(encoding='utf-8'))
    self.assertIn((source/'static/ops-mobile.css').read_text(encoding='utf-8'),(root/'static/style.css').read_text(encoding='utf-8'))

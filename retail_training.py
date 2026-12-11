@@ -88,7 +88,7 @@ def training_post(c,u,path,d,finish):
         body={'name':name,'contact':contact,'marketing':bool(d.get('marketing')),'training':True,'revision':1}
         ident=c.execute('INSERT INTO retail_training_customers(device,body) VALUES(?,?)',(state['device'],json.dumps(body))).lastrowid
         return finish({'customer':dict(body,id=-ident,points=0)},'TRAINING customer created') or True
-    allowed={'new','add','remove','quantity','discard','hold','resume','adjustment-request','thrift-tag','thrift-donation','thrift-customer','thrift-reward','gift-add','birthday-reward','cash','credit','display-pair','display-state','customer-entry-start','customer-entry-close'}
+    allowed={'new','add','remove','quantity','discard','hold','resume','adjustment-request','thrift-tag','thrift-donation','thrift-customer','thrift-reward','gift-add','birthday-reward','cash','credit','display-pair','display-state','customer-entry-start','customer-entry-close','checkout-roundup-answer'}
     if path not in allowed:raise Problem('This action changes live records. Leave training mode first.',409)
     return None
 

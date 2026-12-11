@@ -64,8 +64,8 @@ def run():
    product(1);p.locator('#posPayNow').tap();expect(p.locator('.roundupDialog')).to_be_visible();p.keyboard.press('Escape');expect(p.locator('.roundupDialog')).to_have_count(0);expect(p.locator('#checkoutPaymentForm')).to_have_count(0)
    p.locator('#posPayNow').tap();expect(p.locator('.roundupDialog')).to_be_visible()
    # Lost response after commit: do not permit No or a second donation; retry reuses the same request.
-   def lost(route):route.fetch();route.abort();p.unroute('**/api/pos/thrift-donation',lost)
-   p.route('**/api/pos/thrift-donation',lost);p.locator('#checkoutRoundupYes').tap()
+   def lost(route):route.fetch();route.abort();p.unroute('**/api/pos/checkout-roundup-answer',lost)
+   p.route('**/api/pos/checkout-roundup-answer',lost);p.locator('#checkoutRoundupYes').tap()
    expect(p.locator('.roundupDialog .flowError')).not_to_be_empty();expect(p.locator('#checkoutRoundupNo')).to_be_disabled()
    p.locator('#checkoutRoundupYes').tap();expect(p.locator('#checkoutPaymentForm')).to_be_visible();expect(p.locator('#checkoutDue')).to_have_text('$15.00')
    assert p.evaluate('posCurrent.lines.filter(l=>l.donation).length')==1

@@ -105,7 +105,7 @@ def prepare(root=None):
  source=source.replace('# END RETAIL DEVICES','# END RETAIL DEVICES\n\n# BEGIN CLOVER PILOT\n'+(root/'retail_clover.py').read_text(encoding='utf-8')+'\n# END CLOVER PILOT',1)
  source=re.sub(r'# BEGIN SERVER MAINTENANCE.*?# END SERVER MAINTENANCE',lambda _: '# BEGIN SERVER MAINTENANCE\n'+(root/'server_maintenance.py').read_text(encoding='utf-8')+'\n# END SERVER MAINTENANCE',source,flags=re.S)
  source=re.sub(r'# BEGIN RETAIL TRAINING.*?# END RETAIL TRAINING',lambda _: '# BEGIN RETAIL TRAINING\n'+(root/'retail_training.py').read_text(encoding='utf-8')+'\n# END RETAIL TRAINING',source,flags=re.S)
- source=re.sub(r'# BEGIN CHECKOUT.*?# END CHECKOUT',lambda _: '# BEGIN CHECKOUT\n'+(root/'checkout.py').read_text(encoding='utf-8')+'\n# END CHECKOUT',source,flags=re.S)
+ source=re.sub(r'# BEGIN CHECKOUT.*?# END CHECKOUT',lambda _: '# BEGIN CHECKOUT\n'+(root/'checkout.py').read_text(encoding='utf-8')+'\n'+(root/'checkout_payments.py').read_text(encoding='utf-8')+'\n# END CHECKOUT',source,flags=re.S)
  source=re.sub(r'# BEGIN GIVING.*?# END GIVING',lambda _: '# BEGIN GIVING\n'+(root/'giving.py').read_text(encoding='utf-8')+'\n# END GIVING',source,flags=re.S)
  source=re.sub(r'# BEGIN REGISTER SHIFTS.*?# END REGISTER SHIFTS',lambda _: '# BEGIN REGISTER SHIFTS\n'+(root/'retail_shifts.py').read_text(encoding='utf-8')+'\n# END REGISTER SHIFTS',source,flags=re.S)
  source=re.sub(r'# BEGIN ONLINE REQUESTS.*?# END ONLINE REQUESTS',lambda _: '# BEGIN ONLINE REQUESTS\n'+(root/'online_requests.py').read_text(encoding='utf-8')+'\n# END ONLINE REQUESTS',source,flags=re.S)

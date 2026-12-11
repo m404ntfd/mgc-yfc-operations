@@ -39,7 +39,7 @@ def run():
      page.keyboard.press('Tab');expect(tender).not_to_be_focused()
      active=page.evaluate('document.activeElement.outerHTML');page.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
      assert page.evaluate('document.activeElement.outerHTML')==active
-     choose('[data-method=credit]');expect(page.locator('#checkoutAccount')).to_be_focused()
+     choose('[data-method=credit]');expect(page.locator('#checkoutAccountSearch')).to_be_focused();choose('#checkoutAccountCancel')
      choose('[data-method=cash]');expect(tender).to_be_focused()
      page.keyboard.type('2500');expect(tender).to_have_value('25.00')
      # Mix the onscreen keypad with a physical keyboard without clicking the cash field.

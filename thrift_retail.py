@@ -281,6 +281,7 @@ def thrift_voucher_check(c,account,cart,amount):
     cart['voucher_paid']=amount
 
 def thrift_sale_prepare(c,cart,path):
+    checkout_reservations(c,cart)
     settings=thrift_settings(c)
     seen=set()
     for line in cart['lines']:

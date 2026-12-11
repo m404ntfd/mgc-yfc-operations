@@ -249,9 +249,9 @@ function posPendingKey(){return 'yfc-pos-pending:'+user.name;}
 function posMessage(text){$('posStatus').textContent=text;if($('creditStatus'))$('creditStatus').textContent=text;}
 function posReceipt(sale){
  if(officeMode&&!$('officeReceipt').open)$('officeReceipt').showModal();
- posLastReceipt=sale;$('posCart').hidden=true;$('posCashDetails').hidden=true;$('posPayNow').disabled=true;$('posSales').hidden=true;
+ posLastReceipt=sale;$('posPrintLast').disabled=false;$('posCart').hidden=true;$('posCashDetails').hidden=true;$('posPayNow').disabled=true;$('posSales').hidden=true;
  $('posReceipt').hidden=false;$('posPrint').hidden=false;
- $('posReceipt').innerHTML=`<h2>${esc(sale.settings.store)}</h2><h3>Receipt #${sale.id}</h3><p>${esc(sale.at)}<br>Cashier: ${esc(sale.cashier)}</p><table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>${sale.lines.map(x=>`<tr><td>${esc(x.name)}<small class="flowLineNote">${esc(flowLineDetails(x)+(x.tag?' · '+x.tag.name+' tag · '+posMoney(x.tag.discount)+' markdown':''))}</small></td><td>${x.quantity}</td><td>${posMoney(x.subtotal)}</td></tr>`).join('')}</tbody></table><p>Subtotal: ${posMoney(sale.subtotal)}<br>Tax: ${posMoney(sale.tax)}<br><strong>Total: ${posMoney(sale.total)}</strong><br>${sale.store_credit?`Store credit: ${posMoney(sale.store_credit)}<br>${esc(sale.credit_account)} · ${esc(sale.credit_name)}<br>Credit remaining: ${posMoney(sale.credit_balance)}<br>`:''}Cash received: ${posMoney(sale.tender)}<br>Change: ${posMoney(sale.change)}</p>`;
+ $('posReceipt').innerHTML=`<h2>${esc(sale.settings.store)}</h2><h3>Receipt #${sale.id}</h3><p>${esc(sale.at)}<br>Cashier: ${esc(sale.cashier)}</p><table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>${sale.lines.map((x,i)=>`<tr><td>${esc(x.name)}<small class="flowLineNote">${esc(checkoutLineNote(sale,x,i))}</small></td><td>${x.quantity}</td><td>${posMoney(x.subtotal)}</td></tr>`).join('')}</tbody></table>${checkoutTotals(sale,true)}`;
  applyReceiptDesign(sale);
  const back=document.createElement('button');back.type='button';back.textContent='Back to current sale';back.className='receiptBack';back.onclick=()=>{if(officeMode)$('officeReceipt').close();$('posReceipt').hidden=true;$('posPrint').hidden=true;posRender();};$('posReceipt').append(back);const tickets=document.createElement('button');tickets.className='flowTicketButton';tickets.textContent='Preparation tickets';tickets.onclick=()=>flowPrintTickets(sale);$('posReceipt').append(tickets);if(can('refund_pos_sales')){const refund=document.createElement('button');refund.className='flowRefundButton';refund.textContent='Refund items';refund.onclick=()=>financeRefund(sale.id);$('posReceipt').append(refund);}if(sale.cash_rounding){const note=document.createElement('p');note.textContent='Cash rounding: '+signedMoney(sale.cash_rounding)+' · Cash collected: '+posMoney(sale.cash_paid);$('posReceipt').append(note);}if(sale.adjustment){const note=document.createElement('p');note.textContent=`Adjustment: ${sale.adjustment.mode} ${posMoney(sale.adjustment.amount)} · ${sale.adjustment.reason} · Approved by ${sale.adjustment.approved_by}`;$('posReceipt').append(note);}
 }
@@ -272,7 +272,7 @@ function posRender(){
  $('posCatalog').innerHTML=products.map(x=>`<button type="button" data-pos-product="${x.id}" class="${color(x.category)}"><span>${esc(x.name)}</span><small>${esc(categoryLabel(x.category))}</small><strong>${x.rules?.open_priced?'Enter price':posMoney(x.display_price??x.price)+(x.rules?.sold_by_weight?' / lb':'')}</strong></button>`).join('')||'<p class="catalogEmpty">No matching items. Choose another Sub Department, search again, or add a manual item.</p>';
  $('posCarts').innerHTML='<option value="">Choose a cart</option>'+posOverview.carts.map(c=>`<option value="${c.id}">${esc(c.lines[0]?.name||'Empty cart')} · ${posMoney(c.total)} · ${c.id.slice(0,6)}</option>`).join('');
  $('posCarts').value=posCurrent?.id||'';
- $('posCart').innerHTML=posCurrent?`<p><strong>${esc(posCurrent.settings.store)}</strong> · Cart ${posCurrent.id.slice(0,6)} · Saved on server · ${posCurrent.settings.tax_bps===null?'Product-specific taxes':'Default tax '+(posCurrent.settings.tax_bps/100).toFixed(2)+'%'}</p><div class="receiptLines"><table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th><th></th></tr></thead><tbody>${posCurrent.lines.map((x,i)=>`<tr><td>${esc(x.name)}<small class="flowLineNote">${esc(flowLineDetails(x)+(x.tag?' · '+x.tag.name+' tag · '+posMoney(x.tag.discount)+' markdown':''))}</small>${x.taxable?'':' (non-taxable)'}</td><td>${deskQuantityControl(x,i)}</td><td>${posMoney(x.subtotal)}</td><td><button type="button" data-pos-remove="${i}">Remove</button></td></tr>`).join('')}</tbody></table></div><p>Subtotal: ${posMoney(posCurrent.subtotal)}<br>Tax: ${posMoney(posCurrent.tax)}<br><strong>Total: ${posMoney(posCurrent.total)}</strong></p>`:'<p>Tap a product to start a sale, or reopen a saved sale.</p>';
+ $('posCart').innerHTML=posCurrent?`<p><strong>${esc(posCurrent.settings.store)}</strong> · Cart ${posCurrent.id.slice(0,6)} · Saved on server · ${posCurrent.settings.tax_bps===null?'Product-specific taxes':'Default tax '+(posCurrent.settings.tax_bps/100).toFixed(2)+'%'}</p><div class="receiptLines"><table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th><th></th></tr></thead><tbody>${posCurrent.lines.map((x,i)=>`<tr><td>${esc(x.name)}<small class="flowLineNote">${esc(checkoutLineNote(posCurrent,x,i))}</small>${x.taxable?'':' (non-taxable)'}</td><td>${deskQuantityControl(x,i)}</td><td>${posMoney(x.subtotal)}</td><td><button type="button" data-pos-remove="${i}">Remove</button></td></tr>`).join('')}</tbody></table></div><p>Subtotal: ${posMoney(posCurrent.subtotal)}<br>Tax: ${posMoney(posCurrent.tax)}<br><strong>Total: ${posMoney(posCurrent.total)}</strong></p>`:'<p>Tap a product to start a sale, or reopen a saved sale.</p>';
  $('posPayNow').disabled=posBusy||!!posPending||!posCurrent?.lines.length||!$('posReceipt').hidden;
  
  $('posPrintLast').disabled=!posLastReceipt;
@@ -862,7 +862,7 @@ async function customerReservationList(){try{const data=await api('pos/reservati
 const customerPairButton=document.createElement('button');customerPairButton.id='customerPair';customerPairButton.textContent='Customer display';customerPairButton.hidden=officeMode;document.querySelector('.headerRight').append(customerPairButton);
 let customerPairToken=null,customerDisplayBusy=false;
 customerPairButton.onclick=async()=>{if(!user)return;try{const r=await retailSave('display-pair',{});customerPairToken=r.token;const url=new URL(r.path,location.origin).href;const d=flowModal('Open the customer screen',`<p>Open this limited-access display on the customer monitor, then select Full screen. Use a separate browser profile without a staff login on customer-accessible touchscreens. Pairing lasts 12 hours. Keep this link on your store’s devices.</p><label>Display link<input id="customerPairLink" readonly value="${esc(url)}"></label><a id="customerOpenDisplay" href="${esc(url)}" target="_blank" rel="noopener">Open customer display</a><p>Only this checkout’s products and totals are shared.</p>`);await customerDisplaySync();}catch(e){posMessage(e.message);}};
-async function customerDisplaySync(){if(!customerPairToken||customerDisplayBusy)return;customerDisplayBusy=true;try{await api('pos/display-state',{token:customerPairToken,roundup:checkoutRoundupDisplay(),cart:user&&$('posReceipt').hidden?posCurrent?.id||null:null,sale:user&&!$('posReceipt').hidden?posLastReceipt?.id||null:null});}catch(e){if(e.status===404||e.status===401)customerPairToken=null;}finally{customerDisplayBusy=false;}}
+async function customerDisplaySync(){if(!customerPairToken||customerDisplayBusy)return;customerDisplayBusy=true;try{checkoutReceiveChoice(await api('pos/display-state',{token:customerPairToken,roundup:checkoutRoundupDisplay(),payment_method:checkoutPaymentMethod(),cart:user&&$('posReceipt').hidden?posCurrent?.id||null:null,sale:user&&!$('posReceipt').hidden?posLastReceipt?.id||null:null}));}catch(e){if(e.status===404||e.status===401)customerPairToken=null;}finally{customerDisplayBusy=false;}}
 setInterval(()=>customerDisplaySync(),2000);
 
 // END CUSTOMER OFFICE
@@ -1711,7 +1711,7 @@ async function givingOpen(){
 // BEGIN OFFICE STATUS BAR
 // Compact OFFICE application information; no extra server requests.
 if (officeMode) (() => {
- const webVersion = '0.85.1'; // replaced by prepare_web_assets.py
+ const webVersion = '0.86.0'; // replaced by prepare_web_assets.py
  const style = document.createElement('style');
  style.textContent = `
  .retailOffice{--office-status-height:26px}
@@ -2674,10 +2674,28 @@ async function checkoutQuery(path){return api('pos/'+path+'?store_id='+encodeURI
 function checkoutClose(d){for(const f of d.querySelectorAll('form'))changedForms.delete(f);d.close();d.remove();}
 function checkoutError(d,e){d.querySelector('.flowError').textContent=e.message||String(e);}
 function checkoutCashDue(amount,settings=posCurrent?.settings){return settings?.cash_rounding==='nearest5'&&settings?.cash_rounding_basis==='total'?Math.round(amount/5)*5:amount;}
+// Receipt presentation keeps the recorded net values unchanged.
+function checkoutView(s,method='cash'){
+ const original=s.original_lines||s.reward_original||s.lines;
+ const lines=s.lines.map((l,i)=>{const old=original[i]||l,raw=old.tag_original||old,base=raw.regular_subtotal??raw.subtotal,change=l.subtotal-old.subtotal,tag=old.tag?.discount||0,details=[];
+ if((raw.regular_subtotal??raw.subtotal)>raw.subtotal)details.push('Promotion: saved '+posMoney(raw.regular_subtotal-raw.subtotal));
+ if(tag)details.push(old.tag.name+' tag: saved '+posMoney(tag));
+ if(change<0)details.push((s.adjustment?(s.adjustment.index==null?'Transaction discount':'Item discount'):'Loyalty reward')+': saved '+posMoney(-change));
+ return {...l,gross:base,savings:change>0?Math.max(0,base-old.subtotal):Math.max(0,base-l.subtotal),surcharge:Math.max(0,change),discountNote:details.join(' · ')};});
+ const paid=(s.payments||[]).reduce((n,p)=>n+p.amount,0),balance=Math.max(0,s.total-paid),rounding=s.method?(s.cash_rounding||0):method==='cash'?checkoutCashDue(balance,s.settings)-balance:0;
+ return {lines,gross:lines.reduce((n,l)=>n+l.gross,0),discount:lines.reduce((n,l)=>n+l.savings,0),surcharge:lines.reduce((n,l)=>n+l.surcharge,0),paid,balance,rounding,total:s.total+rounding,due:s.method?0:balance+rounding};
+}
+function checkoutLineNote(s,l,i){return [flowLineDetails(l),checkoutView(s).lines[i]?.discountNote].filter(Boolean).join(' · ');}
+function checkoutTotals(s,paid=false,method='cash'){
+ const v=checkoutView(s,method),row=(label,value)=>`<dt>${label}</dt><dd>${value}</dd>`;
+ return `<dl class="checkoutTotals">${row('Subtotal before discounts',posMoney(v.gross))}${v.discount?row('Total discounts','−'+posMoney(v.discount)):''}${v.surcharge?row('Surcharges',posMoney(v.surcharge)):''}${row('Tax',posMoney(s.tax))}${row('Calculated total',posMoney(s.total))}${(method==='cash'||paid&&s.method!=='store_credit')?row('Cash rounding',signedMoney(v.rounding)):''}${row('<strong>Total</strong>','<strong>'+posMoney(v.total)+'</strong>')}${(s.payments||[]).map(p=>row((p.method==='cash'?'Cash':'Store credit')+' applied'+(p.account_name?' · '+esc(p.account_name):''),posMoney(p.amount))).join('')}${!s.payments?.length&&paid&&s.store_credit?row('Store credit',posMoney(s.store_credit)):''}${!paid?row('<strong>Balance due'+(method==='cash'?' · Cash':'')+'</strong>','<strong>'+posMoney(v.due)+'</strong>'):row('Cash tendered',posMoney(s.tender||0))+row('<strong>Change</strong>','<strong>'+posMoney(s.change||0)+'</strong>')}</dl>`;
+}
 function checkoutPaper(s,paid=false){
  const design=s.receipt_design||{};
- return `${receiptDesignMarkup(design)}<h2>${esc(s.settings.store)}</h2><h3>${paid?'Receipt #'+s.id:'Current sale'}</h3>${paid?`<p>${esc(new Date(s.at).toLocaleString())}<br>Cashier: ${esc(s.cashier)}</p>`:''}<table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>${s.lines.map(l=>`<tr><td>${esc(l.name)}<small>${esc(flowLineDetails(l))}</small></td><td>${l.quantity}</td><td>${posMoney(l.subtotal)}</td></tr>`).join('')}</tbody></table><dl><dt>Subtotal</dt><dd>${posMoney(s.subtotal)}</dd><dt>Tax</dt><dd>${posMoney(s.tax)}</dd><dt>Total</dt><dd>${posMoney(s.total)}</dd>${paid&&s.method!=='store_credit'?`<dt>Cash rounding</dt><dd>${signedMoney(s.cash_rounding||0)}</dd><dt>Total paid</dt><dd>${posMoney(s.total+(s.cash_rounding||0))}</dd>`:''}${paid&&s.store_credit?`<dt>Store credit</dt><dd>${posMoney(s.store_credit)}</dd>`:''}${paid&&s.method!=='store_credit'?`<dt>Cash tendered</dt><dd>${posMoney(s.tender)}</dd><dt>Change</dt><dd>${posMoney(s.change)}</dd>`:''}</dl>${s.adjustment?`<p>${esc(s.adjustment.mode)}: ${posMoney(s.adjustment.amount)} · ${esc(s.adjustment.reason)}</p>`:''}<p>${esc(design.policy||'')}</p><p>${esc(design.footer||'')}</p>`;
+ return `${receiptDesignMarkup(design)}<h2>${esc(s.settings.store)}</h2><h3>${paid?'Receipt #'+s.id:'Current sale'}</h3>${paid?`<p>${esc(new Date(s.at).toLocaleString())}<br>Cashier: ${esc(s.cashier)}</p>`:''}<table><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>${s.lines.map((l,i)=>`<tr><td>${esc(l.name)}<small>${esc(checkoutLineNote(s,l,i))}</small></td><td>${l.quantity}</td><td>${posMoney(l.subtotal)}</td></tr>`).join('')}</tbody></table>${checkoutTotals(s,paid)}<p>${esc(design.policy||'')}</p><p>${esc(design.footer||'')}</p>`;
 }
+function checkoutPaymentMethod(){return document.querySelector('#checkoutPaymentForm [data-method=credit][aria-pressed=true]')?'credit':'cash';}
+function checkoutReceiveChoice(data){const s=checkoutRoundupState,c=data?.roundup_choice;if(s&&c&&s.cart===c.cart&&s.revision===c.revision)s.answer?.(c.yes);}
 function checkoutModal(title,body){const d=flowModal(title,body);d.classList.add('checkoutDialog');return d;}
 let checkoutOpening=false;
 let checkoutRoundupState=null;
@@ -2693,24 +2711,25 @@ function checkoutRoundupDisplay(){
 }
 async function checkoutRoundup(){
  const cart=structuredClone(posCurrent),amount=(100-cart.total%100)%100;
- if(!amount||cart.total<=0||cart.lines.some(l=>l.donation)||checkoutRoundupDeclined.get(cart.id)===cart.revision)return true;
+ if(cart.payments?.length||!amount||cart.total<=0||cart.lines.some(l=>l.donation)||checkoutRoundupDeclined.get(cart.id)===cart.revision)return true;
  const {settings}=await api('pos/thrift-config');if(!settings.donations)return true;
  return new Promise(resolve=>{
   const d=checkoutModal('Ask about rounding up for Youth for Christ',`<div class="roundupScene" aria-hidden="true"><i class="roundupSun"></i><i class="roundupWave one"></i><i class="roundupWave two"></i></div><div class="roundupContent"><p class="roundupEyebrow">A LITTLE CHANGE. A LASTING IMPACT.</p><p class="roundupQuestion">Would you like to round up to the next dollar to support the ministry of Youth for Christ?</p><div class="roundupAmounts"><div><span>Donation</span><strong>+${posMoney(amount)}</strong></div><div><span>Total with donation</span><strong>${posMoney(cart.total+amount)}</strong></div></div><p class="roundupNote">Optional donation · Added only with the customer’s permission.</p><div class="roundupActions"><button type="button" class="primary" id="checkoutRoundupYes">Yes, round up <span>+${posMoney(amount)}</span></button><button type="button" id="checkoutRoundupNo">No</button></div></div>`);
   d.classList.add('roundupDialog');d.setAttribute('aria-labelledby','checkoutRoundupTitle');d.querySelector('h2').id='checkoutRoundupTitle';d.querySelector('h2').tabIndex=-1;d.querySelector('h2').focus();
   let busy=false,settled=false;
-  const pending=()=>sessionStorage.getItem('retail-save:'+user.name+':thrift-donation');
+  const pending=()=>sessionStorage.getItem('retail-save:'+user.name+':checkout-roundup-answer');
   const finish=proceed=>{if(settled)return;settled=true;checkoutRoundupState=null;checkoutClose(d);customerDisplaySync();resolve(proceed);};
-  checkoutRoundupState={dialog:d,cart:cart.id,revision:cart.revision};customerDisplaySync();
-  d.beforeDismiss=()=>{if(busy||pending()){checkoutError(d,Error('The donation save is unconfirmed. Select Yes, round up again to check the same save.'));return false;}return true;};
+  async function answer(yes){
+   if(busy||settled)return;busy=true;
+   try{const result=await retailSave('checkout-roundup-answer',{cart:cart.id,revision:cart.revision,yes});posCurrent=result.cart;if(!result.roundup_yes)checkoutRoundupDeclined.set(cart.id,cart.revision);posRender();finish(true);}
+   catch(error){checkoutError(d,error);}
+   finally{busy=false;const saved=pending();if(saved){const yes=JSON.parse(JSON.parse(saved).payload).yes;d.querySelector('#checkoutRoundupYes').disabled=!yes;d.querySelector('#checkoutRoundupNo').disabled=yes;}}
+  }
+  checkoutRoundupState={dialog:d,cart:cart.id,revision:cart.revision,answer};customerDisplaySync();
+  d.beforeDismiss=()=>{if(busy||pending()){checkoutError(d,Error('The round-up choice is unconfirmed. Select the same answer again to check it.'));return false;}return true;};
   d.onDismiss=()=>finish(false);
-  d.querySelector('#checkoutRoundupNo').onclick=()=>{if(busy||pending())return;checkoutRoundupDeclined.set(cart.id,cart.revision);if(checkoutRoundupDeclined.size>100)checkoutRoundupDeclined.delete(checkoutRoundupDeclined.keys().next().value);finish(true);};
-  d.querySelector('#checkoutRoundupYes').onclick=async()=>{
-   if(busy)return;busy=true;
-   try{const result=await retailSave('thrift-donation',{cart:cart.id,revision:cart.revision,amount:0,roundup:true});posCurrent=result.cart;posRender();finish(true);}
-   catch(error){checkoutError(d,error);d.querySelector('#checkoutRoundupNo').disabled=!!pending();}
-   finally{busy=false;}
-  };
+  d.querySelector('#checkoutRoundupNo').onclick=()=>answer(false);
+  d.querySelector('#checkoutRoundupYes').onclick=()=>answer(true);
  });
 }
 async function checkoutPayment(){
@@ -2724,66 +2743,62 @@ async function checkoutPayment(){
   if(await checkoutRoundup())await checkoutPaymentForm();
  }catch(error){posMessage(error.message);}finally{checkoutOpening=false;}
 }
+async function checkoutAccountPicker(accounts,selected){
+ return new Promise(resolve=>{
+ const d=checkoutModal('Choose a store-credit account',`<label>Search by account, customer or employee<input id="checkoutAccountSearch" type="search" autocomplete="off" placeholder="Name, account number or contact"></label><div id="checkoutAccountList" class="checkoutList" role="listbox" aria-label="Store-credit accounts"></div><div class="checkoutFooter"><button type="button" class="primary" id="checkoutAccountOkay" disabled>Okay</button><button type="button" id="checkoutAccountCancel">Cancel</button></div>`);
+ d.classList.add('checkoutAccountDialog');let choice=accounts.find(a=>a.id===selected?.id&&a.active&&a.balance>0)||null,done=false;
+ function finish(value){if(done)return;done=true;checkoutClose(d);resolve(value);}
+ d.onDismiss=()=>finish(null);d.querySelector('#checkoutAccountCancel').onclick=()=>finish(null);
+ function render(){const q=d.querySelector('input').value.trim().toLocaleLowerCase();d.querySelector('#checkoutAccountList').innerHTML=accounts.filter(a=>[a.name,a.account_name,a.employee_name,a.customer_name,a.code,a.contact,a.kind].filter(Boolean).join(' ').toLocaleLowerCase().includes(q)).map(a=>`<button type="button" role="option" aria-selected="${choice?.id===a.id}" data-credit-account="${a.id}" ${!a.active||a.balance<=0?'disabled':''}><strong>${esc(a.name)}</strong><small>${esc(a.code)} · ${esc(a.kind==='employee'?'Employee':'Customer')} · ${posMoney(a.balance)}${!a.active?' · Inactive':''}</small></button>`).join('')||'<p>No matching accounts.</p>';d.querySelector('#checkoutAccountOkay').disabled=!choice;}
+ d.querySelector('input').oninput=render;d.querySelector('#checkoutAccountList').onclick=e=>{const b=e.target.closest('[data-credit-account]');if(!b||b.disabled)return;choice=accounts.find(a=>a.id===Number(b.dataset.creditAccount));render();};
+ d.querySelector('#checkoutAccountOkay').onclick=()=>{if(choice)finish(choice);};render();d.querySelector('input').focus();
+ });
+}
 async function checkoutPaymentForm(){
  if(!navigationAllowed())return;
  if(!posCurrent?.lines.length||posCurrent.held){posMessage('Select a product or find a saved sale first.');return;}
  if(unfinished()){posMessage('Finish or clear the current entry before taking payment.');return;}
- const cart=structuredClone(posCurrent);let method='cash',accounts=[],busy=false,completed=false;
- const d=checkoutModal('Apply payment to transaction',`<div class="checkoutSplit"><section class="checkoutPaper">${checkoutPaper(cart)}</section><section class="checkoutControls"><form id="checkoutPaymentForm"><div class="checkoutAmounts"><label>Amount due<output id="checkoutDue"></output></label><label>Amount tendered<input id="checkoutTender" name="tender" type="text" inputmode="numeric" autocomplete="off" aria-label="Amount tendered"></label><label>Change<output id="checkoutChange"></output></label></div><p id="checkoutRounding"></p><div class="checkoutMethods"><button type="button" data-method="cash" aria-pressed="true">Cash</button><button type="button" data-method="card" disabled title="Credit cards will be added in future updates.">Credit Card<small>Coming in a future update</small></button><button type="button" data-method="credit" ${can('use_store_credit')?'':'disabled'} aria-pressed="false">Store credit</button></div><div id="checkoutCredit" hidden><label>Store-credit account<select id="checkoutAccount" name="account"><option value="">Choose an account</option></select></label><label>Store credit to use ($)<input id="checkoutCreditAmount" name="credit" type="number" step="0.01" min="0.01"></label><p id="checkoutCreditBalance"></p></div><div class="checkoutKeys"><div class="checkoutQuick"><strong>Quick tender</strong><button type="button" data-tender="exact">Exact amount</button>${[500,1000,2000,5000,10000].map(n=>`<button type="button" data-tender="${n}">${posMoney(n)}</button>`).join('')}</div><div class="checkoutNumberPad">${['1','2','3','4','5','6','7','8','9','clear','0','back'].map(k=>`<button type="button" data-money-key="${k}">${k==='clear'?'Clear':k==='back'?'⌫':k}</button>`).join('')}</div></div><p>Enter digits as cents: 1000 = $10.00.</p><div class="checkoutFooter"><button class="primary" id="checkoutComplete" type="submit">Okay · Complete payment</button><button type="button" id="checkoutCancel">Cancel</button></div></form></section></div>`);
- const form=d.querySelector('form'),tender=d.querySelector('#checkoutTender'),credit=d.querySelector('#checkoutCreditAmount'),account=d.querySelector('#checkoutAccount');
- let tenderDigits='';
- function focusTender(select=false){
-  if(!d.isConnected||!d.open||busy||method==='card'||tender.disabled)return;
-  tender.focus({preventScroll:true});
-  if(select)tender.select();else tender.setSelectionRange(tender.value.length,tender.value.length);
- }
- const creditCents=()=>method==='credit'&&credit.value?posCents(credit.value):0;
- const due=()=>checkoutCashDue(Math.max(0,cart.total-creditCents()),cart.settings);
+ let cart=structuredClone(posCurrent),method='cash',accounts=[],selected=null,busy=false,completed=false,tenderDigits='';
+ const d=checkoutModal('Apply payment to transaction',`<div class="checkoutSplit"><section class="checkoutPaper">${checkoutPaper(cart)}</section><section class="checkoutControls"><form id="checkoutPaymentForm"><div class="checkoutAmounts"><label>Amount due<output id="checkoutDue"></output></label><label>Amount tendered<input id="checkoutTender" name="tender" type="text" inputmode="numeric" autocomplete="off" aria-label="Amount tendered"></label><label>Change<output id="checkoutChange"></output></label></div><p id="checkoutRounding"></p><div class="checkoutMethods"><button type="button" data-method="cash" aria-pressed="true">Cash</button><button type="button" data-method="card" disabled title="Credit cards will be added in future updates.">Credit Card<small>Coming in a future update</small></button><button type="button" data-method="credit" ${can('use_store_credit')?'':'disabled'} aria-pressed="false">Store credit</button></div><section id="checkoutCredit" hidden><strong>Store-credit account</strong><div class="checkoutSelectedAccount"><span id="checkoutAccountName">No account selected</span><button type="button" id="checkoutAccountChange">Change</button></div><p id="checkoutCreditBalance"></p></section><div class="checkoutKeys"><div class="checkoutQuick"><strong>Quick tender</strong><button type="button" data-tender="exact">Exact amount</button>${[500,1000,2000,5000,10000].map(n=>`<button type="button" data-tender="${n}">${posMoney(n)}</button>`).join('')}</div><div class="checkoutNumberPad">${['1','2','3','4','5','6','7','8','9','clear','0','back'].map(k=>`<button type="button" data-money-key="${k}">${k==='clear'?'Clear':k==='back'?'⌫':k}</button>`).join('')}</div></div><p>Enter digits as cents: 1000 = $10.00. Apply part of the balance to split payments.</p><p id="checkoutApplied" role="status"></p><div class="checkoutFooter"><button class="primary" id="checkoutComplete" type="submit">Okay · Apply payment</button><button type="button" id="checkoutCancel">Cancel</button></div></form></section></div>`);
+ const form=d.querySelector('form'),tender=d.querySelector('#checkoutTender');
+ const pending=()=>sessionStorage.getItem('retail-save:'+user.name+':'+(method==='credit'?'credit':'cash'));
  const touch=()=>changedForms.set(form,snapshot(form));
+ const remaining=()=>checkoutView(cart,method).balance;
+ const due=()=>method==='credit'?remaining():checkoutCashDue(remaining(),cart.settings);
+ const available=()=>selected?selected.balance-(cart.training?(cart.payments||[]).filter(p=>p.account===selected.id).reduce((n,p)=>n+p.amount,0):0):0;
+ function focusTender(select=false){if(!d.isConnected||!d.open||busy||tender.disabled)return;tender.focus({preventScroll:true});if(select)tender.select();else tender.setSelectionRange(tender.value.length,tender.value.length);}
  function render(){
-  let amount=0;try{amount=creditCents();}catch{}
-  const remaining=Math.max(0,cart.total-amount),cashDue=checkoutCashDue(remaining,cart.settings),received=Number(tenderDigits||0);
-  tender.value=(received/100).toFixed(2);d.querySelector('#checkoutDue').textContent=posMoney(cashDue);
-  d.querySelector('#checkoutChange').textContent=posMoney(Math.max(0,received-cashDue));
-  d.querySelector('#checkoutRounding').textContent=`Calculated total ${posMoney(cart.total)}${amount?' · Store credit '+posMoney(amount):''} · Cash rounding ${signedMoney(cashDue-remaining)}`;
-  d.querySelector('#checkoutCredit').hidden=method!=='credit';
-  d.querySelectorAll('[data-method]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.method===method));
-  const a=accounts.find(x=>String(x.id)===account.value);d.querySelector('#checkoutCreditBalance').textContent=a?'Available: '+posMoney(a.balance):'';
-  d.querySelector('#checkoutComplete').textContent=busy?'Recording payment…':'Okay · Complete payment';
-  d.querySelector('#checkoutComplete').disabled=busy;
+ const amount=Number(tenderDigits||0),rounding=method==='cash'?due()-remaining():0;
+ tender.value=(amount/100).toFixed(2);d.querySelector('#checkoutDue').textContent=posMoney(due());d.querySelector('#checkoutChange').textContent=posMoney(method==='cash'?Math.max(0,amount-due()):0);
+ d.querySelector('#checkoutRounding').textContent=`Calculated total ${posMoney(cart.total)} · Already paid ${posMoney(checkoutView(cart).paid)}${method==='cash'?' · Cash rounding '+signedMoney(rounding):' · Store credit uses the exact remaining balance'}`;
+ d.querySelector('#checkoutCredit').hidden=method!=='credit';d.querySelectorAll('[data-method]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.method===method));
+ d.querySelector('#checkoutAccountName').textContent=selected?selected.name+' · '+selected.code:'No account selected';d.querySelector('#checkoutCreditBalance').textContent=selected?'Available: '+posMoney(available()):'';
+ d.querySelector('#checkoutComplete').textContent=busy?'Please wait…':pending()?'Retry / check this payment':amount>=due()?'Okay · Complete payment':'Okay · Apply partial payment';d.querySelector('#checkoutComplete').disabled=busy;
+ d.querySelector('.checkoutPaper').innerHTML=checkoutPaper(cart).replace(/<dl class="checkoutTotals">[\s\S]*?<\/dl>/,checkoutTotals(cart,false,method));
  }
- const editDigit=k=>{if(busy)return;if(k==='clear')tenderDigits='';else if(k==='back')tenderDigits=tenderDigits.slice(0,-1);else if(tenderDigits.length<9)tenderDigits=(tenderDigits+k).replace(/^0+(?=\d)/,'');touch();render();};
+ function editDigit(k){if(busy||pending())return;if(k==='clear')tenderDigits='';else if(k==='back')tenderDigits=tenderDigits.slice(0,-1);else if(tenderDigits.length<9)tenderDigits=(tenderDigits+k).replace(/^0+(?=\d)/,'');touch();render();}
  tender.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.key==='Tab'||e.key==='Enter')return;if(/^\d$/.test(e.key)||['Backspace','Delete','.'].includes(e.key)){e.preventDefault();if(tender.selectionStart===0&&tender.selectionEnd===tender.value.length)tenderDigits='';if(e.key!=='.')editDigit(e.key==='Backspace'?'back':e.key==='Delete'?'clear':e.key);}};
  tender.oninput=()=>{tenderDigits=tender.value.replace(/\D/g,'').slice(0,9);touch();render();};
  tender.onpaste=e=>{e.preventDefault();const v=e.clipboardData.getData('text').trim();if(/^\$?\d+(\.\d{1,2})?$/.test(v)){tenderDigits=String(v.includes('.')?Math.round(Number(v.replace('$',''))*100):Number(v.replace('$','')));touch();render();}};
  d.querySelectorAll('[data-money-key]').forEach(b=>b.onclick=()=>{editDigit(b.dataset.moneyKey);focusTender();});
- d.querySelectorAll('[data-tender]').forEach(b=>b.onclick=()=>{tenderDigits=String(b.dataset.tender==='exact'?due():Number(b.dataset.tender));touch();render();focusTender(true);});
- account.onchange=()=>{const a=accounts.find(x=>String(x.id)===account.value);credit.value=a?(Math.min(a.balance,cart.total)/100).toFixed(2):'';tenderDigits='';touch();render();};credit.oninput=()=>{touch();render();};
- d.querySelectorAll('[data-method]').forEach(b=>b.onclick=async()=>{if(b.dataset.method==='card'||busy)return;try{if(b.dataset.method==='credit'&&!accounts.length){accounts=(await api('pos/accounts')).accounts.filter(a=>a.active&&a.balance>0);account.innerHTML='<option value="">Choose an account</option>'+accounts.map(a=>`<option value="${a.id}">${esc(a.name)} · ${esc(a.code)} · ${posMoney(a.balance)}</option>`).join('');}method=b.dataset.method;touch();render();if(method==='cash')focusTender(true);else account.focus();}catch(e){checkoutError(d,e);}});
- const pending=()=>sessionStorage.getItem('retail-save:'+user.name+':'+(method==='credit'?'credit':'cash'));
+ d.querySelectorAll('[data-tender]').forEach(b=>b.onclick=()=>{if(busy||pending())return;tenderDigits=String(b.dataset.tender==='exact'?(method==='credit'?Math.min(available(),due()):due()):Number(b.dataset.tender));touch();render();focusTender(true);});
+ async function chooseAccount(){if(busy||pending())return;busy=true;render();try{accounts=(await api('pos/accounts')).accounts;const chosen=await checkoutAccountPicker(accounts,selected);if(chosen){selected=chosen;method='credit';tenderDigits=String(Math.min(available(),remaining()));touch();}}catch(e){checkoutError(d,e);}finally{busy=false;render();customerDisplaySync();focusTender(true);}}
+ d.querySelector('#checkoutAccountChange').onclick=chooseAccount;
+ d.querySelectorAll('[data-method]').forEach(b=>b.onclick=()=>{if(busy||pending()||b.dataset.method==='card')return;if(b.dataset.method==='credit')return chooseAccount();method='cash';tenderDigits='';touch();render();customerDisplaySync();focusTender(true);});
  d.beforeDismiss=()=>{if(busy||pending()){checkoutError(d,Error('Payment status is unconfirmed. Retry this same payment to check it before closing.'));return false;}return true;};
- d.querySelector('#checkoutCancel').onclick=()=>d.querySelector('.flowClose').click();
+ d.onDismiss=()=>{customerDisplaySync();};d.querySelector('#checkoutCancel').onclick=()=>d.querySelector('.flowClose').click();
  form.onsubmit=async e=>{e.preventDefault();if(busy||completed)return;try{
-  const amount=creditCents(),a=accounts.find(x=>String(x.id)===account.value),received=Number(tenderDigits||0);
-  if(method==='credit'&&(!a||amount<=0||amount>Math.min(a.balance,cart.total)))throw Error('Select an account and an amount within its available balance and this sale total.');
-  if(received<due())throw Error('Amount tendered is less than the amount due.');
-  if(method==='credit'&&amount===cart.total&&received)throw Error('This account covers the full sale. Clear the cash amount.');
-  busy=true;render();d.querySelector('.flowError').textContent='';
-  const payload={cart:cart.id,revision:cart.revision,tender:received,...(method==='credit'?{account:a.id,account_revision:a.revision,amount}: {})};
-  const result=await retailSave(method==='credit'?'credit':'cash',payload);
-  completed=true;changedForms.delete(form);checkoutClose(d);posCurrent=null;sessionStorage.removeItem('yfc-pos-selected:'+user.name);$('posCash').reset();changedForms.delete($('posCash'));
-  await posLoad();posReceipt(result.sale,true);posMessage('Payment recorded. Receipt #'+result.sale.id);await pickupAfterPayment(result.sale);
- }catch(error){checkoutError(d,error);}finally{busy=false;if(d.isConnected){render();const locked=!!pending();for(const el of form.querySelectorAll('input,select,button:not(#checkoutComplete)'))el.disabled=locked||el.dataset.method==='card'||(el.dataset.method==='credit'&&!can('use_store_credit'));if(locked)d.querySelector('#checkoutComplete').textContent='Retry / check this payment';}}};
- render();focusTender(true);
- // Both round-up answers arrive here. Reassert focus after the dialog handoff,
- // but never interrupt a cashier who has started typing, tabbing or choosing a method.
- let opening=true;
- const interacted=()=>opening=false;
- d.addEventListener('pointerdown',interacted,{capture:true,once:true});
- d.addEventListener('keydown',interacted,{capture:true,once:true});
- requestAnimationFrame(()=>{
-  if(opening&&method==='cash'&&(document.activeElement===document.body||d.contains(document.activeElement)))focusTender(!tenderDigits);
- });
+ const received=Number(tenderDigits||0);
+ if(method==='credit'&&(!selected||received<=0||received>Math.min(available(),remaining())))throw Error('Choose an account and an amount within its available balance and the remaining balance.');
+ if(method==='cash'&&received<=0&&due()>0)throw Error('Enter the cash amount received.');
+ busy=true;render();d.querySelector('.flowError').textContent='';
+ const payload={cart:cart.id,revision:cart.revision,partial:true,tender:method==='cash'?received:0,...(method==='credit'?{account:selected.id,account_revision:selected.revision,amount:received}:{})};
+ const result=await retailSave(method==='credit'?'credit':'cash',payload);changedForms.delete(form);
+ if(result.cart){cart=result.cart;posCurrent=cart;posRender();tenderDigits='';method='cash';selected=null;d.querySelector('#checkoutApplied').textContent='Payment recorded: '+posMoney(result.payment.amount)+'. Choose a method for the remaining balance.';customerDisplaySync();}
+ else{completed=true;checkoutClose(d);posCurrent=null;sessionStorage.removeItem('yfc-pos-selected:'+user.name);$('posCash').reset();changedForms.delete($('posCash'));await posLoad();posReceipt(result.sale,true);posMessage('Payment recorded. Receipt #'+result.sale.id);await pickupAfterPayment(result.sale);}
+ }catch(error){checkoutError(d,error);}finally{busy=false;if(d.isConnected){const locked=!!pending();for(const el of form.querySelectorAll('input,select,button:not(#checkoutComplete)'))el.disabled=locked||el.dataset.method==='card'||(el.dataset.method==='credit'&&!can('use_store_credit'));render();if(!locked)focusTender(true);}}};
+ render();focusTender(true);customerDisplaySync();
+ let opening=true;d.addEventListener('pointerdown',()=>opening=false,{capture:true,once:true});d.addEventListener('keydown',()=>opening=false,{capture:true,once:true});requestAnimationFrame(()=>{if(opening&&method==='cash'&&(document.activeElement===document.body||d.contains(document.activeElement)))focusTender(!tenderDigits);});
 }
 
 async function checkoutFind(){
@@ -2864,7 +2879,7 @@ if(!officeMode){
  // Detached, dismissed forms cannot contain an entry the cashier can still finish.
  // Unconfirmed saves are retained separately and must never be cleared here.
  const originalUnfinished=unfinished;
- const checkoutPendingPayment=()=>user&&['cash','credit'].map(action=>({action,key:'retail-save:'+user.name+':'+action})).find(x=>sessionStorage.getItem(x.key));
+ const checkoutPendingPayment=()=>user&&['cash','credit','checkout-roundup-answer'].map(action=>({action,key:'retail-save:'+user.name+':'+action})).find(x=>sessionStorage.getItem(x.key));
  unfinished=function(){for(const f of changedForms.keys())if(!f.isConnected||f.closest('dialog:not([open])'))changedForms.delete(f);return originalUnfinished()||!!checkoutPendingPayment();};
  let recovering=false;
  async function recoverCheckoutPayment(){
@@ -2872,7 +2887,7 @@ if(!officeMode){
   recovering=true;const saved=JSON.parse(sessionStorage.getItem(pending.key));
   const d=checkoutModal('Check the last payment','<div id="checkoutRecovery"><p>The last payment response was interrupted. Check its status before starting another payment.</p><button type="button" class="primary" id="checkoutRecover">Retry / check this payment</button></div>');d.beforeDismiss=()=>false;
   let busy=false;
-  const complete=async result=>{sessionStorage.removeItem(pending.key);posCurrent=null;sessionStorage.removeItem('yfc-pos-selected:'+user.name);checkoutClose(d);await posLoad();posReceipt(result.sale,true);posMessage('Payment confirmed. Receipt #'+result.sale.id);};
+  const complete=async result=>{sessionStorage.removeItem(pending.key);if(result.cart){posCurrent=result.cart;sessionStorage.setItem('yfc-pos-selected:'+user.name,result.cart.id);checkoutClose(d);await posLoad();posRender();posMessage(result.payment?'Partial payment confirmed. Continue paying the remaining balance.':'Round-up choice confirmed. Select Pay now to continue.');return;}posCurrent=null;sessionStorage.removeItem('yfc-pos-selected:'+user.name);checkoutClose(d);await posLoad();posReceipt(result.sale,true);posMessage('Payment confirmed. Receipt #'+result.sale.id);};
   d.querySelector('#checkoutRecover').onclick=async()=>{if(busy)return;busy=true;try{const result=await api('pos/'+pending.action,{...JSON.parse(saved.payload),request:saved.request});await complete(result);}catch(e){checkoutError(d,e);if(e.status){sessionStorage.removeItem(pending.key);d.beforeDismiss=()=>true;const close=d.querySelector('#checkoutRecover');close.textContent='Close · Return to sale';close.onclick=async()=>{checkoutClose(d);await posLoad();};}}finally{busy=false;recovering=false;}};
   try{const status=await api('pos/checkout-payment-status?request='+encodeURIComponent(saved.request));if(status.confirmed)await complete(status.result);}catch(e){checkoutError(d,e);}finally{recovering=false;}
  }
@@ -2895,8 +2910,8 @@ if(!officeMode){
  $('flowAdjust').textContent='Discounts/ Surcharges';$('flowAdjust').onclick=checkoutAdjustments;$('posDiscard').onclick=checkoutCancelSale;
  for(const id of ['posSalesShortcut','navSales']){const b=$(id);if(b){b.textContent='Print receipts';b.onclick=checkoutReceipts;}}
  const thrift=$('thriftTools');if(thrift)thrift.onclick=async()=>{try{await thriftDesk();}catch(e){posMessage('Thrift store tools could not open: '+e.message);}};
- const renderBeforeCheckout=posRender;posRender=function(){renderBeforeCheckout();if(posCurrent?.lines.length){const totals=$('posCart').querySelector(':scope>p:last-child');if(totals&&posCurrent.settings.cash_rounding==='nearest5'){const rounding=checkoutCashDue(posCurrent.total)-posCurrent.total;totals.insertAdjacentHTML('beforeend',`<br><span>Cash rounding: ${signedMoney(rounding)}</span><br><strong>Cash due: ${posMoney(checkoutCashDue(posCurrent.total))}</strong>`);}}payLater.disabled=!posCurrent?.lines.length||!!posPending||posBusy||posCurrent.held;$('posFindCart').disabled=!!posPending||posBusy;};
- const receiptBeforeCheckout=posReceipt;posReceipt=function(sale){receiptBeforeCheckout(sale);$('posPrintLast').disabled=false;if(sale.method!=='store_credit'&&!sale.cash_rounding){const note=document.createElement('p');note.textContent='Cash rounding: '+posMoney(0)+' · Cash collected: '+posMoney(sale.cash_paid??sale.tender-sale.change);$('posReceipt').append(note);}};
+ const renderBeforeCheckout=posRender;posRender=function(){renderBeforeCheckout();if(posCurrent?.lines.length){const totals=$('posCart').querySelector(':scope>p:last-child');if(totals)totals.outerHTML=checkoutTotals(posCurrent);const locked=!!posCurrent.payments?.length;for(const b of $('posCart').querySelectorAll('[data-pos-remove],input,button'))b.disabled=locked||b.disabled;if(locked){const note=document.createElement('p');note.className='checkoutPaymentNotice';note.textContent='Partly paid · Finish payment before changing items or discounts.';$('posCart').append(note);}}payLater.disabled=posBusy||!posCurrent?.lines.length||posCurrent.held;};
+
 }
 
 // END CHECKOUT UI
@@ -3297,7 +3312,7 @@ if(!officeMode){
  const followup=pickupAfterPayment;pickupAfterPayment=async function(...args){receiptFollowupBusy++;try{await receiptPrintQueue;return await followup(...args);}finally{receiptFollowupBusy--;}};
  $('deskTerminalSettings').onclick=()=>{$('deskSettings').open=false;terminalDeviceOptions();};
  customerPairButton.onclick=async()=>{await loadTerminalDevices();if(!customerPairToken){if(can('manage_pos'))return terminalDeviceOptions();return posMessage('Ask a manager to assign this register’s customer display in Terminal setup.');}const url=new URL(receiptTerminalOptions.display_path,location.origin).href;flowModal('Customer display · '+receiptTerminalOptions.terminal.name,`<p>This link stays assigned to this register and uses ${esc(receiptTerminalOptions.terminal.store_name)} branding. Open it on the customer monitor in a browser profile without a staff login.</p><label>Assigned link<input readonly value="${esc(url)}"></label><a href="${esc(url)}" target="_blank" rel="noopener">Open customer display</a>`);await customerDisplaySync();};
- customerDisplaySync=async function(){if(!customerPairToken||customerDisplayBusy||!user)return;customerDisplayBusy=true;try{await api('pos/display-state',{device:await retailDevice(),token:customerPairToken,roundup:checkoutRoundupDisplay(),cart:$('posReceipt').hidden?posCurrent?.id||null:null,sale:!$('posReceipt').hidden?posLastReceipt?.id||null:null});}catch(e){if(e.status===404)customerPairToken=null;}finally{customerDisplayBusy=false;}};
+ customerDisplaySync=async function(){if(!customerPairToken||customerDisplayBusy||!user)return;customerDisplayBusy=true;try{checkoutReceiveChoice(await api('pos/display-state',{device:await retailDevice(),token:customerPairToken,roundup:checkoutRoundupDisplay(),payment_method:checkoutPaymentMethod(),cart:$('posReceipt').hidden?posCurrent?.id||null:null,sale:!$('posReceipt').hidden?posLastReceipt?.id||null:null}));}catch(e){if(e.status===404)customerPairToken=null;}finally{customerDisplayBusy=false;}};
  const load=posLoad;posLoad=async function(...args){await load(...args);await loadTerminalDevices();};
  const receipt=posReceipt;posReceipt=function(sale,automatic=false){clearInterval(receiptResetTimer);const generation=++receiptAutoGeneration;receipt(sale);deskTrainingRender();if(automatic)deskPrintReceipt(sale,true).then(result=>{if(result?.status!=='failed')return startReceiptReset(sale,generation);}).catch(e=>posMessage('Receipt saved. '+e.message));};
  $('posPrintLast').onclick=()=>deskPrintReceipt(posLastReceipt);$('posPrint').onclick=()=>deskPrintReceipt(posLastReceipt);
@@ -3433,9 +3448,9 @@ officeNavigationGroups.find(g=>g.id==='sales'&&g.section==='reports').actions.pu
 function shiftReportHTML(r,detail=false){
  const totals=`<section class="shiftTotals">${shiftTotal('Completed sales (including tax)',r.sales_total)}${shiftTotal('Tax included',r.tax)}${shiftTotal('Cash rounding',r.cash_rounding)}${shiftTotal('Cash collected after change',r.cash)}${shiftTotal('Store credit collected',r.store_credit)}${shiftTotal('Cash refunds',r.cash_refunds)}${shiftTotal('Store credit refunds',r.credit_refunds)}${shiftTotal('Employee cash advances',r.advances)}${shiftTotal('Net cash movement',r.net_cash)}</section>`;
  const entries=r.events.map(e=>{
-  const amount=e.kind==='sale'?e.sale.total:e.kind==='advance'?-e.advance.amount:e.kind==='refund'?-(e.refund.cash+e.refund.store_credit):0;
-  const title={sale:'Receipt',void:'Unpaid void',advance:'Cash advance',refund:'Refund'}[e.kind];
-  const note=e.kind==='void'?e.reason+' · Original amount '+posMoney(e.original.total)+' · $0.00 collected':e.kind==='advance'?e.advance.employee_name+' · '+e.advance.reason:e.kind==='refund'?'Original receipt #'+e.refund.sale:e.sale.method.replaceAll('_',' ');
+  const amount=e.kind==='payment'?e.payment.amount:e.kind==='sale'?e.sale.total:e.kind==='advance'?-e.advance.amount:e.kind==='refund'?-(e.refund.cash+e.refund.store_credit):0;
+  const title={payment:'Payment applied',sale:'Receipt',void:'Unpaid void',advance:'Cash advance',refund:'Refund'}[e.kind];
+  const note=e.kind==='payment'?e.payment.method.replaceAll('_',' ')+(e.payment.account_name?' · '+e.payment.account_name:''):e.kind==='void'?e.reason+' · Original amount '+posMoney(e.original.total)+' · $0.00 collected':e.kind==='advance'?e.advance.employee_name+' · '+e.advance.reason:e.kind==='refund'?'Original receipt #'+e.refund.sale:e.sale.method.replaceAll('_',' ');
   const lines=detail?(e.sale?.lines||e.original?.lines||[]):[];
   return `<article class="shiftEntry"><div><strong>${esc(title)} #${esc(e.reference)}</strong><strong>${posMoney(amount)}</strong></div><p>${esc(e.cashier)} · ${esc(shiftDate(e.at))}</p><p>${esc(note)}</p>${lines.length?'<ul>'+lines.map(l=>`<li>${esc(l.quantity)} × ${esc(l.name)} — ${posMoney(l.subtotal)}${e.kind==='void'?' (voided)':''}</li>`).join('')+'</ul>':''}</article>`;
  }).join('');

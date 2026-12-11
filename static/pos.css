@@ -673,6 +673,9 @@ dialog.checkoutDialog.connectionSettingsDialog{width:min(640px,92vw);box-sizing:
  body.checkoutPrinting .checkoutSplit,body.checkoutPrinting #checkoutReceiptPreview{display:block!important;max-height:none!important;overflow:visible!important;background:white!important;color:black!important}
  body.checkoutPrinting #checkoutReceiptPreview table{width:100%;border-collapse:collapse}body.checkoutPrinting #checkoutReceiptPreview td{padding:6px;border-bottom:1px solid #bbb}body.checkoutPrinting #checkoutReceiptPreview dl{display:grid;grid-template-columns:1fr auto}body.checkoutPrinting #checkoutReceiptPreview small{display:block}
 }
+.checkoutTotals{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;margin:18px 0;font-variant-numeric:tabular-nums}.checkoutTotals dt,.checkoutTotals dd{margin:0}.checkoutTotals dd{text-align:right}.checkoutTotals strong{font-size:1.15em}.checkoutSelectedAccount{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0}.checkoutAccountDialog{width:min(760px,94vw)}.checkoutAccountDialog .checkoutList{max-height:45dvh;overflow:auto;margin:16px 0}.checkoutAccountDialog [aria-selected=true]{outline:3px solid var(--accent,#2684aa);outline-offset:-3px;background:var(--selected,var(--surface-2))}.checkoutPaymentNotice{padding:12px;border:1px solid currentColor;border-radius:8px;font-weight:600}#checkoutApplied{font-weight:600}#posCart .checkoutTotals{padding:0 12px}#posReceipt .flowLineNote,.checkoutPaper small{display:block;line-height:1.4;margin-top:6px}
+
+#checkoutCredit{display:block}#checkoutCredit>strong{display:block;margin-top:12px}.checkoutSelectedAccount span{overflow-wrap:anywhere}.checkoutAccountDialog [aria-selected=true]{background:var(--rt-surface,var(--panel,#e9f0f6));color:var(--rt-text,var(--text,#193348));border:3px solid var(--accent,#2684aa)}
 
 /* END CHECKOUT UI */
 /* BEGIN DESK EXPERIENCE */

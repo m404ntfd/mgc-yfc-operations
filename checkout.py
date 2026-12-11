@@ -1,5 +1,6 @@
 """Store checkout choices and receipt delivery. Embedded by prepare_web_assets."""
 def checkout_init(c):
+    checkout_payments_init(c)
     c.execute('CREATE TABLE IF NOT EXISTS retail_checkout_settings(store TEXT PRIMARY KEY,revision INTEGER NOT NULL,body TEXT NOT NULL)')
 
 def checkout_settings(c,store):
@@ -14,7 +15,7 @@ def checkout_get(c,u,path,query):
         row=c.execute('SELECT * FROM pos_operations WHERE id=? AND owner=?',(request,u.get('receipt_owner'))).fetchone()
         if not row:return {'confirmed':False}
         action,_=json.loads(row['payload'])
-        if action not in ('cash','credit'):raise Problem('This reference is not a payment.',400)
+        if action not in ('cash','credit','checkout-roundup-answer'):raise Problem('This reference is not a payment.',400)
         return {'confirmed':True,'result':json.loads(row['result'])}
     if path not in ('checkout-settings','today-receipts'):return None
     store,_=stores_context(c,u,{k:v[0] for k,v in query.items()})
@@ -72,10 +73,20 @@ def checkout_post(c,u,path,d,finish):
         design=sale.get('receipt_design',{})
         money=lambda n:'${:,.2f}'.format(n/100)
         lines=[sale['settings']['store'],design.get('address',''),design.get('phone',''),'Receipt #'+str(row['id']),sale['at'],'Cashier: '+sale['cashier'],'']
-        lines += [str(x['quantity'])+' × '+x['name']+'  '+money(x['subtotal']) for x in sale['lines']]
-        lines += ['', 'Subtotal: '+money(sale['subtotal']),'Tax: '+money(sale['tax']),'Total: '+money(sale['total'])]
-        if sale.get('store_credit'):lines.append('Store credit: '+money(sale['store_credit']))
-        if sale['method']!='store_credit':lines += ['Cash rounding: '+money(sale.get('cash_rounding',0)),'Cash received: '+money(sale['tender']),'Change: '+money(sale['change'])]
+        amounts=checkout_amounts(sale)
+        for line in amounts['lines']:
+            lines.append(str(line['quantity'])+' × '+line['name']+'  '+money(line['subtotal']))
+            lines += ['  '+part['label']+': saved '+money(part['amount']) for part in line['discounts']]
+        lines += ['', 'Subtotal before discounts: '+money(amounts['subtotal'])]
+        if amounts['discount']:lines.append('Total discounts: -'+money(amounts['discount']))
+        if amounts['surcharge']:lines.append('Surcharges: '+money(amounts['surcharge']))
+        lines += ['Tax: '+money(sale['tax']),'Calculated total: '+money(sale['total'])]
+        if sale['method']!='store_credit':lines.append('Cash rounding: '+money(sale.get('cash_rounding',0)))
+        lines.append('Total: '+money(sale['total']+sale.get('cash_rounding',0)))
+        if sale.get('payments'):
+            for payment in sale['payments']:lines.append(('Cash' if payment['method']=='cash' else 'Store credit · '+payment['account_name'])+' applied: '+money(payment['amount']))
+        elif sale.get('store_credit'):lines.append('Store credit: '+money(sale['store_credit']))
+        if sale['method']!='store_credit':lines += ['Cash received: '+money(sale['tender']),'Change: '+money(sale['change'])]
         lines += [design.get('policy',''),design.get('footer','')]
         body={'subject':sale['settings']['store']+' · Receipt #'+str(row['id']),'text':'\n'.join(lines)}
         now=time.time()

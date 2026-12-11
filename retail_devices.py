@@ -123,7 +123,8 @@ def devices_display_state(handler,c,u,d):
         if not sr or json.loads(sr[0]).get('terminal_id')!=terminal['id']:raise Problem('Receipt belongs to another register.',403)
     customer_prompt_state(c,token,cart,d)
     c.execute('UPDATE retail_terminal_options SET cart=?,sale=?,heartbeat=? WHERE terminal=?',(cart,str(sale) if sale else None,time.time(),terminal['id']))
-    c.commit();handler.send({'ok':True});return True
+    choice=checkout_display_choice(c,token,cart)
+    c.commit();handler.send({'ok':True,'roundup_choice':choice});return True
 
 def devices_display(c,token):
     row=c.execute('SELECT * FROM retail_terminal_options WHERE display_token=?',(token,)).fetchone()
@@ -142,13 +143,13 @@ def devices_display(c,token):
         practice=row['sale'].startswith('T');sr=c.execute('SELECT body FROM '+('retail_training_transactions' if practice else 'pos_sales')+' WHERE id=?',(row['sale'][1:] if practice else row['sale'],)).fetchone()
         if sr:
             data=json.loads(sr[0])
-            if stores_id(data)==terminal['store_id'] and time.time()-dt.datetime.fromisoformat(data['at']).timestamp()<20:result.update(state='paid',total=data['total'],change=data.get('change',0),training=bool(data.get('training')))
+            if stores_id(data)==terminal['store_id'] and time.time()-dt.datetime.fromisoformat(data['at']).timestamp()<20:result.update(checkout_amounts(data),state='paid',change=data.get('change',0),training=bool(data.get('training')))
         return result
     cr=c.execute("SELECT * FROM pos_carts WHERE id=? AND status='open'",(row['cart'],)).fetchone()
     if cr:
         data=pos_cart(cr)
         if not data.get('held') and stores_id(data)==terminal['store_id']:
-            result.update(state='sale',training=bool(data.get('training')),lines=[{k:l.get(k) for k in ('name','quantity','subtotal','weight_milli','price_per_lb')} for l in data['lines']],subtotal=data['subtotal'],tax=data['tax'],total=data['total'])
+            result.update(state='sale',training=bool(data.get('training')),**checkout_display_view(c,token,data))
             if data.get('adjustment'):result['adjustment']={k:data['adjustment'][k] for k in ('mode','amount')}
             result['roundup']=customer_prompt(c,token,data)
     return result

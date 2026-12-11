@@ -157,6 +157,7 @@ def stores_weight_line(c,cart,d):
     if not 1<=amount<=10000000:raise Problem('The calculated price must be between $0.01 and $100,000.')
     line=dict(pickup_slip=rule.get('pickup_slip',False),product=ident,name=p['name'],category=p['category'],taxable=p['taxable'],price=amount,quantity=1,subtotal=amount,weight_milli=weight,weight_unit='lb',price_per_lb=rate,weight_source='manual',modifiers=[],print_category=rule.get('print_category',''))
     line['promotion']=rule.get('promo_price') is not None and retail_epoch(rule['promo_from'],'promotion')<=time.time()<retail_epoch(rule['promo_until'],'promotion')
+    if line['promotion']:line['regular_subtotal']=(weight*p['price']+500)//1000
     return catalog_stamp(c,line,cart['settings']['tax_bps'])
 
 def stores_drawer(c,ident):
@@ -166,7 +167,9 @@ def stores_drawer(c,ident):
     if d['closed']:return dict(d,advances=d.get('advances',0))
     sales=[json.loads(r[0]) for r in c.execute('SELECT body FROM pos_sales')]
     refunds=[json.loads(r[0]) for r in c.execute('SELECT body FROM retail_refunds')]
-    d['cash_sales']=sum(s.get('cash_paid',s['tender']-s['change']) for s in sales if s.get('drawer_id')==ident)
+    d['cash_sales']=sum(s.get('cash_paid',s['tender']-s['change']) for s in sales if s.get('drawer_id')==ident and not s.get('payments'))
+    payments=[json.loads(r[0]) for r in c.execute('SELECT body FROM retail_checkout_payments')]
+    d['cash_sales']+=sum(p['amount'] for p in payments if p.get('drawer_id')==ident and p['method']=='cash' and not p.get('training'))
     d['cash_refunds']=sum(r['cash'] for r in refunds if r.get('drawer_id')==ident)
     d['movements']=sum(r[0] for r in c.execute('SELECT amount FROM retail_drawer_events WHERE drawer=?',(ident,)))
     d['advances']=c.execute('SELECT COALESCE(SUM(amount),0) FROM retail_cash_advances WHERE drawer=?',(ident,)).fetchone()[0]
