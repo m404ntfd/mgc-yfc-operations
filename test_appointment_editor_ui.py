@@ -15,7 +15,7 @@ def run():
     sender=Mock();sender.send.return_value={'accepted':True,'reference':'ui-test-only'}
     try:
         f.call('vehicle',dict(name='Test truck'));f.call('vehicle',dict(name='Second truck'))
-        f.call('account/landing',dict(home_section='dispatch'))
+        assert f.call('account/landing',dict(section='dispatch'))[0]==200
         payload=dict(type='Pickup',customer='Preview Customer',phone='2285550100',
                      street='123 Sample Street',city='Gulfport',state='MS',zip='39501',items='Test donation',
                      start=day+'T09:07',end=day+'T10:53',vehicle='Test truck',staff='Employee',staffNames=['Employee'],
@@ -42,7 +42,7 @@ def run():
             page.screenshot(path=str(out/'OFFICE-Cancellation-Messages.png'))
             page.goto(origin)
             expect(page.locator('#addPickup')).to_be_visible()
-            page.wait_for_function("state.vehicles.includes('Test truck')")
+            page.wait_for_function("()=>document.body.dataset.section==='dispatch' && state.vehicles.includes('Test truck')")
             page.locator('#date').fill(day);page.locator('#date').dispatch_event('change')
             page.locator(f'[data-edit="{ident}"]').click();form=page.locator('#jobForm')
             start=form.locator('[data-shift-time=start]');end=form.locator('[data-shift-time=end]')

@@ -20,7 +20,7 @@ def assert_viewport(page):
  issues=page.evaluate("""()=>{
   const failures=[];
   if(document.documentElement.scrollWidth>innerWidth+1||document.documentElement.scrollHeight>innerHeight+1)failures.push('Page exceeds viewport');
-  for(const e of document.querySelectorAll('.workspace,.registerLayout,.receiptPane,.receiptTools,.registerRail,.registerRail>button,.deskScroll,.deskScroll>button,#posCart>p:last-child,#posSearch')){
+  for(const e of document.querySelectorAll('.workspace,.registerLayout,.receiptPane,.receiptTools,.registerRail,.registerRail>button,.deskScroll,.deskScroll>button,#posCart>.checkoutTotals,#posSearch')){
    if(!e.getClientRects().length)continue;
    const b=e.getBoundingClientRect(),name=e.id||e.className||e.textContent;
    if(b.left<0||b.top<0||b.right>innerWidth+1||b.bottom>innerHeight+1)failures.push(name+' outside viewport');
@@ -90,7 +90,7 @@ try:
   p.set_viewport_size({'width':1920,'height':1080})
   p.evaluate("document.body.classList.add('posInstallWarning')");assert_viewport(p)
   p.evaluate("document.body.classList.remove('posInstallWarning')");assert_viewport(p)
-  for selector in ['#posPayNow','.receiptTools','#posCart>p:last-child','#posSearch']:
+  for selector in ['#posPayNow','.receiptTools','#posCart>.checkoutTotals','#posSearch']:
    box=p.locator(selector).bounding_box();assert box and box['x']>=0 and box['y']>=0 and box['x']+box['width']<=1921 and box['y']+box['height']<=1081,(selector,box)
   for selector in ['#posSearch','#posFindCart','[data-desk-quantity="0"][data-step="1"]','#posPayNow','#retailNext']:
    box=p.locator(selector).bounding_box();assert box['height']>=48,(selector,box)
