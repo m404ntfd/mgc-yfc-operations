@@ -30,7 +30,7 @@ def run():
    p.route('**/api/pos/cash',lose)
    open_checkout(p);p.locator('#checkoutTender').fill('10.00');p.locator('#checkoutComplete').click()
    expect(p.locator('#checkoutComplete')).to_have_text('Retry / check this payment');p.locator('#checkoutComplete').click()
-   expect(p.locator('#posReceipt')).to_contain_text('Change: $3.72')
+   expect(p.locator('#posReceipt dt').filter(has_text='Change').locator('xpath=following-sibling::dd[1]')).to_have_text('$3.72')
    with __import__('server').connect() as c:assert c.execute('SELECT COUNT(*) FROM pos_sales').fetchone()[0]==1
    p.locator('#posSalesShortcut').click();expect(p.locator('#checkoutReceiptList')).to_contain_text('$6.28');p.locator('#checkoutReceiptClose').click()
    # Opening Operations never replaces the POS or its saved cart.

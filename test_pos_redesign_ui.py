@@ -37,7 +37,7 @@ def run():
      rect=p.locator(selector).bounding_box();assert rect and rect['y']+rect['height']<=height+1,(selector,rect,height)
    p.set_viewport_size({'width':1366,'height':768});p.screenshot(path=str(out/'POS-Redesign-Compact-Preview.png'))
    # Receipt printing must include the receipt and exclude register/catalog chrome.
-   open_checkout(p);p.locator('#checkoutTender').fill('40.00');p.locator('#checkoutComplete').click();expect(p.locator('#posReceipt')).to_contain_text('Change: $10.07')
+   open_checkout(p);p.locator('#checkoutTender').fill('40.00');p.locator('#checkoutComplete').click();expect(p.locator('#posReceipt dt').filter(has_text='Change').locator('xpath=following-sibling::dd[1]')).to_have_text('$10.07')
    p.emulate_media(media='print');expect(p.locator('#posReceipt')).to_be_visible();expect(p.locator('#posCatalog')).to_be_hidden();p.emulate_media(media='screen')
    p.locator('#posCatalog button').first.click();expect(p.locator('#posReceipt')).to_be_hidden()
    # Hiding the old receipt happens before the new cart has finished saving.
