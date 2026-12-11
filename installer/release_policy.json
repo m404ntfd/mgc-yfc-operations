@@ -1,5 +1,5 @@
 {
-  "unsigned_version": "0.85.0",
+  "unsigned_version": "0.85.1",
   "authorized_on": "2026-12-10",
-  "reason": "Owner explicitly requested publishing and releasing all pending updates on December 10, 2026. Continue the existing authorization to publish without Microsoft signing while Artifact Signing is pending, limited to v0.85.0. Preserve all operational data and keep Clover card payments disabled."
+  "reason": "Owner approved the color-discount button layout and requested publication on December 10, 2026. Continue the existing authorization to publish without Microsoft signing while Artifact Signing is pending, limited to v0.85.1. Preserve all operational data and keep Clover card payments disabled."
 }
