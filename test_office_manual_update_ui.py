@@ -26,8 +26,11 @@ office_restart_update:async version=>{
    expect(page.locator('#nativeTerminalForm')).to_be_visible();page.locator('#nativeTerminalForm button').click()
    expect(page.locator('#nativeTerminalSetup')).not_to_be_visible();page.locator('#nativeTerminalStatus').click()
    check=page.locator('#nativeOfficeCheckUpdate');restart=page.locator('#nativeOfficeRestartUpdate');status=page.locator('#nativeOfficeUpdateStatus')
-   expect(check).to_be_visible();check.click();expect(status).to_contain_text('up to date');expect(restart).to_be_hidden()
-   check.click();assert page.evaluate('checks')==2,'Manual checks must not wait for the hourly notice'
+   expect(check).to_be_visible()
+   page.wait_for_function('window.checks === 1',timeout=10000)
+   check.click();expect(status).to_contain_text('up to date');expect(restart).to_be_hidden()
+   assert page.evaluate('checks')==2,'First manual check must run even after a login check'
+   check.click();assert page.evaluate('checks')==3,'Manual checks must not wait for the hourly notice'
    page.evaluate("releaseResult={available:true,current:'1.22.0',version:'99.0.0'}")
    check.click();expect(restart).to_be_visible();expect(status).to_contain_text('99.0.0')
    assert page.evaluate('installAttempts')==0,'Checking must never install automatically'
