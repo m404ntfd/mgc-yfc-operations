@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+ <defs>
+  <linearGradient id="fabric" x2="0.25" y2="1"><stop stop-color="#dcf8ff"/><stop offset="1" stop-color="#73cdf5"/></linearGradient>
+  <g id="ring" fill="none"><circle r="51" stroke="white" stroke-width="24"/><circle r="51" stroke="#f3370b" stroke-width="17"/></g>
+  <path id="tee" d="M151 113l19-7c5 17 26 17 31 0l19 7 29 31-22 21-11-11v76h-62v-76l-11 11-22-21z"/>
+ </defs>
+ <use href="#ring" x="68" y="144"/><use href="#ring" x="116" y="68"/><use href="#ring" x="122" y="188"/>
+ <g stroke-linejoin="round"><use href="#tee" stroke="white" stroke-width="15"/><use href="#tee" stroke="#062848" stroke-width="9" fill="url(#fabric)"/></g>
+ <path d="M185 151h21v16l-10 6-11-6z" fill="#062848"/>
+</svg>

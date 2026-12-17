@@ -468,13 +468,16 @@ def print_ticket_save(c,sale,ident):
         c.execute("INSERT INTO print_tickets(sale,created,items) VALUES(?,?,?)",(ident,sale['at'],json.dumps(items)))
         staff_alert_enqueue(c,'counter',ident)
 
+def print_board_access(u):
+    return any(o['id']=='printorders' for o in section_options(u))
+
 def print_ticket_access(u):
-    return has_permission(u,'manage_print_orders') and any(o['id']=='printorders' for o in section_options(u))
+    return has_permission(u,'manage_print_orders') and print_board_access(u)
 
 def print_board(c,u,history=False,desk=False):
     if desk:
         thrift_require(u,'use_pos')
-    elif not print_ticket_access(u):raise Problem('Print Shop order access required.',403)
+    elif not print_board_access(u):raise Problem('Print Shop order access required.',403)
     query="SELECT * FROM print_tickets WHERE stage=3 ORDER BY sale DESC LIMIT 100" if history else "SELECT * FROM print_tickets WHERE stage<3 ORDER BY sale"
     orders=[]
     for row in c.execute(query):
@@ -488,7 +491,7 @@ def print_board(c,u,history=False,desk=False):
         query='SELECT id,created,items,stage,revision FROM web_print_requests WHERE '+('stage>=3 ORDER BY id DESC LIMIT 100' if history else 'stage<3 ORDER BY id')
         for row in c.execute(query):
             orders.append(dict(id='W'+str(row['id']),web=row['id'],created=row['created'],source='Online · Pickup',stage=min(3,row['stage']),declined=row['stage']==4,revision=row['revision'],items=json.loads(row['items'])))
-    return dict(orders=orders)
+    return dict(orders=orders,can_manage=not desk and print_ticket_access(u))
 
 def print_ticket_change(c,u,d):
     if not print_ticket_access(u):raise Problem('Print Shop order access required.',403)

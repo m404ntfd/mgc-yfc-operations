@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 TITLE = "CoastYouth Retail STORE OPS"
-VERSION = "1.11.0"
+VERSION = "1.12.0"
 DEFAULT_SERVER = "https://operations.coastyfc.com"
 
 from desktop_connection import server_url, connect_before_open
@@ -120,6 +120,51 @@ def configure(directory, address):
     return connect_before_open('ops', address, lambda candidate: save_connection(directory, candidate), configure=True)
 
 
+class OrderDisplay:
+    def __init__(self,address):
+        self._address=server_url(address)
+        self._connection_lock=threading.Lock()
+        self._manual_update_lock=threading.Lock()
+        self._manual_installing=self._exiting=False
+        self._manual_offer=None
+
+    def _trusted(self):
+        return self._window.get_current_url()==self._address+'/print-order-manager'
+
+    def orders_check_update(self):
+        from store_ops_updates import check_update
+        return check_update(self,VERSION)
+
+    def orders_restart_update(self,target):
+        from store_ops_updates import restart_update
+        return restart_update(self,target)
+
+
+    def exit_manager(self):
+        if not self._manual_installing:
+            self._exiting=True
+            self._window.destroy()
+
+
+def order_window(address, hidden=False):
+    import sys
+    bridge = OrderDisplay(address)
+    window = desktop_window("Print Shop Order Manager", server_url(address) + "/print-order-manager",
+                            js_api=bridge, hidden=hidden, fullscreen=True)
+    bridge._window = window
+
+    def set_icon():
+        if sys.platform == 'win32':
+            from System.Drawing import Icon
+            folder = Path(sys.executable).parent if getattr(sys, 'frozen', False) else Path(__file__).parent / 'assets'
+            icon = folder / 'print-order-manager.ico'
+            if icon.exists():
+                window.native.Icon = Icon(str(icon))
+
+    window.events.before_show += set_icon
+    return window
+
+
 def main():
     import sys
     import webview
@@ -141,7 +186,8 @@ def main():
         webview.start(check, gui="edgechromium", private_mode=True)
         raise SystemExit(1 if errors else 0)
     from desktop_startup import claim_instance
-    if not claim_instance("ops"):return
+    orders = "--print-orders" in sys.argv
+    if not claim_instance("print-orders" if orders else "ops"):return
     directory = Path(os.environ.get("APPDATA", str(Path.home()))) / "CoastYouthRetailStoreOps"
     # Check after successful login so the connected server can be checked first.
     config = directory / "connection.json"
@@ -152,9 +198,18 @@ def main():
                                   configure=not config.exists() or '--configure' in sys.argv)
     if not address: return
     directory.mkdir(parents=True, exist_ok=True)
-    ops_window(address)
+    if orders:
+        order_window(address)
+    else:
+        ops_window(address)
     webview.settings["ALLOW_DOWNLOADS"] = True
     webview.settings["OPEN_DEVTOOLS_IN_DEBUG"] = False
-    webview.start(gui="edgechromium", debug=False, private_mode=False, storage_path=str(directory / "webview"))
+    if orders:
+        # The WebView profile and session cookie belong only to this launch.
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix="CoastYouthOrders-", ignore_cleanup_errors=True) as profile:
+            webview.start(gui="edgechromium", debug=False, private_mode=True, storage_path=profile)
+    else:
+        webview.start(gui="edgechromium", debug=False, private_mode=False, storage_path=str(directory / "webview"))
 
 if __name__ == "__main__": main()

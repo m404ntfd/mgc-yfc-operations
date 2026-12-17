@@ -165,7 +165,7 @@ setServerConnection(true);setInterval(pollServerConnection,15000);pollServerConn
 const localDate=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 $('date').value=localDate(new Date());
 $('mobileLink').href=location.origin+'/mobile';$('mobileLink').textContent=location.origin+'/mobile';
-async function api(path,data,options={}){let r;try{r=await window.ConnectionStatus.request(path,{method:data?'POST':'GET',headers:{'X-Dispatch-Connection':connectionId,'X-Dispatch-Application':location.pathname.startsWith('/office')?'office':'ops',...(data?{'Content-Type':'application/json','X-Dispatch':'1'}:{})},body:data?JSON.stringify(data):undefined,signal:options.signal||AbortSignal.timeout(20000)});if(r.status>=500)throw Error('Server unavailable');setServerConnection(true);}catch(e){setServerConnection(false);throw e;}const v=await r.json();if(!r.ok){if(v.clock_required)window.WorkAccess?.enter(v.work_access);if(r.status===401)window.WorkAccess?.signOut();if(r.status===401&&user){user=null;updateSignedInUser();clearInterval(timer);$('app').hidden=true;$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('auth').hidden=false;$('editor').close();$('passwordDialog').close();$('statusDialog').close();}throw Object.assign(Error(v.error||'Request failed'),{status:r.status,attemptsRemaining:v.attempts_remaining,details:v});}return v;}
+async function api(path,data,options={}){let r;try{r=await window.ConnectionStatus.request(path,{method:data?'POST':'GET',headers:{'X-Dispatch-Connection':connectionId,'X-Dispatch-Application':location.pathname.startsWith('/office')?'office':'ops',...(data?{'Content-Type':'application/json','X-Dispatch':'1'}:{})},body:data?JSON.stringify(data):undefined,signal:options.signal||AbortSignal.timeout(20000)});if(r.status>=500)throw Error('Server unavailable');setServerConnection(true);}catch(e){setServerConnection(false);throw e;}const v=await r.json();if(!r.ok){if(v.clock_required)window.WorkAccess?.enter(v.work_access);if(r.status===401)window.WorkAccess?.signOut();if(r.status===401&&user){user=null;updateSignedInUser();clearInterval(timer);$('app').hidden=true;$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('auth').hidden=false;$('editor').close();$('passwordDialog').close();$('statusDialog').close();}throw Object.assign(Error(v.error||'Request failed'),{status:r.status,attemptsRemaining:v.attempts_remaining,details:v});}if(['login','ops-pin-login','logout'].includes(path))window.resetOpsLoginCheck?.();return v;}
 let toastTimer;
 function toast(message,action){
  const notice=$('toast');
@@ -197,7 +197,7 @@ function showSignIn(){
  if(window.opsLoginMode)window.opsLoginMode(true);else $('login').elements.name.focus();
 }
 let bootGeneration=0;
-async function boot(){const generation=++bootGeneration;try{const s=await api('session');if(generation!==bootGeneration)return;if(location.hash==='#login'){if(s.user){await api('logout',{pushDevice:commPushId()});s.user=null;}history.replaceState(null,'',location.pathname+location.search);}setup=s.setup;user=s.user;window.applyMobileSettings?.(s.mobile_settings);if(!user)window.WorkAccess?.signOut();window.opsLoginMode?.();if(user){if($('toast').querySelector('button'))$('toast').hidden=true;const pref=await api('account/appearance');if(generation!==bootGeneration)return;window.appAppearance.set(pref.mode);$('appearanceMode').value=pref.mode;}lockRepository();if(!user){if(typeof stopPaging==='function')stopPaging();$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('sectionChooser').close();expandedAppointments.clear();$('requestsList').hidden=true;}updateSignedInUser();$('authTitle').textContent=setup?'Set up your store':'Welcome back';$('authHelp').textContent=setup?(s.local?'Create the administrator account. Then add your vehicles and employees.':'Open http://localhost:8080 on the server computer to create the first account.'):'Sign in to your operations workspace.';$('auth').hidden=!!user;$('app').hidden=!user;$('connection').textContent=user?'Connected to store':'Store server online';if(user){if(window.WorkAccess&&!window.WorkAccess.enter(s.work_access,true)){$('app').hidden=true;return;}$('settingsTab').hidden=false;$('serverUpdateButton').hidden=!user.admin;if(!user.admin)tab('day');if(can('view_schedule'))await refresh();else applyPermissions();if(generation!==bootGeneration)return;clearInterval(timer);timer=setInterval(()=>{if(can('view_schedule'))refresh().catch(()=>{});},10000);if(location.hash==='#settings'){if(window.opsPageAllowed&&!window.opsPageAllowed('settings')){history.replaceState(null,'',location.pathname+location.search);await chooseLanding();return;}tab('settings');if(can('check_updates'))settingsSection(2);history.replaceState(null,'',location.pathname+location.search);}else if(location.hash==='#comms'){history.replaceState(null,'',location.pathname+location.search);if(window.opsPageAllowed&&!window.opsPageAllowed('comms'))await chooseLanding();else await commOpen();}else await chooseLanding();}}catch(e){if(generation!==bootGeneration)return;$('connection').textContent='Server unavailable';$('offline').hidden=false;toast(e.message);}}
+async function boot(){const generation=++bootGeneration;try{const s=await api('session');if(generation!==bootGeneration)return;if(location.hash==='#login'){if(s.user){await api('logout',{pushDevice:commPushId()});s.user=null;}history.replaceState(null,'',location.pathname+location.search);}setup=s.setup;user=s.user;window.checkWebLoginVersion?.(s,()=>!hasUnfinishedWork());window.applyMobileSettings?.(s.mobile_settings);if(!user)window.WorkAccess?.signOut();window.opsLoginMode?.();if(user){if($('toast').querySelector('button'))$('toast').hidden=true;const pref=await api('account/appearance');if(generation!==bootGeneration)return;window.appAppearance.set(pref.mode);$('appearanceMode').value=pref.mode;}lockRepository();if(!user){if(typeof stopPaging==='function')stopPaging();$('paging').hidden=true;$('receipts').hidden=true;$('receiptHistory')?.setAttribute('hidden','');$('printPurpose')?.setAttribute('hidden','');setSectionHeader('Sign in','signin');$('sectionChooser').close();expandedAppointments.clear();$('requestsList').hidden=true;}updateSignedInUser();$('authTitle').textContent=setup?'Set up your store':'Welcome back';$('authHelp').textContent=setup?(s.local?'Create the administrator account. Then add your vehicles and employees.':'Open http://localhost:8080 on the server computer to create the first account.'):'Sign in to your operations workspace.';$('auth').hidden=!!user;$('app').hidden=!user;$('connection').textContent=user?'Connected to store':'Store server online';if(user){if(window.WorkAccess&&!window.WorkAccess.enter(s.work_access,true)){$('app').hidden=true;return;}$('settingsTab').hidden=false;$('serverUpdateButton').hidden=!user.admin;if(!user.admin)tab('day');if(can('view_schedule'))await refresh();else applyPermissions();if(generation!==bootGeneration)return;clearInterval(timer);timer=setInterval(()=>{if(can('view_schedule'))refresh().catch(()=>{});},10000);if(location.hash==='#settings'){if(window.opsPageAllowed&&!window.opsPageAllowed('settings')){history.replaceState(null,'',location.pathname+location.search);await chooseLanding();return;}tab('settings');if(can('check_updates'))settingsSection(2);history.replaceState(null,'',location.pathname+location.search);}else if(location.hash==='#comms'){history.replaceState(null,'',location.pathname+location.search);if(window.opsPageAllowed&&!window.opsPageAllowed('comms'))await chooseLanding();else await commOpen();}else await chooseLanding();}}catch(e){if(generation!==bootGeneration)return;$('connection').textContent='Server unavailable';$('offline').hidden=false;toast(e.message);}}
 async function refresh(){try{state=await api('state');user.can_create=state.permissions.can_create;user.see_requests=state.permissions.see_requests;user.grants=state.permissions.grants;user.ops_pages=state.permissions.ops_pages;renderRequests();$('connection').textContent='Connected · '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});$('offline').hidden=true;const value=$('filter').value;$('filter').innerHTML='<option value="">All vehicles</option>'+state.vehicles.map(v=>`<option>${esc(v)}</option>`).join('');$('filter').value=value;render();applyPermissions();checkUpdateNotice();$('vehicles').innerHTML=state.vehicles.map(v=>`<div class="listRow">${esc(v)}</div>`).join('')||'<p>No vehicles yet.</p>';renderUserList();}catch(e){if(e.details?.clock_required){$('connection').textContent='Connected · clock-in required';$('offline').hidden=true;}else if(e.message.includes('Schedule access required')){$('connection').textContent='Connected · schedule permission required';$('offline').hidden=true;toast('Ask an administrator to enable View schedule, search and filter in your employee permissions.');}else{$('connection').textContent='Disconnected';$('offline').hidden=false;}throw e;}}
 function filtered(){const q=can('show_search')?$('search').value.toLowerCase():'';return state.jobs.filter(j=>(!$('statusFilter').value||j.status===$('statusFilter').value)&&(!can('show_vehicle_filter')||!$('filter').value||j.vehicle===$('filter').value)&&(!q||Object.values(j).join(' ').toLowerCase().includes(q)));}
 function timeLabel(s){return new Date(s).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});}
@@ -587,10 +587,10 @@ function mountPrintBoard(root,request,active){
   const age=Math.max(0,Math.floor((Date.now()-Date.parse(o.created))/60000));
   const elapsed=age>=60?Math.floor(age/60)+'h '+age%60+'m':age+'m';
   const lines=o.items.map(i=>'<p><strong>'+i.quantity+' ×</strong> '+safe(i.name)+(i.returned?'<b class="pb-alert">'+i.returned+' returned</b>':'')+'</p>').join('');
-  const action=(step,name)=>'<button data-id="'+o.id+'" data-step="'+step+'">'+name+'</button>';
+  const action=(step,name)=>!canManage?'':'<button data-id="'+o.id+'" data-step="'+step+'">'+name+'</button>';
   if(o.web){
    const label=o.declined?'Declined':o.stage===3?'Picked up':o.stage?'Pay at pickup':'Unpaid · Review required';
-   return '<article><div class="pb-caption"><strong>#'+safe(o.id)+'</strong><span>Online · '+elapsed+'</span></div><b class="pb-alert">'+label+'</b>'+lines+'<div class="pb-actions"><button data-review="'+o.web+'">Order details</button>'+
+   return '<article><div class="pb-caption"><strong>#'+safe(o.id)+'</strong><span>Online · '+elapsed+'</span></div><b class="pb-alert">'+label+'</b>'+lines+'<div class="pb-actions">'+(canManage?'<button data-review="'+o.web+'">Order details</button>':'')+
     (o.declined?action(0,'Reopen'):o.stage===0?'':action(o.stage-1,o.stage===3?'Reopen':'Back')+(o.stage===1?action(2,'Mark ready'):o.stage===2?action(3,'Picked up'):''))
     +'</div></article>';
   }
@@ -598,9 +598,9 @@ function mountPrintBoard(root,request,active){
    (canceled?'<b class="pb-alert">Fully refunded · Do not print</b>':'')+'<div class="pb-actions">'+
    (canceled?(o.stage===3?'':action(3,'Dismiss refund')):((o.stage?action(o.stage-1,o.stage===3?'Reopen':'Back'):'')+(o.stage<3?action(o.stage+1,['Start printing','Mark ready','Complete'][o.stage]):'')))+'</div></article>';
  }
- let orders=[];
+ let orders=[],canManage=false;
  function render(){
-  const key=JSON.stringify([history,orders,Math.floor(Date.now()/60000)]);
+  const key=JSON.stringify([history,canManage,orders,Math.floor(Date.now()/60000)]);
   if(key===last)return;
   last=key;
   grid.innerHTML=(history?[3]:[0,1,2]).map(n=>{
@@ -615,7 +615,7 @@ function mountPrintBoard(root,request,active){
   const current=epoch;
   try{
    const data=await request('print-orders/detail',{request:o.web});
-   if(!active()||current!==epoch||review.open)return;
+   if(!active()||!canManage||current!==epoch||review.open)return;
    review.innerHTML='<button data-close>Close</button><h2>Pickup #'+safe(o.id)+'</h2><p>'+safe(data.name)+' · '+safe(data.phone)+'</p><p>'+safe(data.notes)+'</p>'+
     o.items.map(i=>'<p>'+i.quantity+' × '+safe(i.name)+'</p>').join('')+
     '<strong>Subtotal $'+(o.items.reduce((sum,i)=>sum+i.cents,0)/100).toFixed(2)+' before tax</strong><p>Payment is handled separately at the register. Confirm the design and price with the customer before printing.</p><div class="pb-actions" data-files></div>';
@@ -648,7 +648,7 @@ function mountPrintBoard(root,request,active){
   }catch{status.textContent='Could not open this order. Check your connection and try again.'}
  }
  grid.onclick=e=>{
-  const b=e.target.closest('button');if(!b||busy||!live)return;
+  const b=e.target.closest('button');if(!b||busy||!live||!canManage)return;
   if(b.dataset.review)return showOrder(orders.find(o=>o.web===Number(b.dataset.review)));
   const o=orders.find(o=>String(o.id)===b.dataset.id);
   if(!o)return;
@@ -663,32 +663,96 @@ function mountPrintBoard(root,request,active){
   }
   root.hidden=false;
   if(busy)return;
-  busy=true;const version=epoch;
+  if(window.posUpdateInstalling)return;
+  root.dataset.refreshing='1';busy=true;const version=epoch;
   get('[data-history]').disabled=true;
   if(change){grid.inert=true;notice='';status.textContent='Saving…'}
   try{
    if(change)try{await request('print-orders',change)}catch(err){notice='Check order status · '+err.message}
-   const pending=(await request('print-orders')).orders;
-   const data=history?(await request('print-orders?history=1')).orders:pending;
+   const current=await request('print-orders'),pending=current.orders;
+   const result=history?await request('print-orders?history=1'):current;
+   const data=result.orders;
    if(!active()||version!==epoch)return;
+   canManage=result.can_manage===true;
+   if(!canManage)review.close();
    const arrivals=pending.filter(o=>o.stage===0&&!previous?.has(o.id));
    if(previous&&arrivals.length){ding();notice='New order '+arrivals.map(o=>'#'+o.id).join(', ')}
    previous=new Set(pending.map(o=>o.id));
    orders=data;render();live=true;grid.inert=false;status.className='';
-   if(notice.startsWith('New order')&&!arrivals.length)notice='';status.textContent=(notice?notice+'   •   ':'')+pending.length+' open   •   Updated '+new Date().toLocaleTimeString();
+   if(notice.startsWith('New order')&&!arrivals.length)notice='';status.textContent=(canManage?'':'View only · ')+(notice?notice+'   •   ':'')+pending.length+' open   •   Updated '+new Date().toLocaleTimeString();
   }catch(err){
    live=false;grid.inert=true;status.className='pb-alert';
    if([401,403].includes(err.status)){review.close();grid.replaceChildren();last=''}
    status.textContent='Updates paused · '+err.message+' · Retrying…';
-  }finally{busy=false;get('[data-history]').disabled=false}
+  }finally{delete root.dataset.refreshing;busy=false;get('[data-history]').disabled=false}
  }
  new MutationObserver(()=>refresh()).observe(document.body,{attributes:true,attributeFilter:['data-section']});
  setInterval(()=>refresh(),5000);
  return refresh;
 }
+function startPrintManager(){
+ const login=document.querySelector('#pm-login'),form=login.querySelector('form');
+ const error=form.querySelector('[role=alert]'),board=document.querySelector('#printBoard');
+ const exit=document.querySelector('#pm-exit');
+ let active=false,closing=false;
+ function signedOut(message){
+  sessionStorage.removeItem('orderDisplay');
+  window.resetLoginUpdate();active=false;refresh();login.hidden=false;error.textContent=message;
+  login.append(exit);form.elements.password.focus();
+ }
+ async function request(path,data){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),path.endsWith('/exit')?3000:20000);
+  try{
+   const response=await fetch('/api/'+path,{
+    headers:{'X-Dispatch':'1','X-Print-Manager':'1','Content-Type':'application/json'},
+    method:data?'POST':'GET',body:JSON.stringify(data),signal:controller.signal,cache:'no-store'
+   });
+   const result=await response.json();
+   if(!response.ok){
+    const message=result.error||'Cannot reach Operations';
+    if(active&&[401,403].includes(response.status))signedOut(message);
+    throw Object.assign(new Error(message),{status:response.status});
+   }
+   return result;
+  }finally{clearTimeout(timer)}
+ }
+ const refresh=mountPrintBoard(board,request,()=>active);
+ board.querySelector('[data-full]').remove();
+ board.querySelector('h1').textContent='Print Shop Order Manager';
+ function openBoard(){
+  login.hidden=true;active=true;
+  board.querySelector('.pb-controls').append(exit);
+  refresh().then(()=>{
+   if(active&&!closing)window.checkLoginUpdate('orders','station',()=>active&&!closing,
+    ()=>!board.dataset.refreshing&&!board.querySelector('.pb-grid').inert);
+  });
+ }
+ // This flag only restores the view. Every poll requires the server session cookie.
+ if(sessionStorage.getItem('orderDisplay'))openBoard();
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const button=form.querySelector('button');
+  if(button.disabled||closing)return;
+  button.disabled=true;error.textContent='Connecting to Operations…';
+  try{
+   await request('login',{name:form.elements.name.value,password:form.elements.password.value,print_manager:true});
+   if(closing)return;
+   sessionStorage.setItem('orderDisplay','1');openBoard();
+  }catch(e){error.textContent=e.message}
+  finally{form.elements.password.value='';button.disabled=false}
+ };
+ exit.onclick=async()=>{
+  sessionStorage.removeItem('orderDisplay');
+  closing=true;active=false;refresh();exit.disabled=true;
+  try{await request('print-orders/exit',{})}catch{}
+  if(window.pywebview?.api?.exit_manager)window.pywebview.api.exit_manager();
+  else location.replace('/print-order-manager');
+ };
+}
+// End shared Print Shop display
 const orderScreen=document.createElement('section');
 orderScreen.id='printBoard';orderScreen.hidden=true;$('app').before(orderScreen);
-mountPrintBoard(orderScreen,api,()=>document.body.dataset.section==='printorders'&&can('manage_print_orders'));
+mountPrintBoard(orderScreen,api,()=>document.body.dataset.section==='printorders'&&(can('manage_print_orders')||can('view_print_orders')));
 $('printordersSection').onclick=()=>storeSection('printorders');
 const printPage=document.createElement('section');printPage.id='printPurpose';printPage.hidden=true;printPage.className='panel';printPage.innerHTML='<h1>Dashboard</h1><p>This page is being designed. Check back soon.</p>';$('app').before(printPage);
 const printMenu=document.createElement('button');printMenu.id='printSection';printMenu.type='button';printMenu.textContent='Dashboard';printMenu.onclick=()=>storeSection('print');menuDivider.before(printMenu);
@@ -2138,7 +2202,10 @@ async function workPunch(action) {
    data.position=await workPosition();
   }
   if (user!==signedIn || version!==workVersion || workPanel.hidden) return;
-  const recorded=await workApi(workQuick?'quick/punch':'punch',data);
+  const quick=workQuick;
+  const recorded=await window.clockPunchApproval(payload=>workApi(quick?'quick/punch':'punch',payload),data,
+   ()=>user===signedIn&&version===workVersion&&!workPanel.hidden&&quick===workQuick,workPosition);
+  if(!recorded)return;
   if(recorded.changes?.length&&user===signedIn&&version===workVersion){
    if(workQuick)clearTimeout(workQuickTimeout);
    await window.reviewCardChanges(recorded.changes,workQuick);
@@ -4828,7 +4895,8 @@ function workJobAssignmentBind(form,data){
     const data={action:'in'};
     if(state.require_location){status.textContent='Checking your location…';data.position=await position();}
     if(user!==person)return;
-    const recorded=await api('workforce/punch',data);
+    const recorded=await window.clockPunchApproval(payload=>api('workforce/punch',payload),data,()=>user===person&&dialog.open,position);
+    if(!recorded)return;
     if(recorded.changes?.length&&user===person)await window.reviewCardChanges(recorded.changes);
    }
    await resume(await api('account/work-access'));
@@ -4899,6 +4967,189 @@ window.reviewCardChanges=async function(changes,quick=false,clocked=true){
   if(!decision)return;
  }
 };
+
+// Shared by the PIN clock, staff time clock, and DESK / STORE OPS entry gate.
+window.clockPunchApproval=async function(send,data,current,locate){
+ let info;
+ try{return await send(data)}
+ catch(err){info=err.details?.approval;if(!info)throw err}
+ if(!current())return null;
+ const box=document.createElement('dialog');
+ box.className='workAccessDialog';
+ box.setAttribute('aria-labelledby','approvalHeading');
+ box.innerHTML='<form><h2 id="approvalHeading">Manager approval required</h2><p data-why></p><p data-help></p><label hidden>Four-digit approval code<input name="code" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label><p role="alert"></p><div class="workAccessActions"><button type="submit" class="primary">Request code</button><button type="button">Cancel</button></div></form>';
+ const form=box.querySelector('form'),input=form.elements.code,buttons=form.querySelectorAll('button');
+ const alert=box.querySelector('[role=alert]');
+ let busy=false,expires=0,recorded=null,deliveryTimer;
+ async function delivery(check){
+  if(!current()||!box.open||!info.active||info!==check)return;
+  try{
+   const {approval_status:status}=await send({action:'in',approval_action:'status'});
+   if(!box.open||info!==check||!current())return;
+   if(status==='accepted'){
+    box.querySelector('[data-help]').textContent='Text accepted by the messaging service. Ask your manager for the code.';
+    return;
+   }
+   if(!busy&&['failed','expired'].includes(status)){
+    show({...info,active:false},status==='failed'?'Text service did not confirm acceptance. Contact a manager or retry after one minute.':'Code expired. Request a new code.');
+    return;
+   }
+  }catch(err){if(err.status===401){box.close();return}}
+  if(box.open&&info===check)deliveryTimer=setTimeout(()=>delivery(check),3000);
+ }
+ function show(next,message=''){
+  info=next;alert.textContent=message;
+  clearTimeout(deliveryTimer);
+  if(info.active)deliveryTimer=setTimeout(()=>delivery(info),2000);
+  expires=Date.now()+info.remaining*1000;
+  box.querySelector('[data-why]').textContent=info.reason+'. The manager code is valid for '+info.minutes+' minute'+(info.minutes===1?'':'s')+'.';
+  box.querySelector('[data-help]').textContent=info.active?'Code requested. Ask a manager for the code and enter it below.':'Request a text to your designated managers before clocking in.';
+  input.value='';input.required=info.active;input.parentElement.hidden=!info.active;
+  buttons[0].textContent=info.active?'Verify & clock in':'Request code';
+  (info.active?input:buttons[0]).focus();
+ }
+ buttons[1].onclick=()=>box.close();
+ box.oncancel=e=>{if(busy)e.preventDefault()};
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(busy||!current())return;
+  busy=true;buttons.forEach(b=>b.disabled=true);
+  alert.textContent=info.active?'Verifying…':'Requesting code…';
+  try{
+   const payload={...data,approval_action:info.active?'verify':'request'};
+   if(info.active)payload.approval_code=input.value;
+   if(data.position)payload.position=await locate();
+   if(!current()||!box.open)return;
+   const result=await send(payload);
+   if(result.approval)show(result.approval);
+   else if(result.no_approval_needed){box.close();throw Error('Approval is no longer needed. Select Clock in again.')}
+   else{recorded=result;box.close()}
+  }catch(err){
+   if(err.details?.approval)show(err.details.approval,err.message);
+   else if(!box.open){recorded={error:err};}
+   else alert.textContent=err.message;
+  }finally{busy=false;buttons.forEach(b=>b.disabled=false)}
+ };
+ document.body.append(box);
+ const closed=new Promise(resolve=>box.addEventListener('close',resolve,{once:true}));
+ box.showModal();show(info);
+ const timer=setInterval(()=>{
+  if(!current()&&!busy)box.close();
+  else if(info.active&&!busy&&Date.now()>=expires)show({...info,active:false},'Code expired. Request a new code.');
+ },500);
+ await closed;clearInterval(timer);clearTimeout(deliveryTimer);box.remove();
+ if(recorded?.error)throw recorded.error;
+ return recorded;
+};
+
+// Browser tabs can stay open across a server upgrade. Compare the version seen
+// at initial boot with the version returned for the new authenticated session.
+(()=>{
+ let loaded=null,offered=null;
+ window.checkWebLoginVersion=(session,clean)=>{
+  if(!session.version)return;
+  loaded??=session.version;
+  if(!session.user){offered=null;return}
+  if(loaded===session.version||offered===session.version||window.pywebview?.api)return;
+  offered=session.version;
+  const name=session.user.name;
+  function offer(){
+   if(!user||user.name!==name||offered!==session.version||window.pywebview?.api)return;
+   if(document.hidden||document.querySelector('dialog[open]')||!clean()){setTimeout(offer,2000);return}
+   if(confirm('An updated version of this app is available from Operations. Reload now?')&&clean())location.reload();
+  }
+  setTimeout(offer,1200);
+ };
+})();
+// BEGIN DEVICE LOGIN UPDATE
+// A new login resets the check even when the same cashier returns on the same computer.
+(()=>{
+ let session=null;
+ window.resetLoginUpdate=()=>{session?.close?.();session=null};
+ window.checkLoginUpdate=(kind,name,valid,clean)=>{
+  if(session?.name===name&&session.kind===kind)return;
+  window.resetLoginUpdate();
+  const state=session={kind,name};
+  const title={desk:'DESK',office:'OFFICE',orders:'Print Shop Order Manager'}[kind];
+  const current=()=>session===state&&valid();
+  const hooks=kind==='office'?'officeUpdate':'opsUpdate';
+  let modal=null,installing=false,frozen=false,timer=null;
+  const prior={};
+  function hook(key,fn){if(!(key in prior))prior[key]=window[key];window[key]=fn}
+  function close(){
+   clearTimeout(timer);window.removeEventListener('pywebviewready',check);
+   modal?.close();modal?.remove();
+   for(const [key,value] of Object.entries(prior))window[key]=value;
+  }
+  state.close=close;
+  const safe=()=>current()&&clean()&&![...document.querySelectorAll('dialog[open]')].some(d=>d!==modal);
+  async function check(){
+   if(!current())return;
+   const native=window.pywebview?.api;
+   const checkVersion=native?.[kind+'_check_update'],restart=native?.[kind+'_restart_update'];
+   if(!checkVersion||!restart)return;
+   window.removeEventListener('pywebviewready',check);
+   if(state.checked)return;
+   state.checked=true;
+   if(kind!=='office')hook('opsUpdateSessionReady',current);
+   let offer;
+   try{
+    offer=await checkVersion();
+    if(!current())return;
+    if(offer?.error)throw Error(offer.error);
+   }catch(err){
+    if(current()){
+     state.checked=false;
+     timer=setTimeout(check,300000);
+    }
+    return;
+   }
+   if(!offer?.available&&!offer?.blocked)return;
+   function prompt(){
+    if(!current())return;
+    if(!safe()||document.hidden){timer=setTimeout(prompt,1500);return}
+    modal=document.createElement('dialog');modal.className='workAccessDialog';modal.id='deviceLoginUpdate';
+    modal.innerHTML='<h2>Application update</h2><p role="status"></p><div class="workAccessActions"><button type="button" class="primary">Update and restart</button><button type="button">Later</button></div>';
+    const status=modal.querySelector('p'),[update,later]=modal.querySelectorAll('button');
+    if(offer.blocked){
+     status.textContent='Ask an administrator to update the Operations server to '+offer.minimum_server+' before updating '+title+'.';
+     update.hidden=true;later.textContent='Close';
+    }else status.textContent=title+' '+offer.version+' is available. Update this device and restart the application?';
+    later.onclick=close;
+    modal.oncancel=e=>{e.preventDefault();if(!installing)close()};
+    document.body.append(modal);modal.showModal();
+    update.onclick=async()=>{
+     if(installing)return;
+     if(!safe()){status.textContent='Finish or save your work before updating.';return}
+     installing=true;update.disabled=later.disabled=true;
+     status.textContent='Preparing the update…';
+     function unfreeze(){
+      if(!frozen)return;
+      frozen=false;window.posUpdateInstalling=false;document.body.inert=false;modal.inert=false;
+     }
+     hook(hooks+'Freeze',()=>{
+      if(!installing||window.posUpdateInstalling||!modal.open||!safe())return false;
+      frozen=true;window.posUpdateInstalling=true;document.body.inert=true;modal.inert=true;
+      status.textContent='Downloading and verifying '+title+'…';return true;
+     });
+     hook(hooks+'CanRestart',()=>frozen&&modal.open&&safe());
+     hook(hooks+'Unfreeze',unfreeze);
+     try{
+      const result=await restart(offer.version);
+      if(!result?.ok)throw Error(result?.error||'Try again later.');
+     }catch(err){
+      unfreeze();installing=false;update.disabled=later.disabled=false;
+      status.textContent=title+' stayed open. '+err.message;
+     }
+    };
+   }
+   prompt();
+  }
+  window.addEventListener('pywebviewready',check,{once:true});
+  check();
+ };
+})();
+// END DEVICE LOGIN UPDATE
 
 // END WORK ACCESS
 // BEGIN PIN KEYPAD
@@ -5438,6 +5689,7 @@ onlineBlockoutDialog.addEventListener('click',async event=>{
   finally{checking=false;button.disabled=false;}
  }
  button.onclick=()=>check(false);
+ window.resetOpsLoginCheck=()=>{checkedUser=null;if(!installing)close()};
  function loginCheck(){
   if(!user){checkedUser=null;scheduled=false;if(!installing)close();return;}
   if(checkedUser===user.name||scheduled||!native()?.ops_check_update)return;

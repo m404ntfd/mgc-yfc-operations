@@ -66,6 +66,7 @@
   finally{checking=false;button.disabled=false;}
  }
  button.onclick=()=>check(false);
+ window.resetOpsLoginCheck=()=>{checkedUser=null;if(!installing)close()};
  function loginCheck(){
   if(!user){checkedUser=null;scheduled=false;if(!installing)close();return;}
   if(checkedUser===user.name||scheduled||!native()?.ops_check_update)return;

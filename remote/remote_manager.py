@@ -8,7 +8,7 @@ try:
 except ImportError:
     from client import Client
 NAME='MGC YFC Operations Remote Manager'
-VERSION='0.87.1'
+VERSION='0.88.0'
 CONFIG=Path(os.environ.get('APPDATA',Path.home()))/'ThriftMartDispatchRemoteManager'/'config.json'
 
 class App:
@@ -105,11 +105,30 @@ class App:
         name=self.username.get().strip();password=self.password.get();self.password.set('')
         def done(r):
             self.client=c;self.show_status(r)
+            if not self.local and getattr(sys,'frozen',False):
+                self.check_local_client(c)
             try:
                 if self.local:return
                 CONFIG.parent.mkdir(parents=True,exist_ok=True);CONFIG.write_text(json.dumps({'address':c.address,'username':name}))
             except OSError:self.status.set('Connected, but the server address could not be saved on this computer.')
         self.run(lambda:c.login(name,password),done)
+    def check_local_client(self,client):
+        # Only the standalone administrator client can use the local installer.
+        if (Path(sys.executable).parent/'server.py').exists():return
+        from desktop_startup import check_release,stage_installer,launch_installer
+        def ready():
+            return self.client is client and not self.update_receipt and not (self.flow or {}).get('active') and not self.root.grab_current()
+        def offer_update(offer):
+            if not offer or not ready():return
+            if not messagebox.askyesno(NAME,'Remote Manager '+offer['version']+' is available. Update and restart Remote Manager on this computer?',parent=self.root):return
+            def finish(staged):
+                if not ready():return
+                try:launch_installer(offer,CONFIG,*staged)
+                except Exception as exc:self.status.set(str(exc));return
+                self.root.quit()
+            if ready():self.run(lambda:stage_installer(offer,CONFIG),finish)
+        self.run(lambda:check_release('remote',VERSION),offer_update,quiet=True)
+
     def disconnect(self):
         if self.busy:return
         c=self.client;self.client=None;self.release=None;self.install.config(state='disabled');self.details.set('Not connected')

@@ -811,6 +811,20 @@ body.employeeWorkspace main>.bottomActions {display:none!important}
 #staffTextAlerts p:empty{display:none}
 #staffTextAlerts button{width:100%;margin-top:8px}
 #printBoard dialog{background:#1b2b42;color:white;max-width:min(540px,92vw);max-height:85vh;overflow:auto;overflow-wrap:anywhere;border:1px solid #56708d;border-radius:14px;padding:22px}#printBoard dialog p{color:white}#printBoard dialog h2{margin-top:12px}#printBoard dialog .pb-actions{margin-top:16px}#printBoard dialog::backdrop{background:#071328ad}
+body.print-manager{margin:0;padding:0;background:#101c30;color:white;max-width:none}
+.print-manager [hidden]{display:none!important}
+.print-manager #printBoard{min-height:100vh}
+#pm-login{display:grid;place-items:center;min-height:100vh;padding:24px;box-sizing:border-box}
+#pm-login form{width:min(100%,430px);padding:32px;box-sizing:border-box;border:1px solid #425875;border-radius:18px;background:#1b2b42;color:white}
+#pm-login small{color:#70dbf9;letter-spacing:2px;font-weight:800}
+#pm-login h1{color:white;margin:8px 0 22px;font-size:28px}
+#pm-login label{display:block;color:#dbeafa;margin-top:14px}
+#pm-login input{display:block;width:100%;margin-top:6px;background:#101c30;color:white;border:1px solid #6484a9;padding:12px;border-radius:8px}
+#pm-login [role=alert]{color:#ffcead}
+#pm-login form button{width:100%;background:#66e0ac;color:#10243a;font-weight:bold}
+.print-manager #pm-exit{background:#842d39;color:white;border:1px solid #e19199;min-width:84px}
+.print-manager #pm-login #pm-exit,.print-manager> #pm-exit{position:fixed;right:24px;top:24px}
+.print-manager #printBoard .pb-lane>p{color:#c3d5ec}
 /* BEGIN GLASS THEME */
 /* Readable report cards in every theme; printed pages remain white. */
 @media screen {

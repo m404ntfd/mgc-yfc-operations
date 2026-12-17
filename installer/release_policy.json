@@ -1,5 +1,5 @@
 {
-  "unsigned_version": "0.87.1",
+  "unsigned_version": "0.88.0",
   "authorized_on": "2026-12-17",
-  "reason": "Owner authorized this specific unsigned release on December 17, 2026 for Print Shop order alerts and pickup requests while Microsoft signing is pending. No online payments."
+  "reason": "Owner authorized only this unsigned v0.88.0 release on December 17, 2026 while Microsoft signing is pending."
 }

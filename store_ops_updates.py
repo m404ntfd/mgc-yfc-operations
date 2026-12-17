@@ -1,4 +1,4 @@
-"""Current-device STORE OPS updates with server compatibility and work guards."""
+"""Current-device STORE OPS and DESK updates with server compatibility and work guards."""
 import json
 import os
 import sys
@@ -25,14 +25,17 @@ def compatible(bridge,offer):
     current=server_version(bridge)
     return current,version(current)>=version(offer['minimum_server'])
 
-def check_update(bridge,current):
+def check_update(bridge,current,app='ops'):
     from desktop_startup import check_release
-    if not bridge._manual_update_lock.acquire(False):return {'error':'A STORE OPS update check or download is already in progress.'}
+    if not bridge._manual_update_lock.acquire(False):return {'error':'An application update check or download is already in progress.'}
     try:
         bridge._manual_offer=None
-        if not ready(bridge):raise ValueError('Sign in to the configured STORE OPS server first.')
-        offer=check_release('ops',current)
+        if not ready(bridge):raise ValueError('Sign in to the configured Operations server first.')
+        offer=check_release(app,current)
         if not ready(bridge):raise ValueError('Your session changed. Sign in and check again.')
+        if app=='pos':
+            bridge._manual_offer=offer
+            return dict(available=bool(offer),current=current,version=offer['version'] if offer else current)
         if not offer:
             server,allowed=compatible(bridge,{'minimum_server':MINIMUM_SERVER})
             return {'available':False,'current':current,'version':current,'server':server,'minimum_server':MINIMUM_SERVER,'blocked':not allowed}
@@ -42,25 +45,26 @@ def check_update(bridge,current):
     except Exception as error:return {'error':update_error_message(error)}
     finally:bridge._manual_update_lock.release()
 
-def restart_update(bridge,target):
+def restart_update(bridge,target,app='ops'):
     from desktop_startup import stage_installer,launch_installer
-    if not bridge._manual_update_lock.acquire(False):return {'error':'A STORE OPS update check or download is already in progress.'}
+    if not bridge._manual_update_lock.acquire(False):return {'error':'An application update check or download is already in progress.'}
     connected=False;frozen=False;launched=False;helper=None
     try:
         connected=bridge._connection_lock.acquire(False)
         if not connected:raise ValueError('Wait for the current connection operation to finish.')
-        if not ready(bridge):raise ValueError('Sign in to the configured STORE OPS server first.')
+        if not ready(bridge):raise ValueError('Sign in to the configured Operations server first.')
         offer=bridge._manual_offer
-        if not offer or target!=offer['version']:raise ValueError('Check for an update again.')
-        if not getattr(sys,'frozen',False):raise ValueError('Updating requires the installed Windows STORE OPS application.')
-        if not compatible(bridge,offer)[1]:raise ValueError('Ask an administrator to update the Operations server first.')
+        if not offer or offer['app']!=app or target!=offer['version']:raise ValueError('Check for an update again.')
+        if not getattr(sys,'frozen',False):raise ValueError('Updating requires the installed Windows application.')
+        if app=='ops' and not compatible(bridge,offer)[1]:raise ValueError('Ask an administrator to update the Operations server first.')
         bridge._manual_installing=True
         frozen=bridge._window.evaluate_js('window.opsUpdateFreeze?.() === true') is True
-        if not frozen:raise ValueError('Save or finish your current work before updating STORE OPS.')
+        if not frozen:raise ValueError('Save or finish your current work before updating the app.')
         settings=Path(os.environ.get('APPDATA',str(Path.home())))/'CoastYouthRetailStoreOps'/'settings.json'
+        if app=='pos':settings=bridge._store.path
         path,digest=stage_installer(offer,settings)
-        if not ready(bridge) or not compatible(bridge,offer)[1] or bridge._window.evaluate_js('window.opsUpdateCanRestart?.() === true') is not True:
-            raise ValueError('STORE OPS cannot restart safely. Save your work and check again.')
+        if not ready(bridge) or (app=='ops' and not compatible(bridge,offer)[1]) or bridge._window.evaluate_js('window.opsUpdateCanRestart?.() === true') is not True:
+            raise ValueError('The app cannot restart safely. Save your work and check again.')
         helper=launch_installer(offer,settings,path,digest)
         bridge._exiting=True;bridge._window.destroy();launched=True
         return {'ok':True}

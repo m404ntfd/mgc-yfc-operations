@@ -41,7 +41,7 @@ def claim_instance(app):
         import tkinter as tk
         from tkinter import messagebox
         root = tk.Tk();root.withdraw()
-        messagebox.showinfo(APPS[app][0], 'This application is already running. Return to its existing window to finish your work.', parent=root)
+        messagebox.showinfo('Print Shop Order Manager' if app=='print-orders' else APPS[app][0], 'This application is already running. Return to its existing window to finish your work.', parent=root)
         root.destroy()
         return False
     return True
@@ -114,6 +114,8 @@ def launch_installer(offer, settings, path, digest):
     shutil.copy2(exe, helper)
     meta = {'installer': str(path), 'sha256': digest, 'exe': str(exe), 'pid': os.getpid(),
             'version': offer['version'], 'settings': str(settings)}
+    if offer['app']=='ops' and '--print-orders' in sys.argv:
+        meta['print_orders']=True
     if offer['app'] == 'remote':
         meta['install_type'] = 'remote'
     manifest = path.parent / 'install.json'

@@ -11,11 +11,16 @@ with tempfile.TemporaryDirectory(prefix='retail-suite-') as folder:
  for path,body in [(server/'data/schedule.db',b'existing-timecards-and-reservations'),(server/'data/backup-settings.json',b'preserve-backup-settings'),(appdata/'MGCYFCPOS/settings.json',b'{"device":"existing-device","server":"http://existing-server","passcode":{"hash":"keep"}}'),(appdata/'CoastYouthRetailOffice/settings.json',b'{"device":"existing-office","server":"http://existing-server"}'),(appdata/'CoastYouthRetailStoreOps/settings.json',b'{"device":"existing-ops"}'),(appdata/'CoastYouthRetailStoreOps/connection.json',b'{"server":"http://existing-server"}')]:
   path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(body);sentinels.append((path,hashlib.sha256(body).hexdigest()))
  env={**os.environ,'APPDATA':str(appdata)}
- for selection in ('pos','office','server','custom'):
+ for selection in ('orders','pos','office','server','custom'):
   args=[str(setup),'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TYPE='+selection,'/SERVERDIR='+str(server),'/OFFICEDIR='+str(office),'/POSDIR='+str(desk),'/OPSDIR='+str(ops)]
-  if selection=='custom':args.append('/COMPONENTS=server,office,pos,ops')
+  if selection=='custom':args.append('/COMPONENTS=server,office,pos,ops,orders')
   result=subprocess.run(args,env=env,timeout=240)
   assert result.returncode in (0,3010),(selection,result.returncode)
+  if selection in ('orders','custom'):
+   assert (ops/'CoastYouth Retail STORE OPS.exe').is_file()
+   assert (ops/'print-order-manager.ico').read_bytes()==(root/'assets/print-order-manager.ico').read_bytes()
+  if selection=='orders':
+   assert not any(list(directory.glob('*.exe')) for directory in (server,office,desk))
   for path,digest in sentinels:assert hashlib.sha256(path.read_bytes()).hexdigest()==digest,(selection,path)
  for path in (server/'MGC YFC Operations Server.exe',office/'CoastYouth Retail OFFICE.exe',desk/'MGC YFC Point of Sale.exe',ops/'CoastYouth Retail STORE OPS.exe'):assert path.is_file(),path
  # Inspect the actual installed payload, including the generated uninstallers.

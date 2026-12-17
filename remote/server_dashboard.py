@@ -1,5 +1,6 @@
 """Native server dashboard. Signing out locks controls, never the server host."""
 import math
+import sys
 import queue
 import threading
 import time
@@ -372,7 +373,9 @@ class ServerDashboard(App):
             return status, client.request('admin/controller-session', activity=False)
         def done(result):
             self.client = client; self.apply_session(result[1]); self.close_login(); self.show_status(result[0])
-            self.root.after(0, self.refresh_connections)
+            if getattr(sys,'frozen',False) and not self.startup_version:
+                self.check(on_login=True)
+            else:self.root.after(0,self.refresh_connections)
         self.run(work, done)
 
     def apply_session(self, session):
@@ -522,13 +525,18 @@ class ServerDashboard(App):
         self.connections_previous.configure(state='normal' if self.connection_page else 'disabled')
         self.connections_next.configure(state='normal' if self.connection_page+1<pages else 'disabled')
 
-    def check(self):
+    def check(self,on_login=False):
         if not self.require(): return
         client = self.client; self.install.configure(state='disabled'); self.release = None
         def done(result):
             self.release = result['latest'] if result['available'] else None
             self.status.set('Version '+result['latest']+' available.' if self.release else 'Server is up to date: '+result['current'])
             self.notes.set(result['notes']); self.install.configure(state='normal' if self.release else 'disabled')
+            if on_login and self.client is client:
+                if self.release and self.visible and not self.session_expired():
+                    if messagebox.askyesno('Server update available','Operations server '+self.release+' is available. Open Updates to review it and coordinate a safe restart?',parent=self.root):
+                        self.select_page('Updates')
+                self.root.after(0,self.refresh_connections)
         self.run(lambda: client.request('update-check', {}), done)
 
     def load_backup_status(self):

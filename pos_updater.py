@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.request import Request,urlopen
 from desktop_connection import USER_AGENT
 from desktop_update_security import update_ssl_context
-VERSION='1.28.0'
+VERSION='1.29.0'
 REPO='m404ntfd/mgc-yfc-operations'
 def version(value):
  if not isinstance(value,str) or not re.fullmatch(r'\d+\.\d+\.\d+',value):raise ValueError('Invalid POS version.')
@@ -92,4 +92,6 @@ def apply_update(manifest_path):
   outcome['ok']=True
  except Exception as e:outcome['error']=str(e)
  result.write_text(json.dumps(outcome),encoding='utf-8')
- if exe.exists():subprocess.Popen([str(exe)],creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+ args=[str(exe)]
+ if meta.get('print_orders') is True:args.append('--print-orders')
+ if exe.exists():subprocess.Popen(args,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))

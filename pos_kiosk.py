@@ -61,7 +61,18 @@ class KioskBridge:
  def __init__(self,store,address,redeem=None):
   from pos_updater import PosUpdater
   self._updates=PosUpdater(self)
+  self._manual_update_lock=threading.Lock()
+  self._manual_offer=None
+  self._manual_installing=False
   self._store=store;self._address=address.rstrip('/');self._window=None;self._nonce=secrets.token_hex(32);self._exiting=False;self._exit_prompt_pending=False;self._lock=threading.RLock();self._redeem=redeem or self._redeem_remote
+  self._connection_lock=self._lock
+ def desk_check_update(self):
+  from store_ops_updates import check_update
+  from pos_updater import VERSION
+  return check_update(self,VERSION,'pos')
+ def desk_restart_update(self,target):
+  from store_ops_updates import restart_update
+  return restart_update(self,target,'pos')
  def _trusted(self):
   from urllib.parse import urlsplit
   url=self._window.get_current_url() if self._window else None

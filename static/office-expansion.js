@@ -26,7 +26,7 @@ officeCards.push({section:'accounts',title:'Employee cash advances',description:
  {section:'security',title:'Login security / unlock',description:'Review locked users and configure login attempt limits.',icon:'♙',action:'login-security',permission:'unlock_users'},
  {section:'timekeeping',title:'Labor & time reports',description:'Worked hours, breaks and time entries.',icon:'◷',action:'labor-reports',permission:'edit_time_cards'},
  {section:'timekeeping',title:'Print employee schedule',description:'Print staff shifts for a selected date range.',icon:'▦',action:'schedule-report',permission:'manage_staff_schedule'},
- {section:'timekeeping',title:'Scheduling settings',description:'Set the default planned break for new employee shifts.',icon:'◷',action:'schedule-settings',permission:'manage_staff_schedule'});
+ {section:'timekeeping',title:'Scheduling settings',description:'Set planned breaks and manager approval rules for clock-ins.',icon:'◷',action:'schedule-settings',permission:'manage_staff_schedule'});
 const originalOfficeAction=officeAction;
 officeAction=async function(action){
  if(!['cash-advance-report','report-center','labor-reports','schedule-report','login-security','schedule-settings'].includes(action))return originalOfficeAction(action);
@@ -38,6 +38,28 @@ officeAction=async function(action){
   try{let settings=await api('workforce/schedule-settings');
    root.innerHTML=`<h2>Scheduling settings</h2><form id="officeScheduleSettings"><label>Default planned break (minutes)<input name="default_break_minutes" type="number" min="0" max="240" step="1" required value="${settings.default_break_minutes}"></label><p>New shifts use this default. Managers can adjust each shift’s planned break. Existing shifts keep their saved break; older shifts use a 30-minute estimate.</p><p>This calculates scheduling estimates only. Actual clock punches, breaks, timecards and payroll are unchanged.</p><button type="submit">Save scheduling settings</button><p id="officeScheduleStatus" role="status"></p></form>`;
    const form=$('officeScheduleSettings');form.onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{settings=await api('workforce/schedule-settings',{revision:settings.revision,default_break_minutes:Number(form.elements.default_break_minutes.value)});changedForms.delete(form);$('officeScheduleStatus').textContent='Default break saved for new shifts.';}catch(error){$('officeScheduleStatus').textContent=error.message;}finally{button.disabled=false;}};
+   if(user.admin){
+    let policy=await api('workforce/clock-approval-settings');
+    if(!form.isConnected)return;
+    form.insertAdjacentHTML('afterend',`<form id="officeClockApproval"><h3>Clock-in approvals</h3>
+     <label><input type="checkbox" name="enabled" ${policy.enabled?'checked':''}> Require manager approval for early or unscheduled clock-ins</label>
+     <p>Uses the latest published schedule. An unpublished shift counts as unscheduled. Clock-outs and breaks are unaffected.</p>
+     <label>Minutes allowed before a shift<input name="early" type="number" required min="0" max="240" step="1" value="${policy.early}"></label>
+     <label>Code validity (minutes)<input name="valid" type="number" required min="1" max="120" step="1" value="${policy.valid}"></label>
+     <p>${policy.managers} eligible manager numbers · ${policy.ready?'Text service ready':'Verify Mobiz first'}</p>
+     <p>Select recipients in Employee profiles &amp; access → Work assignments. Choose at least two for coverage. Employees cannot approve themselves. If no manager is available, early and unscheduled punches will be blocked.</p>
+     <button type="submit">Save clock-in approvals</button><p role="status"></p></form>`);
+    const approval=$('officeClockApproval');
+    approval.onsubmit=async event=>{
+     event.preventDefault();const fields=approval.elements,status=approval.querySelector('[role=status]');
+     const button=approval.querySelector('button');button.disabled=true;
+     try{
+      policy=await api('workforce/clock-approval-settings',{revision:policy.revision,enabled:fields.enabled.checked,early:Number(fields.early.value),valid:Number(fields.valid.value)});
+      changedForms.delete(approval);status.textContent='Clock-in approvals saved.';
+     }catch(err){status.textContent=err.message}finally{button.disabled=false}
+    };
+   }
+
   }catch(error){root.textContent=error.message;}return;
  }
  if(action!=='login-security'){retailReportCenter(root,action==='cash-advance-report'?'cash-advances':action==='labor-reports'?'labor':action==='schedule-report'?'schedule':'sales');return;}

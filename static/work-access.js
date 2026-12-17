@@ -60,7 +60,8 @@
     const data={action:'in'};
     if(state.require_location){status.textContent='Checking your location…';data.position=await position();}
     if(user!==person)return;
-    const recorded=await api('workforce/punch',data);
+    const recorded=await window.clockPunchApproval(payload=>api('workforce/punch',payload),data,()=>user===person&&dialog.open,position);
+    if(!recorded)return;
     if(recorded.changes?.length&&user===person)await window.reviewCardChanges(recorded.changes);
    }
    await resume(await api('account/work-access'));
@@ -131,3 +132,186 @@ window.reviewCardChanges=async function(changes,quick=false,clocked=true){
   if(!decision)return;
  }
 };
+
+// Shared by the PIN clock, staff time clock, and DESK / STORE OPS entry gate.
+window.clockPunchApproval=async function(send,data,current,locate){
+ let info;
+ try{return await send(data)}
+ catch(err){info=err.details?.approval;if(!info)throw err}
+ if(!current())return null;
+ const box=document.createElement('dialog');
+ box.className='workAccessDialog';
+ box.setAttribute('aria-labelledby','approvalHeading');
+ box.innerHTML='<form><h2 id="approvalHeading">Manager approval required</h2><p data-why></p><p data-help></p><label hidden>Four-digit approval code<input name="code" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label><p role="alert"></p><div class="workAccessActions"><button type="submit" class="primary">Request code</button><button type="button">Cancel</button></div></form>';
+ const form=box.querySelector('form'),input=form.elements.code,buttons=form.querySelectorAll('button');
+ const alert=box.querySelector('[role=alert]');
+ let busy=false,expires=0,recorded=null,deliveryTimer;
+ async function delivery(check){
+  if(!current()||!box.open||!info.active||info!==check)return;
+  try{
+   const {approval_status:status}=await send({action:'in',approval_action:'status'});
+   if(!box.open||info!==check||!current())return;
+   if(status==='accepted'){
+    box.querySelector('[data-help]').textContent='Text accepted by the messaging service. Ask your manager for the code.';
+    return;
+   }
+   if(!busy&&['failed','expired'].includes(status)){
+    show({...info,active:false},status==='failed'?'Text service did not confirm acceptance. Contact a manager or retry after one minute.':'Code expired. Request a new code.');
+    return;
+   }
+  }catch(err){if(err.status===401){box.close();return}}
+  if(box.open&&info===check)deliveryTimer=setTimeout(()=>delivery(check),3000);
+ }
+ function show(next,message=''){
+  info=next;alert.textContent=message;
+  clearTimeout(deliveryTimer);
+  if(info.active)deliveryTimer=setTimeout(()=>delivery(info),2000);
+  expires=Date.now()+info.remaining*1000;
+  box.querySelector('[data-why]').textContent=info.reason+'. The manager code is valid for '+info.minutes+' minute'+(info.minutes===1?'':'s')+'.';
+  box.querySelector('[data-help]').textContent=info.active?'Code requested. Ask a manager for the code and enter it below.':'Request a text to your designated managers before clocking in.';
+  input.value='';input.required=info.active;input.parentElement.hidden=!info.active;
+  buttons[0].textContent=info.active?'Verify & clock in':'Request code';
+  (info.active?input:buttons[0]).focus();
+ }
+ buttons[1].onclick=()=>box.close();
+ box.oncancel=e=>{if(busy)e.preventDefault()};
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(busy||!current())return;
+  busy=true;buttons.forEach(b=>b.disabled=true);
+  alert.textContent=info.active?'Verifying…':'Requesting code…';
+  try{
+   const payload={...data,approval_action:info.active?'verify':'request'};
+   if(info.active)payload.approval_code=input.value;
+   if(data.position)payload.position=await locate();
+   if(!current()||!box.open)return;
+   const result=await send(payload);
+   if(result.approval)show(result.approval);
+   else if(result.no_approval_needed){box.close();throw Error('Approval is no longer needed. Select Clock in again.')}
+   else{recorded=result;box.close()}
+  }catch(err){
+   if(err.details?.approval)show(err.details.approval,err.message);
+   else if(!box.open){recorded={error:err};}
+   else alert.textContent=err.message;
+  }finally{busy=false;buttons.forEach(b=>b.disabled=false)}
+ };
+ document.body.append(box);
+ const closed=new Promise(resolve=>box.addEventListener('close',resolve,{once:true}));
+ box.showModal();show(info);
+ const timer=setInterval(()=>{
+  if(!current()&&!busy)box.close();
+  else if(info.active&&!busy&&Date.now()>=expires)show({...info,active:false},'Code expired. Request a new code.');
+ },500);
+ await closed;clearInterval(timer);clearTimeout(deliveryTimer);box.remove();
+ if(recorded?.error)throw recorded.error;
+ return recorded;
+};
+
+// Browser tabs can stay open across a server upgrade. Compare the version seen
+// at initial boot with the version returned for the new authenticated session.
+(()=>{
+ let loaded=null,offered=null;
+ window.checkWebLoginVersion=(session,clean)=>{
+  if(!session.version)return;
+  loaded??=session.version;
+  if(!session.user){offered=null;return}
+  if(loaded===session.version||offered===session.version||window.pywebview?.api)return;
+  offered=session.version;
+  const name=session.user.name;
+  function offer(){
+   if(!user||user.name!==name||offered!==session.version||window.pywebview?.api)return;
+   if(document.hidden||document.querySelector('dialog[open]')||!clean()){setTimeout(offer,2000);return}
+   if(confirm('An updated version of this app is available from Operations. Reload now?')&&clean())location.reload();
+  }
+  setTimeout(offer,1200);
+ };
+})();
+// BEGIN DEVICE LOGIN UPDATE
+// A new login resets the check even when the same cashier returns on the same computer.
+(()=>{
+ let session=null;
+ window.resetLoginUpdate=()=>{session?.close?.();session=null};
+ window.checkLoginUpdate=(kind,name,valid,clean)=>{
+  if(session?.name===name&&session.kind===kind)return;
+  window.resetLoginUpdate();
+  const state=session={kind,name};
+  const title={desk:'DESK',office:'OFFICE',orders:'Print Shop Order Manager'}[kind];
+  const current=()=>session===state&&valid();
+  const hooks=kind==='office'?'officeUpdate':'opsUpdate';
+  let modal=null,installing=false,frozen=false,timer=null;
+  const prior={};
+  function hook(key,fn){if(!(key in prior))prior[key]=window[key];window[key]=fn}
+  function close(){
+   clearTimeout(timer);window.removeEventListener('pywebviewready',check);
+   modal?.close();modal?.remove();
+   for(const [key,value] of Object.entries(prior))window[key]=value;
+  }
+  state.close=close;
+  const safe=()=>current()&&clean()&&![...document.querySelectorAll('dialog[open]')].some(d=>d!==modal);
+  async function check(){
+   if(!current())return;
+   const native=window.pywebview?.api;
+   const checkVersion=native?.[kind+'_check_update'],restart=native?.[kind+'_restart_update'];
+   if(!checkVersion||!restart)return;
+   window.removeEventListener('pywebviewready',check);
+   if(state.checked)return;
+   state.checked=true;
+   if(kind!=='office')hook('opsUpdateSessionReady',current);
+   let offer;
+   try{
+    offer=await checkVersion();
+    if(!current())return;
+    if(offer?.error)throw Error(offer.error);
+   }catch(err){
+    if(current()){
+     state.checked=false;
+     timer=setTimeout(check,300000);
+    }
+    return;
+   }
+   if(!offer?.available&&!offer?.blocked)return;
+   function prompt(){
+    if(!current())return;
+    if(!safe()||document.hidden){timer=setTimeout(prompt,1500);return}
+    modal=document.createElement('dialog');modal.className='workAccessDialog';modal.id='deviceLoginUpdate';
+    modal.innerHTML='<h2>Application update</h2><p role="status"></p><div class="workAccessActions"><button type="button" class="primary">Update and restart</button><button type="button">Later</button></div>';
+    const status=modal.querySelector('p'),[update,later]=modal.querySelectorAll('button');
+    if(offer.blocked){
+     status.textContent='Ask an administrator to update the Operations server to '+offer.minimum_server+' before updating '+title+'.';
+     update.hidden=true;later.textContent='Close';
+    }else status.textContent=title+' '+offer.version+' is available. Update this device and restart the application?';
+    later.onclick=close;
+    modal.oncancel=e=>{e.preventDefault();if(!installing)close()};
+    document.body.append(modal);modal.showModal();
+    update.onclick=async()=>{
+     if(installing)return;
+     if(!safe()){status.textContent='Finish or save your work before updating.';return}
+     installing=true;update.disabled=later.disabled=true;
+     status.textContent='Preparing the update…';
+     function unfreeze(){
+      if(!frozen)return;
+      frozen=false;window.posUpdateInstalling=false;document.body.inert=false;modal.inert=false;
+     }
+     hook(hooks+'Freeze',()=>{
+      if(!installing||window.posUpdateInstalling||!modal.open||!safe())return false;
+      frozen=true;window.posUpdateInstalling=true;document.body.inert=true;modal.inert=true;
+      status.textContent='Downloading and verifying '+title+'…';return true;
+     });
+     hook(hooks+'CanRestart',()=>frozen&&modal.open&&safe());
+     hook(hooks+'Unfreeze',unfreeze);
+     try{
+      const result=await restart(offer.version);
+      if(!result?.ok)throw Error(result?.error||'Try again later.');
+     }catch(err){
+      unfreeze();installing=false;update.disabled=later.disabled=false;
+      status.textContent=title+' stayed open. '+err.message;
+     }
+    };
+   }
+   prompt();
+  }
+  window.addEventListener('pywebviewready',check,{once:true});
+  check();
+ };
+})();
+// END DEVICE LOGIN UPDATE

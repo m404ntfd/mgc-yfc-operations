@@ -20,17 +20,19 @@ OutputBaseFilename=CoastYouth-Retail-Computer-Setup-v{#AppVersion}
 Name: "server"; Description: "Server computer"
 Name: "office"; Description: "Office computer"
 Name: "pos"; Description: "POS checkout computer"
+Name: "orders"; Description: "Print Shop Order Manager (order station)"
 Name: "custom"; Description: "Custom selection"; Flags: iscustom
 [Components]
 Name: "server"; Description: "Operations server and controller"; Types: server
 Name: "office"; Description: "CoastYouth Retail OFFICE"; Types: office
 Name: "pos"; Description: "CoastYouth Retail DESK"; Types: pos
+Name: "orders"; Description: "Print Shop Order Manager (full-screen orders only)"; Types: orders
 Name: "ops"; Description: "CoastYouth Retail STORE OPS (all web operations)"; Types: office
 [Files]
 Source: "..\dist\MGC-YFC-Operations-Setup-v{#AppVersion}.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
-Source: "..\dist\CoastYouth-Retail-OFFICE-Setup-v1.24.0.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
-Source: "..\dist\MGC-YFC-POS-Setup-v1.28.0.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
-Source: "..\dist\CoastYouth-Retail-STORE-OPS-Setup-v1.11.0.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "..\dist\CoastYouth-Retail-OFFICE-Setup-v1.25.0.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "..\dist\MGC-YFC-POS-Setup-v1.29.0.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "..\dist\CoastYouth-Retail-STORE-OPS-Setup-v1.12.0.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 Source: "..\dist\CoastYouth Retail Computer Registration.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 [Code]
 var NamePage: TInputQueryWizardPage;
@@ -143,9 +145,14 @@ var Code: Integer; Params, Apps, Role, DefaultServer: String;
 begin
  if CurStep <> ssPostInstall then Exit;
  if WizardIsComponentSelected('server') then RunInstaller('Operations server and controller', 'MGC-YFC-Operations-Setup-v{#AppVersion}.exe', '/NORESTART /TYPE=both', 'SERVERDIR');
- if WizardIsComponentSelected('office') then RunInstaller('CoastYouth Retail OFFICE', 'CoastYouth-Retail-OFFICE-Setup-v1.24.0.exe', '/NORESTART /FROMCOMPUTERSETUP=1', 'OFFICEDIR');
- if WizardIsComponentSelected('pos') then RunInstaller('CoastYouth Retail DESK', 'MGC-YFC-POS-Setup-v1.28.0.exe', '/NORESTART /FROMCOMPUTERSETUP=1', 'POSDIR');
- if WizardIsComponentSelected('ops') then RunInstaller('CoastYouth Retail STORE OPS', 'CoastYouth-Retail-STORE-OPS-Setup-v1.11.0.exe', '/NORESTART /FROMCOMPUTERSETUP=1', 'OPSDIR');
+ if WizardIsComponentSelected('office') then RunInstaller('CoastYouth Retail OFFICE', 'CoastYouth-Retail-OFFICE-Setup-v1.25.0.exe', '/NORESTART /FROMCOMPUTERSETUP=1', 'OFFICEDIR');
+ if WizardIsComponentSelected('pos') then RunInstaller('CoastYouth Retail DESK', 'MGC-YFC-POS-Setup-v1.29.0.exe', '/NORESTART /FROMCOMPUTERSETUP=1', 'POSDIR');
+ if WizardIsComponentSelected('ops') or WizardIsComponentSelected('orders') then begin
+  Params := '/NORESTART /FROMCOMPUTERSETUP=1';
+  if WizardIsComponentSelected('ops') then Params := Params + ' /SHOWOPS=1';
+  if WizardIsComponentSelected('orders') then Params := Params + ' /SHOWORDERS=1';
+  RunInstaller('CoastYouth Retail STORE OPS', 'CoastYouth-Retail-STORE-OPS-Setup-v1.12.0.exe', Params, 'OPSDIR');
+ end;
  if (NamePage.Values[0] <> '') and (CompareText(NamePage.Values[0], CurrentComputerName) <> 0) then begin
   Params := '-NoProfile -Command "try { Rename-Computer -NewName ''' + NamePage.Values[0] + ''' -Force -ErrorAction Stop; exit 0 } catch { exit 1 }"';
   if not ShellExec('runas', ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, Code) then
@@ -165,7 +172,7 @@ begin
    if Apps <> '' then Apps := Apps + ',';
    Apps := Apps + 'pos'; Role := 'pos';
   end;
-  if WizardIsComponentSelected('ops') then begin
+  if WizardIsComponentSelected('ops') or WizardIsComponentSelected('orders') then begin
    if Apps <> '' then Apps := Apps + ',';
    Apps := Apps + 'ops';
   end;

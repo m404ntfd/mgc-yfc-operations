@@ -153,7 +153,8 @@ async function api(path,data,options={}){
  try{
   const r=await window.ConnectionStatus.request(path,{method:data?'POST':'GET',headers:{'X-Dispatch-Connection':connectionId,'X-Dispatch-Application':officeMode?'office':'pos',...(data?{'Content-Type':'application/json','X-Dispatch':'1'}:{})},body:data?JSON.stringify(data):undefined,signal:options.signal||AbortSignal.timeout(20000)});
   const value=await r.json();if(!window.deskConnectionMonitor)$('connection').textContent='Connected to Operations';
-  if(!r.ok){if(value.clock_required)window.WorkAccess?.enter(value.work_access);if(r.status===401){window.WorkAccess?.signOut();$('cashAdvanceDialog')?.close();$('creditDialog')?.close();user=null;$('posRoot').hidden=true;$('auth').hidden=false;$('cashier').textContent='';}throw Object.assign(Error(value.error||'Request failed'),{status:r.status});}
+  if(!r.ok){if(value.clock_required)window.WorkAccess?.enter(value.work_access);if(r.status===401){window.WorkAccess?.signOut();$('cashAdvanceDialog')?.close();$('creditDialog')?.close();user=null;$('posRoot').hidden=true;$('auth').hidden=false;$('cashier').textContent='';}throw Object.assign(Error(value.error||'Request failed'),{status:r.status,details:value});}
+  if(['login','pos-pin-login','logout'].includes(path))window.resetLoginUpdate?.();
   if(mutation&&form&&stamp===snapshot(form))changedForms.delete(form);
   return value;
  }catch(e){if(!e.status&&!window.deskConnectionMonitor)$('connection').textContent='Connection interrupted';throw e;}
@@ -163,13 +164,16 @@ let bootGeneration=0;
 async function boot(){
  const generation=++bootGeneration;
  try{
-  const s=await api('session');if(generation!==bootGeneration)return;user=s.user;if(!user)window.WorkAccess?.signOut();
+  const s=await api('session');if(generation!==bootGeneration)return;user=s.user;window.checkWebLoginVersion?.(s,()=>!unfinished()&&!posCurrent);if(!user)window.WorkAccess?.signOut();
   $('auth').hidden=!!user;$('posRoot').hidden=!user;$('signOut').hidden=!user;$('cashier').textContent=user?.name||'';
   if(s.setup){$('authError').textContent='Set up the Operations server first, then sign in here.';return;}
   if(!user)return;
   await loadRetailTheme();
   if(generation!==bootGeneration)return;
   if(officeMode?!['remove_time_cards','approve_time_cards','view_customer_surveys','view_website_activity','view_all_receipts','view_cash_advances','manage_pos','manage_store_credit','view_pos_sales','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users','reset_passwords','rename_users','approve_pos_adjustments','transfer_pos_sales','refund_pos_sales','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests','manage_staff_schedule','backup_settings','create_backups','check_updates','configure_updates','install_updates','view_audit','manage_vehicles'].some(can):!can('use_pos')){$('posRoot').hidden=true;$('auth').hidden=false;$('authError').textContent=officeMode?'OFFICE requires retail, accounting, staff management, or reporting permission.':'Ask an administrator to grant Point of Sale access to your role.';return;}
+  const account=user.name;
+  window.checkLoginUpdate?.(officeMode?'office':'desk',account,()=>user?.name===account,
+   ()=>!$('posRoot').hidden&&!unfinished()&&(officeMode||(!posCurrent&&!kioskBusy))&&!flowMandatory);
   if(window.WorkAccess&&!window.WorkAccess.enter(s.work_access,true)){$('posRoot').hidden=true;return;}
   $('navSetup').hidden=true;$('posSetupShortcut').hidden=true;
   for(const [id,allowed]of [['linkClock',true],['linkReservations',can('view_schedule')],['linkPaging',can('send_pages')]]){$(id).setAttribute('aria-disabled',String(!allowed));$(id).tabIndex=allowed?0:-1;}
@@ -1049,7 +1053,7 @@ officeCards.push({section:'accounts',title:'Employee cash advances',description:
  {section:'security',title:'Login security / unlock',description:'Review locked users and configure login attempt limits.',icon:'♙',action:'login-security',permission:'unlock_users'},
  {section:'timekeeping',title:'Labor & time reports',description:'Worked hours, breaks and time entries.',icon:'◷',action:'labor-reports',permission:'edit_time_cards'},
  {section:'timekeeping',title:'Print employee schedule',description:'Print staff shifts for a selected date range.',icon:'▦',action:'schedule-report',permission:'manage_staff_schedule'},
- {section:'timekeeping',title:'Scheduling settings',description:'Set the default planned break for new employee shifts.',icon:'◷',action:'schedule-settings',permission:'manage_staff_schedule'});
+ {section:'timekeeping',title:'Scheduling settings',description:'Set planned breaks and manager approval rules for clock-ins.',icon:'◷',action:'schedule-settings',permission:'manage_staff_schedule'});
 const originalOfficeAction=officeAction;
 officeAction=async function(action){
  if(!['cash-advance-report','report-center','labor-reports','schedule-report','login-security','schedule-settings'].includes(action))return originalOfficeAction(action);
@@ -1061,6 +1065,28 @@ officeAction=async function(action){
   try{let settings=await api('workforce/schedule-settings');
    root.innerHTML=`<h2>Scheduling settings</h2><form id="officeScheduleSettings"><label>Default planned break (minutes)<input name="default_break_minutes" type="number" min="0" max="240" step="1" required value="${settings.default_break_minutes}"></label><p>New shifts use this default. Managers can adjust each shift’s planned break. Existing shifts keep their saved break; older shifts use a 30-minute estimate.</p><p>This calculates scheduling estimates only. Actual clock punches, breaks, timecards and payroll are unchanged.</p><button type="submit">Save scheduling settings</button><p id="officeScheduleStatus" role="status"></p></form>`;
    const form=$('officeScheduleSettings');form.onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{settings=await api('workforce/schedule-settings',{revision:settings.revision,default_break_minutes:Number(form.elements.default_break_minutes.value)});changedForms.delete(form);$('officeScheduleStatus').textContent='Default break saved for new shifts.';}catch(error){$('officeScheduleStatus').textContent=error.message;}finally{button.disabled=false;}};
+   if(user.admin){
+    let policy=await api('workforce/clock-approval-settings');
+    if(!form.isConnected)return;
+    form.insertAdjacentHTML('afterend',`<form id="officeClockApproval"><h3>Clock-in approvals</h3>
+     <label><input type="checkbox" name="enabled" ${policy.enabled?'checked':''}> Require manager approval for early or unscheduled clock-ins</label>
+     <p>Uses the latest published schedule. An unpublished shift counts as unscheduled. Clock-outs and breaks are unaffected.</p>
+     <label>Minutes allowed before a shift<input name="early" type="number" required min="0" max="240" step="1" value="${policy.early}"></label>
+     <label>Code validity (minutes)<input name="valid" type="number" required min="1" max="120" step="1" value="${policy.valid}"></label>
+     <p>${policy.managers} eligible manager numbers · ${policy.ready?'Text service ready':'Verify Mobiz first'}</p>
+     <p>Select recipients in Employee profiles &amp; access → Work assignments. Choose at least two for coverage. Employees cannot approve themselves. If no manager is available, early and unscheduled punches will be blocked.</p>
+     <button type="submit">Save clock-in approvals</button><p role="status"></p></form>`);
+    const approval=$('officeClockApproval');
+    approval.onsubmit=async event=>{
+     event.preventDefault();const fields=approval.elements,status=approval.querySelector('[role=status]');
+     const button=approval.querySelector('button');button.disabled=true;
+     try{
+      policy=await api('workforce/clock-approval-settings',{revision:policy.revision,enabled:fields.enabled.checked,early:Number(fields.early.value),valid:Number(fields.valid.value)});
+      changedForms.delete(approval);status.textContent='Clock-in approvals saved.';
+     }catch(err){status.textContent=err.message}finally{button.disabled=false}
+    };
+   }
+
   }catch(error){root.textContent=error.message;}return;
  }
  if(action!=='login-security'){retailReportCenter(root,action==='cash-advance-report'?'cash-advances':action==='labor-reports'?'labor':action==='schedule-report'?'schedule':'sales');return;}
@@ -1824,7 +1850,7 @@ async function givingOpen(){
 // BEGIN OFFICE STATUS BAR
 // Compact OFFICE application information; no extra server requests.
 if (officeMode) (() => {
- const webVersion = '0.87.1'; // replaced by prepare_web_assets.py
+ const webVersion = '0.88.0'; // replaced by prepare_web_assets.py
  const style = document.createElement('style');
  style.textContent = `
  .retailOffice{--office-status-height:26px}
@@ -2439,10 +2465,23 @@ async function officeEmployeeSettings(view,show,note,alive,editor,actions){
      editor(form,async()=>{data=await api('admin/ops-start',{name:person.name,section:form.elements.section.value,allow_choice:form.elements.allow_choice.checked,revision:data.revision});},'STORE OPS starting page saved. Applies at the next sign-in.');
     }else if(key==='work'){
     const data=await api('workforce/assignment?name='+encodeURIComponent(person.name));if(!current())return;const a=data.assignment;
-    pane.innerHTML=formMarkup('officeEmployeeWork','Work assignments',`${workJobAssignmentFields(data)}<fieldset><legend>Assigned work sites</legend>${data.sites.map(site=>`<label class="opsCheck"><input type="checkbox" name="site_${site.id}" data-employee-site="${site.id}" ${a.sites.includes(site.id)?'checked':''}> ${esc(site.name)}</label>`).join('')||'<p>No work sites have been configured.</p>'}</fieldset><label>Primary work site<select name="primary_site"><option value="">No primary site</option>${data.sites.map(site=>`<option value="${site.id}">${esc(site.name)}</option>`).join('')}</select></label><label class="opsCheck"><input name="require_location" type="checkbox" ${a.require_location?'checked':''}> Require location checks when clocking in and out</label><p class="opsHint">Choose a primary job and site from the assignments above. Existing shifts, punches and timecards are preserved.</p><button type="button" data-employee-manage-jobs>Manage job choices</button>`,'Save assignments');
+    pane.innerHTML=formMarkup('officeEmployeeWork','Work assignments',`${workJobAssignmentFields(data)}<fieldset><legend>Assigned work sites</legend>${data.sites.map(site=>`<label class="opsCheck"><input type="checkbox" name="site_${site.id}" data-employee-site="${site.id}" ${a.sites.includes(site.id)?'checked':''}> ${esc(site.name)}</label>`).join('')||'<p>No work sites have been configured.</p>'}</fieldset><label>Primary work site<select name="primary_site"><option value="">No primary site</option>${data.sites.map(site=>`<option value="${site.id}">${esc(site.name)}</option>`).join('')}</select></label><fieldset><legend>Schedule and time clock</legend>
+    <label class="opsCheck"><input name="show_on_schedule" type="checkbox" ${a.show_on_schedule!==false?'checked':''}> Show on employee schedule</label>
+    <p class="opsHint">Hiding an employee keeps their existing shifts, timecards and payroll history.</p>
+    ${'skip_approval' in a?`<label class="opsCheck"><input name="skip_approval" type="checkbox" ${a.skip_approval?'checked':''}> Allow clock-in without a manager code</label>
+    <p class="opsHint">Allows early and unscheduled clock-ins. Required location checks still apply.</p>`:''}<label class="opsCheck"><input name="require_location" type="checkbox" ${a.require_location?'checked':''}> Require location checks when clocking in and out</label></fieldset>
+    ${'approval_manager' in a?`<label class="opsCheck"><input name="approval_manager" type="checkbox" ${a.approval_manager?'checked':''} ${a.approval_eligible?'':'disabled'}> Receive manager clock-in approval codes by text</label><p class="opsHint">${a.approval_eligible?'Texts go to the current profile mobile number. Re-enable after changing it.':'Requires a valid phone number and administrator, schedule management or time card approval access.'}</p>`:''}<p class="opsHint">Choose a primary job and site from the assignments above. Existing shifts, punches and timecards are preserved.</p><button type="button" data-employee-manage-jobs>Manage job choices</button>`,'Save assignments');
     const form=pane.querySelector('form');form.elements.primary_site.value=a.primary_site??'';const jobs=()=>workSelectedJobs(form);workJobAssignmentBind(form,data);
     form.querySelector('[data-employee-manage-jobs]').onclick=()=>{if(clean())officeAction('ops-jobs');};
-    editor(form,async()=>{await api('workforce/assignment',{name:person.name,job_catalog:true,jobs:jobs(),primary_job:form.elements.primary_job.value,sites:[...form.querySelectorAll('[data-employee-site]:checked')].map(e=>Number(e.dataset.employeeSite)),primary_site:form.elements.primary_site.value?Number(form.elements.primary_site.value):null,require_location:form.elements.require_location.checked});},'Work assignments saved.');
+    editor(form,async()=>{
+      const changes={};
+      for(const key of ['show_on_schedule','skip_approval','approval_manager']){
+       const field=form.elements[key];
+       if(field&&field.checked!==a[key])changes[key]=field.checked;
+      }
+      await api('workforce/assignment',{name:person.name,job_catalog:true,jobs:jobs(),primary_job:form.elements.primary_job.value,sites:[...form.querySelectorAll('[data-employee-site]:checked')].map(e=>Number(e.dataset.employeeSite)),primary_site:form.elements.primary_site.value?Number(form.elements.primary_site.value):null,require_location:form.elements.require_location.checked,...changes});
+      Object.assign(a,changes);
+    },'Work assignments saved.');
    }else if(key==='security'){
     pane.innerHTML=formMarkup('officeEmployeePassword','Reset password',field('password','New password or 4-digit passcode','','password','required minlength="4" maxlength="256" autocomplete="new-password"')+field('confirm','Confirm password','','password','required minlength="4" maxlength="256" autocomplete="new-password"')+'<p class="opsHint">Use 8–256 characters, or exactly four digits. The employee will need to sign in again.</p>','Save password')+formMarkup('officeEmployeePin','Staff PIN - Time Clock, DESK & STORE OPS',field('pin','New PIN (4 digits)','','password','required pattern="[0-9]{4}" minlength="4" maxlength="4" inputmode="numeric" autocomplete="new-password"')+'<p class="opsHint">The PIN is shared with Time Clock, DESK and STORE OPS. Existing PINs are never displayed.</p>','Save PIN')+'<div class="opsFormBody"><button type="button" data-clear-employee-pin>Clear existing PIN</button><p data-pin-status role="status"></p></div>';
     const password=pane.querySelector('#officeEmployeePassword'),pin=pane.querySelector('#officeEmployeePin');
@@ -2494,7 +2533,7 @@ async function officeRolesSettings(view,show,note,alive,editor,actions){
   root.querySelector('[data-role-pages]').innerHTML=Object.entries(data.ops_pages).map(([key,label])=>{const locked=!user.admin&&!data.grantable_pages.includes(key);return `<label class="opsCheck"><input type="checkbox" name="ops_page_${esc(key)}" data-ops-page="${esc(key)}" ${(role?.ops_pages||data.grantable_pages).includes(key)?'checked':''} ${locked?'disabled':''}> ${esc(label)}${locked?' (administrator-controlled)':''}</label>`;}).join('');
   if(data.ops_pages.printorders && data.permissions.manage_print_orders){
    const note=document.createElement('small');
-   note.textContent='For the Print Shop board, select both Print Shop orders here and Manage Print Shop order board in permissions.';
+   note.textContent='Select Print Shop orders here and choose View Print Shop orders for read-only access or Manage Print Shop order board for full access. Clearing the page hides it for both permissions.';
    root.querySelector('[data-role-pages]').append(note);
   }
   name.disabled=!!role?.builtin;
@@ -3862,7 +3901,8 @@ if(!officeMode){
     const data={action:'in'};
     if(state.require_location){status.textContent='Checking your location…';data.position=await position();}
     if(user!==person)return;
-    const recorded=await api('workforce/punch',data);
+    const recorded=await window.clockPunchApproval(payload=>api('workforce/punch',payload),data,()=>user===person&&dialog.open,position);
+    if(!recorded)return;
     if(recorded.changes?.length&&user===person)await window.reviewCardChanges(recorded.changes);
    }
    await resume(await api('account/work-access'));
@@ -3933,6 +3973,189 @@ window.reviewCardChanges=async function(changes,quick=false,clocked=true){
   if(!decision)return;
  }
 };
+
+// Shared by the PIN clock, staff time clock, and DESK / STORE OPS entry gate.
+window.clockPunchApproval=async function(send,data,current,locate){
+ let info;
+ try{return await send(data)}
+ catch(err){info=err.details?.approval;if(!info)throw err}
+ if(!current())return null;
+ const box=document.createElement('dialog');
+ box.className='workAccessDialog';
+ box.setAttribute('aria-labelledby','approvalHeading');
+ box.innerHTML='<form><h2 id="approvalHeading">Manager approval required</h2><p data-why></p><p data-help></p><label hidden>Four-digit approval code<input name="code" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label><p role="alert"></p><div class="workAccessActions"><button type="submit" class="primary">Request code</button><button type="button">Cancel</button></div></form>';
+ const form=box.querySelector('form'),input=form.elements.code,buttons=form.querySelectorAll('button');
+ const alert=box.querySelector('[role=alert]');
+ let busy=false,expires=0,recorded=null,deliveryTimer;
+ async function delivery(check){
+  if(!current()||!box.open||!info.active||info!==check)return;
+  try{
+   const {approval_status:status}=await send({action:'in',approval_action:'status'});
+   if(!box.open||info!==check||!current())return;
+   if(status==='accepted'){
+    box.querySelector('[data-help]').textContent='Text accepted by the messaging service. Ask your manager for the code.';
+    return;
+   }
+   if(!busy&&['failed','expired'].includes(status)){
+    show({...info,active:false},status==='failed'?'Text service did not confirm acceptance. Contact a manager or retry after one minute.':'Code expired. Request a new code.');
+    return;
+   }
+  }catch(err){if(err.status===401){box.close();return}}
+  if(box.open&&info===check)deliveryTimer=setTimeout(()=>delivery(check),3000);
+ }
+ function show(next,message=''){
+  info=next;alert.textContent=message;
+  clearTimeout(deliveryTimer);
+  if(info.active)deliveryTimer=setTimeout(()=>delivery(info),2000);
+  expires=Date.now()+info.remaining*1000;
+  box.querySelector('[data-why]').textContent=info.reason+'. The manager code is valid for '+info.minutes+' minute'+(info.minutes===1?'':'s')+'.';
+  box.querySelector('[data-help]').textContent=info.active?'Code requested. Ask a manager for the code and enter it below.':'Request a text to your designated managers before clocking in.';
+  input.value='';input.required=info.active;input.parentElement.hidden=!info.active;
+  buttons[0].textContent=info.active?'Verify & clock in':'Request code';
+  (info.active?input:buttons[0]).focus();
+ }
+ buttons[1].onclick=()=>box.close();
+ box.oncancel=e=>{if(busy)e.preventDefault()};
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(busy||!current())return;
+  busy=true;buttons.forEach(b=>b.disabled=true);
+  alert.textContent=info.active?'Verifying…':'Requesting code…';
+  try{
+   const payload={...data,approval_action:info.active?'verify':'request'};
+   if(info.active)payload.approval_code=input.value;
+   if(data.position)payload.position=await locate();
+   if(!current()||!box.open)return;
+   const result=await send(payload);
+   if(result.approval)show(result.approval);
+   else if(result.no_approval_needed){box.close();throw Error('Approval is no longer needed. Select Clock in again.')}
+   else{recorded=result;box.close()}
+  }catch(err){
+   if(err.details?.approval)show(err.details.approval,err.message);
+   else if(!box.open){recorded={error:err};}
+   else alert.textContent=err.message;
+  }finally{busy=false;buttons.forEach(b=>b.disabled=false)}
+ };
+ document.body.append(box);
+ const closed=new Promise(resolve=>box.addEventListener('close',resolve,{once:true}));
+ box.showModal();show(info);
+ const timer=setInterval(()=>{
+  if(!current()&&!busy)box.close();
+  else if(info.active&&!busy&&Date.now()>=expires)show({...info,active:false},'Code expired. Request a new code.');
+ },500);
+ await closed;clearInterval(timer);clearTimeout(deliveryTimer);box.remove();
+ if(recorded?.error)throw recorded.error;
+ return recorded;
+};
+
+// Browser tabs can stay open across a server upgrade. Compare the version seen
+// at initial boot with the version returned for the new authenticated session.
+(()=>{
+ let loaded=null,offered=null;
+ window.checkWebLoginVersion=(session,clean)=>{
+  if(!session.version)return;
+  loaded??=session.version;
+  if(!session.user){offered=null;return}
+  if(loaded===session.version||offered===session.version||window.pywebview?.api)return;
+  offered=session.version;
+  const name=session.user.name;
+  function offer(){
+   if(!user||user.name!==name||offered!==session.version||window.pywebview?.api)return;
+   if(document.hidden||document.querySelector('dialog[open]')||!clean()){setTimeout(offer,2000);return}
+   if(confirm('An updated version of this app is available from Operations. Reload now?')&&clean())location.reload();
+  }
+  setTimeout(offer,1200);
+ };
+})();
+// BEGIN DEVICE LOGIN UPDATE
+// A new login resets the check even when the same cashier returns on the same computer.
+(()=>{
+ let session=null;
+ window.resetLoginUpdate=()=>{session?.close?.();session=null};
+ window.checkLoginUpdate=(kind,name,valid,clean)=>{
+  if(session?.name===name&&session.kind===kind)return;
+  window.resetLoginUpdate();
+  const state=session={kind,name};
+  const title={desk:'DESK',office:'OFFICE',orders:'Print Shop Order Manager'}[kind];
+  const current=()=>session===state&&valid();
+  const hooks=kind==='office'?'officeUpdate':'opsUpdate';
+  let modal=null,installing=false,frozen=false,timer=null;
+  const prior={};
+  function hook(key,fn){if(!(key in prior))prior[key]=window[key];window[key]=fn}
+  function close(){
+   clearTimeout(timer);window.removeEventListener('pywebviewready',check);
+   modal?.close();modal?.remove();
+   for(const [key,value] of Object.entries(prior))window[key]=value;
+  }
+  state.close=close;
+  const safe=()=>current()&&clean()&&![...document.querySelectorAll('dialog[open]')].some(d=>d!==modal);
+  async function check(){
+   if(!current())return;
+   const native=window.pywebview?.api;
+   const checkVersion=native?.[kind+'_check_update'],restart=native?.[kind+'_restart_update'];
+   if(!checkVersion||!restart)return;
+   window.removeEventListener('pywebviewready',check);
+   if(state.checked)return;
+   state.checked=true;
+   if(kind!=='office')hook('opsUpdateSessionReady',current);
+   let offer;
+   try{
+    offer=await checkVersion();
+    if(!current())return;
+    if(offer?.error)throw Error(offer.error);
+   }catch(err){
+    if(current()){
+     state.checked=false;
+     timer=setTimeout(check,300000);
+    }
+    return;
+   }
+   if(!offer?.available&&!offer?.blocked)return;
+   function prompt(){
+    if(!current())return;
+    if(!safe()||document.hidden){timer=setTimeout(prompt,1500);return}
+    modal=document.createElement('dialog');modal.className='workAccessDialog';modal.id='deviceLoginUpdate';
+    modal.innerHTML='<h2>Application update</h2><p role="status"></p><div class="workAccessActions"><button type="button" class="primary">Update and restart</button><button type="button">Later</button></div>';
+    const status=modal.querySelector('p'),[update,later]=modal.querySelectorAll('button');
+    if(offer.blocked){
+     status.textContent='Ask an administrator to update the Operations server to '+offer.minimum_server+' before updating '+title+'.';
+     update.hidden=true;later.textContent='Close';
+    }else status.textContent=title+' '+offer.version+' is available. Update this device and restart the application?';
+    later.onclick=close;
+    modal.oncancel=e=>{e.preventDefault();if(!installing)close()};
+    document.body.append(modal);modal.showModal();
+    update.onclick=async()=>{
+     if(installing)return;
+     if(!safe()){status.textContent='Finish or save your work before updating.';return}
+     installing=true;update.disabled=later.disabled=true;
+     status.textContent='Preparing the update…';
+     function unfreeze(){
+      if(!frozen)return;
+      frozen=false;window.posUpdateInstalling=false;document.body.inert=false;modal.inert=false;
+     }
+     hook(hooks+'Freeze',()=>{
+      if(!installing||window.posUpdateInstalling||!modal.open||!safe())return false;
+      frozen=true;window.posUpdateInstalling=true;document.body.inert=true;modal.inert=true;
+      status.textContent='Downloading and verifying '+title+'…';return true;
+     });
+     hook(hooks+'CanRestart',()=>frozen&&modal.open&&safe());
+     hook(hooks+'Unfreeze',unfreeze);
+     try{
+      const result=await restart(offer.version);
+      if(!result?.ok)throw Error(result?.error||'Try again later.');
+     }catch(err){
+      unfreeze();installing=false;update.disabled=later.disabled=false;
+      status.textContent=title+' stayed open. '+err.message;
+     }
+    };
+   }
+   prompt();
+  }
+  window.addEventListener('pywebviewready',check,{once:true});
+  check();
+ };
+})();
+// END DEVICE LOGIN UPDATE
 
 // END WORK ACCESS
 // BEGIN PIN KEYPAD
