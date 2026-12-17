@@ -7923,6 +7923,11 @@ def staff_alert_worker():
             print('Staff text queue unavailable. Retrying the queue check.')
         time.sleep(2)
 
+def init_employee_archive(c):
+    c.execute('CREATE TABLE IF NOT EXISTS employee_archive(account TEXT PRIMARY KEY, archived_at TEXT NOT NULL, actor TEXT NOT NULL)')
+    c.execute('''CREATE VIEW IF NOT EXISTS active_users AS SELECT u.* FROM users u
+                 WHERE NOT EXISTS (SELECT 1 FROM receipt_profiles p JOIN employee_archive a ON a.account=p.profile_id WHERE p.name=u.name)''')
+
 def init():
     with connect() as c:
         c.executescript('''CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY COLLATE NOCASE, salt TEXT, hash TEXT, admin INTEGER);
@@ -7970,9 +7975,7 @@ CREATE TABLE IF NOT EXISTS audit(at TEXT, actor TEXT, action TEXT, job TEXT);'''
         c.execute('CREATE TABLE IF NOT EXISTS mobile_experience(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,intro_enabled INTEGER NOT NULL CHECK(intro_enabled IN(0,1)))')
         c.execute('CREATE TABLE IF NOT EXISTS sharing_settings(id INTEGER PRIMARY KEY CHECK(id=1),body TEXT)')
         c.execute('CREATE TABLE IF NOT EXISTS receipt_profiles(name TEXT PRIMARY KEY COLLATE NOCASE,profile_id TEXT UNIQUE)')
-        c.execute('CREATE TABLE IF NOT EXISTS employee_archive(account TEXT PRIMARY KEY, archived_at TEXT NOT NULL, actor TEXT NOT NULL)')
-        c.execute('''CREATE VIEW IF NOT EXISTS active_users AS SELECT u.* FROM users u
-                     WHERE NOT EXISTS (SELECT 1 FROM receipt_profiles p JOIN employee_archive a ON a.account=p.profile_id WHERE p.name=u.name)''')
+        init_employee_archive(c)
         for person in c.execute('SELECT name FROM users').fetchall():c.execute('INSERT OR IGNORE INTO receipt_profiles VALUES(?,?)',(person['name'],secrets.token_hex(16)))
         c.execute("""UPDATE user_profile_photos SET approved=pending,approved_revision=pending_revision,
                      pending=NULL,pending_revision=NULL,status='approved'

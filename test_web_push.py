@@ -25,6 +25,7 @@ class WebPushTests(unittest.TestCase):
             INSERT INTO receipt_profiles VALUES
                 ('Author','author'),('Reader','reader'),('Other','other'),('Muted','muted');
         """)
+        server.init_employee_archive(c)
         server.init_comms(c)
         c.executemany('INSERT INTO comm_members(thread,account) VALUES (1,?)',
                       [('author',), ('reader',), ('muted',)])
@@ -79,6 +80,10 @@ class WebPushTests(unittest.TestCase):
             server.push_deliver(session, 1, 10, 'author')
             session.post.assert_not_called()
 
+            c.execute("INSERT INTO employee_archive VALUES('reader','2026-12-17','Manager')")
+            server.push_deliver(session, 1, 11, 'author')
+            session.post.assert_not_called()
+            c.execute("DELETE FROM employee_archive WHERE account='reader'")
             session.post.return_value.status_code = 410
             server.push_deliver(session, 1, 11, 'author')
             self.assertFalse(c.execute("SELECT 1 FROM comm_push_devices WHERE account='reader'").fetchone())
