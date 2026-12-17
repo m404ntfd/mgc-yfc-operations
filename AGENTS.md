@@ -1,10 +1,14 @@
 # Standing data-integrity requirement
 
-The owner requires this and every future update to preserve the integrity of timecard and reservation data.
+Every update must preserve all live data throughout generation, installation, restart and rollback. This applies to automatic updates, manual installs, reinstalls and all-in-one installers for every application.
+
+- Protect completed, active, partially paid and held sales, payment and refund history, store credit, drawer and shift records, reports, receipts, employee accounts, permissions, payroll, schedules, settings, registrations, encryption keys and every other operational record.
+- Before installing on a live server, verify a recoverable backup and coordinate a safe handoff so no accepted writes are lost. Defer installation if an active operation cannot be preserved. Never force a sale closed or clock anyone out to install an update. Verify records after restart. Roll back program files without overwriting newer live data.
+- Block release or installation when a preservation check fails. Investigate before proceeding.
 
 - Preserve existing timecards, clock punches, breaks, audit history, reservations/dispatch appointments, identifiers, account relationships, timestamps, statuses, notes, and attachments during upgrades.
 - Use additive, backward-compatible migrations. Never reset, replace, truncate, or silently rewrite operational data to implement a UI change or resolve a migration problem.
-- Before a release, test upgrades against an isolated populated database, verify that existing records and relationships survive, and verify backup/rollback behavior. Include checks for open punches and breaks, historical records, audit entries, and reservation attachments.
+- Before a release, test upgrades against an isolated populated database, verify that existing records and relationships survive, and verify backup/rollback behavior. Include checks for completed and open transactions, held carts, partial payments, open punches and breaks, historical records, audit entries, and reservation attachments.
 - Keep production databases, customer records, backups, credentials, and environment settings out of Git and release assets. Tests must use isolated data and backup destinations.
 - If a requested change actually requires modifying existing operational records, make that change explicit, preserve an appropriate backup and audit trail, and resolve any ambiguity with the owner before the destructive step.
 
