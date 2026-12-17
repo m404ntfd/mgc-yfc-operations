@@ -432,6 +432,7 @@ def receive_print_pickup(handler):
                 ident=c.execute('INSERT INTO web_print_requests(request_key,digest,created,items,contact) VALUES(?,?,?,?,?)',
                     (key,digest,dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),json.dumps(items),json.dumps(dict(name=name,phone=phone,notes=notes)))).lastrowid
                 c.executemany('INSERT INTO web_print_art(request,design,format,content) VALUES(?,?,?,?)',[(ident,*a) for a in images])
+                staff_alert_enqueue(c,'website','pickup:'+str(ident))
                 c.commit()
         return handler.send(dict(reference='W'+str(ident)))
     finally:print_pickup_slots.release()

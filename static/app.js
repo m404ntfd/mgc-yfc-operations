@@ -2471,7 +2471,7 @@ async function profileAlerts(save=false){
   }
   fields.querySelector('[data-service]').textContent=[
    !data.ready&&data.allowed.length?'Texting is unavailable until an administrator connects Mobiz.':'',
-   !data.online&&data.allowed.includes('website')?'Website alerts will start when online checkout is connected.':''
+   data.allowed.includes('website')?'Website alerts include local pickup orders awaiting staff review.':''
   ].filter(Boolean).join(' ');
   action.hidden=!data.allowed.length||!data.phone;
   fields.disabled=false;

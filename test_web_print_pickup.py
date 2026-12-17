@@ -24,10 +24,18 @@ class Pickup(thrift.ThriftTests):
   self.assertEqual(post(data,'https://example.com')[0],403)
   self.assertEqual(post(dict(data,cart=[dict(item,art=['bad'])]))[0],400)
   self.assertEqual(post(dict(data,cart=[dict(item,lines=[dict(line,cents=1)])]))[0],409)
+  import server
+  with server.connect() as c:
+   account=c.execute("SELECT profile_id FROM receipt_profiles WHERE name='Admin'").fetchone()[0]
+   c.execute("INSERT OR REPLACE INTO office_user_details VALUES(?,1,?)",(account,json.dumps(dict(phone='2285550101'))))
+   server.staff_alert_preferences(c,account,dict(phone='+12285550101',topics=['website']))
   result=post(data)
   self.assertEqual(result,(200,{'reference':'W1'}))
   self.assertEqual(post(data),result)
   self.assertEqual(post(dict(data,name='changed'))[0],409)
+  with server.connect() as c:
+   queued=c.execute("SELECT topic,source,status FROM staff_text_outbox").fetchall()
+   self.assertEqual(list(map(tuple,queued)),[('website','pickup:1','queued')])
   ticket,=self.f.call('print-orders')[1]['orders']
   self.assertEqual(ticket['id'],'W1')
   self.assertNotIn('phone',ticket)

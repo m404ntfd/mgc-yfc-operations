@@ -3298,6 +3298,7 @@ def receive_print_pickup(handler):
                 ident=c.execute('INSERT INTO web_print_requests(request_key,digest,created,items,contact) VALUES(?,?,?,?,?)',
                     (key,digest,dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),json.dumps(items),json.dumps(dict(name=name,phone=phone,notes=notes)))).lastrowid
                 c.executemany('INSERT INTO web_print_art(request,design,format,content) VALUES(?,?,?,?)',[(ident,*a) for a in images])
+                staff_alert_enqueue(c,'website','pickup:'+str(ident))
                 c.commit()
         return handler.send(dict(reference='W'+str(ident)))
     finally:print_pickup_slots.release()
@@ -7935,7 +7936,7 @@ def mobiz_connection_reset(c,u):
 STAFF_ALERTS={
     'pickup':'Thrift Mart: New pickup request. Open Dispatch in STORE OPS to review it.',
     'counter':'Print Shop: New in-store T-shirt order. Open Print Shop orders in STORE OPS.',
-    'website':'Print Shop: New website T-shirt order. Check the online order queue.'
+    'website':'Print Shop: New website T-shirt order. Open Print Shop orders in STORE OPS.'
 }
 
 def staff_alert_init(c):
@@ -7984,7 +7985,7 @@ def staff_alert_preferences(c,account,data=None):
             if item['phone']!=phone or item['topic'] not in selected:
                 c.execute("UPDATE staff_text_outbox SET status='skipped' WHERE id=?",(item['id'],))
         c.commit()
-    return dict(phone=phone,topics=selected,allowed=allowed,ready=bool(mobiz_service(c)),online=staff_web_enabled())
+    return dict(phone=phone,topics=selected,allowed=allowed,ready=bool(mobiz_service(c)),online=True)
 
 def staff_alert_enqueue(c,topic,source):
     now=time.time()

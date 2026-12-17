@@ -13,7 +13,7 @@ Update the Operations server first, then update the Windows applications and reo
 ## STORE OPS
 
 - Requests now appears above Pending Requests. Mobile dispatch buttons stack vertically. Reservation field labels are bold. Tap the text summary for accepted and delivered message details and timestamps. Problems stay visible.
-- In My profile, choose Text notifications for Thrift Mart pickup requests, in-store shirts or website shirts. Alerts use the OFFICE mobile number, existing permissions and verified Mobiz service. Each is off by default.
+- In My profile, choose Text notifications for Thrift Mart pickup requests, in-store shirts or website shirts. Alerts use the OFFICE mobile number, existing permissions and verified Mobiz service. Each is off by default. Website alerts include new local pickup orders submitted for review, without waiting for payment.
 
 ## Print Shop
 
