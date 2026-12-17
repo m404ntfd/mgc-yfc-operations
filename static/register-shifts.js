@@ -9,7 +9,7 @@ officeNavigationGroups.splice(officeNavigationGroups.findIndex(g=>g.id==='transa
 officeNavigationGroups.find(g=>g.id==='sales'&&g.section==='reports').actions.push('shift-history');
 
 function shiftReportHTML(r,detail=false){
- const totals=`<section class="shiftTotals">${shiftTotal('Completed sales (including tax)',r.sales_total)}${shiftTotal('Tax included',r.tax)}${shiftTotal('Cash rounding',r.cash_rounding)}${shiftTotal('Cash collected after change',r.cash)}${shiftTotal('Store credit collected',r.store_credit)}${shiftTotal('Cash refunds',r.cash_refunds)}${shiftTotal('Store credit refunds',r.credit_refunds)}${shiftTotal('Employee cash advances',r.advances)}${shiftTotal('Net cash movement',r.net_cash)}</section>`;
+ const totals=`<section class="shiftTotals">${r.by_store?.['print-shop']?Object.entries(r.by_store).map(([id,v])=>shiftTotal(esc(id)+' · Net merchandise',v.net)+shiftTotal(esc(id)+' · Net tax',v.tax)).join(''):''}${shiftTotal('Completed sales (including tax)',r.sales_total)}${shiftTotal('Tax included',r.tax)}${shiftTotal('Cash rounding',r.cash_rounding)}${shiftTotal('Cash collected after change',r.cash)}${shiftTotal('Store credit collected',r.store_credit)}${shiftTotal('Cash refunds',r.cash_refunds)}${shiftTotal('Store credit refunds',r.credit_refunds)}${shiftTotal('Employee cash advances',r.advances)}${shiftTotal('Net cash movement',r.net_cash)}</section>`;
  const entries=r.events.map(e=>{
   const amount=e.kind==='payment'?e.payment.amount:e.kind==='sale'?e.sale.total:e.kind==='advance'?-e.advance.amount:e.kind==='refund'?-(e.refund.cash+e.refund.store_credit):0;
   const title={payment:'Payment applied',sale:'Receipt',void:'Unpaid void',advance:'Cash advance',refund:'Refund'}[e.kind];

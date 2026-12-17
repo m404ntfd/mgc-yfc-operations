@@ -16,6 +16,22 @@ def run():
    context=browser.new_context(viewport={'width':1440,'height':1050});page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    page.goto(base+'/');password_login_page(page).locator('#login [name=name]').fill('Admin');page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();page.locator('#sectionChooserForm button').click()
    expect(page.locator('#pendingOverview')).to_contain_text('Online Requests are active')
+   page.evaluate("() => {state.requests=[{id:'preview',type:'Pickup',customer:'Test',status:'Requested'}];state.pendingCounts=null;renderTotals();renderRequests()}")
+   button=page.locator('#requestsButton')
+   expect(button).to_have_text('Requests (1)')
+   for width in (1440,390):
+    page.set_viewport_size({'width':width,'height':900})
+    totals,bar,pending=[page.locator(selector).bounding_box() for selector in ('#totals','#requestsButton','#pendingOverview')]
+    assert totals['y']+totals['height']<bar['y'] and bar['y']+bar['height']<pending['y']
+    assert abs(bar['width']-pending['width'])<2
+    page.locator('#overview').screenshot(path=str(out/f'requests-{width}.png'))
+    button.click()
+    expect(page.locator('#requestsList')).to_be_visible()
+    button.click()
+    expect(page.locator('#requestsList')).to_be_hidden()
+   page.evaluate('() => {state.requests=[];state.pendingCounts=null;renderTotals();renderRequests()}')
+   expect(button).to_be_hidden()
+   page.set_viewport_size({'width':1440,'height':1050})
    page.locator('[data-online-pause]').click();expect(page.locator('#onlineRequestsDialog')).to_be_visible()
    page.screenshot(path=str(out/'pause-options.png'))
    page.locator('[data-pause-hours="8"]').click();expect(page.locator('#pendingOverview')).to_contain_text('Online Requests are paused')

@@ -40,8 +40,12 @@ try:
   desk.locator('.deskKeypad').get_by_role('button',name='Clear',exact=True).click()
   for digit in '0042':desk.locator('.deskKeypad').get_by_role('button',name=digit,exact=True).click()
   expect(desk.locator('#cashier')).to_have_text('Employee');desk.locator('#signOut').click();expect(desk.locator('#deskPinForm')).to_be_visible();expect(desk.locator('#posRoot')).to_be_hidden();expect(pin).to_have_value('')
-  seed_legacy_test_pin('Employee','654321');desk.locator('#deskPinForm .staffPinLegacy').click()
-  pin.fill('654321');expect(desk.locator('#cashier')).to_have_text('Employee');desk.locator('#signOut').click();expect(desk.locator('#deskPinForm')).to_be_visible();expect(pin).to_have_attribute('maxlength','4');assert not errors,errors
+  seed_legacy_test_pin('Employee','654321');desk.get_by_role('button',name='Change six-digit PIN').click()
+  change=desk.locator('dialog[aria-label="Change six-digit PIN"]')
+  change.locator('[name=oldPin]').fill('654321')
+  change.locator('[name=newPin]').fill('0432')
+  change.locator('[name=repeatPin]').fill('0432')
+  change.get_by_text('Save PIN and sign in').click();expect(desk.locator('#cashier')).to_have_text('Employee');desk.locator('#signOut').click();expect(desk.locator('#deskPinForm')).to_be_visible();expect(pin).to_have_attribute('maxlength','4');assert not errors,errors
   b.close()
  print('PASS dashboard, OFFICE reports and shared user editor, responsive layout, PIN sign-in and logout; screenshots saved.')
 finally:f.close()

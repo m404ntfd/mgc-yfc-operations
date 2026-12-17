@@ -71,11 +71,14 @@ async function dispatchTextMessage(jobId,pickMessage=false,messageEvent=''){
 const dispatchOriginalJobCard=jobCard;
 jobCard=function(job){
  const messages=state.dispatchTexts?.[job.id]||{};
+ const counts={accepted:0,delivered:0};
  const details=Object.entries(messages).map(([event,entry])=>{
   const updated=new Date(entry.updated_at*1000);
   const timestamp=entry.updated_at>0&&Number.isFinite(updated.getTime())?` · <time datetime="${updated.toISOString()}">${esc(updated.toLocaleString())}</time>`:'';
   const issue=['failed','unknown'].includes(entry.status)&&entry.detail?`<br>${esc(entry.detail)}`:'';
-  return `<p class="dispatchTextSummary">${event==='scheduled'?'Confirmation text':event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='canceled'?'Cancellation text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
+  const success=entry.status==='accepted'||entry.status==='delivered';
+  if(success)counts[entry.status]++;
+  return `<p class="dispatchTextSummary"${success?' data-text-success':''}>${event==='scheduled'?'Confirmation text':event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='canceled'?'Cancellation text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
  }).join('');
  let card=dispatchOriginalJobCard(job);
  if(job.status==='Canceled'){
@@ -85,9 +88,17 @@ jobCard=function(job){
  if(job.phone&&!job.request&&['Scheduled','Confirmed'].includes(job.status)&&can('view_schedule')&&(can('create_appointments')||can('review_requests'))){
   card=card.replace('<div class="contactActions">','<div class="contactActions"><button class="dispatchResendConfirmation" type="button">Resend confirmation</button>');
  }
- return card.replace('</article>',details+'</article>');
+ const summary=Object.entries(counts).filter(([,n])=>n).map(([status,n])=>n+' '+status).join(', ');
+ const toggle=summary?`<button type="button" class="dispatchTextToggle" aria-expanded="false">Texts &middot; ${summary}</button>`:'';
+ return card.replace('</article>',toggle+details+'</article>');
 };
 document.addEventListener('click',event=>{
+ const toggle=event.target.closest('.dispatchTextToggle');
+ if(toggle){
+  event.stopPropagation();
+  toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));
+  return;
+ }
  const link=event.target.closest('.textCustomer,.dispatchChooseText,.dispatchResendConfirmation,.dispatchResendCancellation');if(!link)return;
  const jobId=link.closest('[data-appointment]')?.dataset.appointment;if(!jobId)return;
  event.preventDefault();event.stopPropagation();dispatchTextMessage(jobId,link.classList.contains('dispatchChooseText'),link.classList.contains('dispatchResendConfirmation')?'scheduled':link.classList.contains('dispatchResendCancellation')?'canceled':'');

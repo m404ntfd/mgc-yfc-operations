@@ -61,7 +61,7 @@ jobs:
       - run: python build_release.py
       - uses: actions/checkout@v4
         with:
-          ref: v0.85.1
+          ref: v0.86.0
           path: .release-upgrade-baseline
       - name: Verify existing records, backup and rollback before signing
         env:
@@ -469,4 +469,4 @@ jobs:
             echo "Release already exists; leaving published assets unchanged."
             exit 0
           fi
-          gh release create "$tag" dist/*.exe dist/Store-Dispatch-Update.zip --target "$GITHUB_SHA" --title "CoastYouth Retail Checkout and Customer Display $tag" --notes-file RELEASE-NOTES.md
+          gh release create "$tag" dist/*.exe dist/Store-Dispatch-Update.zip --target "$GITHUB_SHA" --title "CoastYouth Retail Staff, Dispatch and Print Shop $tag" --notes-file RELEASE-NOTES.md

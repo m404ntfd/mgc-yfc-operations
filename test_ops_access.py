@@ -19,11 +19,11 @@ class OpsAccessTests(unittest.TestCase):
   with server.connect() as c:
    self.assertEqual(c.execute("SELECT COUNT(*) FROM audit WHERE actor='Employee' AND action='Signed in to STORE OPS using PIN'").fetchone()[0],1)
   self.ok('logout',{},client);self.assertIsNone(self.ok('session',client=client)['user'])
-  seed_legacy_test_pin('Employee','123456');self.ok('ops-pin-login',{'pin':'123456'},client)
+  seed_legacy_test_pin('Employee','123456');self.assertEqual(f.call('ops-pin-login',{'pin':'123456'},client)[0],403)
   for value in ['123','12345','1234567',1234,'１２３４']:
    self.assertEqual(f.call('ops-pin-login',{'pin':value},f.client('q'))[0],400)
   with server.connect() as c:c.execute("INSERT OR REPLACE INTO account_lockouts(name,failures,locked_at) VALUES('Employee',5,123)")
-  self.assertEqual(f.call('ops-pin-login',{'pin':'123456'},f.client('r'))[0],403)
+  self.assertEqual(f.call('staff-pin-setup',dict(action='verify_old',pin='123456'),f.client('r'))[0],403)
   with patch.object(server,'UPDATE_FLOW',{'phase':'waiting'}):
    self.assertEqual(f.call('ops-pin-login',{'pin':'0123'},f.client('s'))[0],423)
 
@@ -53,7 +53,7 @@ class OpsAccessTests(unittest.TestCase):
   self.ok('roles',dict(id=role,name='Dispatch team',grants={},ops_pages=[]))
   self.assertEqual(self.ok('account/landing',client=employee)['options'],[])
   self.assertIsNone(self.ok('account/landing',client=employee)['section'])
-  self.assertEqual(len(self.ok('account/landing')['options']),7)
+  self.assertEqual({option['id'] for option in self.ok('account/landing')['options']},set(server.OPS_PAGES))
   self.assertEqual(f.call('admin/ops-start',dict(name='Employee',section='workforce',allow_choice=False,revision=3))[0],403)
 
  def test_delegation_rename_and_restart(self):

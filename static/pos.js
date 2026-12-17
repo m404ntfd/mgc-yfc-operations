@@ -169,7 +169,7 @@ async function boot(){
   if(!user)return;
   await loadRetailTheme();
   if(generation!==bootGeneration)return;
-  if(officeMode?!['view_customer_surveys','view_website_activity','view_all_receipts','view_cash_advances','manage_pos','manage_store_credit','view_pos_sales','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users','reset_passwords','rename_users','approve_pos_adjustments','transfer_pos_sales','refund_pos_sales','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests','manage_staff_schedule','backup_settings','create_backups','check_updates','configure_updates','install_updates','view_audit','manage_vehicles'].some(can):!can('use_pos')){$('posRoot').hidden=true;$('auth').hidden=false;$('authError').textContent=officeMode?'OFFICE requires retail, accounting, staff management, or reporting permission.':'Ask an administrator to grant Point of Sale access to your role.';return;}
+  if(officeMode?!['remove_time_cards','approve_time_cards','view_customer_surveys','view_website_activity','view_all_receipts','view_cash_advances','manage_pos','manage_store_credit','view_pos_sales','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users','reset_passwords','rename_users','approve_pos_adjustments','transfer_pos_sales','refund_pos_sales','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests','manage_staff_schedule','backup_settings','create_backups','check_updates','configure_updates','install_updates','view_audit','manage_vehicles'].some(can):!can('use_pos')){$('posRoot').hidden=true;$('auth').hidden=false;$('authError').textContent=officeMode?'OFFICE requires retail, accounting, staff management, or reporting permission.':'Ask an administrator to grant Point of Sale access to your role.';return;}
   if(window.WorkAccess&&!window.WorkAccess.enter(s.work_access,true)){$('posRoot').hidden=true;return;}
   $('navSetup').hidden=true;$('posSetupShortcut').hidden=true;
   for(const [id,allowed]of [['linkClock',true],['linkReservations',can('view_schedule')],['linkPaging',can('send_pages')]]){$(id).setAttribute('aria-disabled',String(!allowed));$(id).tabIndex=allowed?0:-1;}
@@ -282,7 +282,7 @@ function posRender(){
  $('posCash').hidden=!posCurrent?.lines.length;$('posDiscard').hidden=!posCurrent;
  $('posRetry').hidden=!posPending;$('creditRetry').hidden=!posPending;
  $('posNew').disabled=posBusy||!!posPending;
- if(!officeMode){retailRenderDesk();flowDecorate();financeCashPreview();}
+ if(!officeMode){retailRenderDesk();flowDecorate();financeCashPreview();shirtDesk();}
 }
 async function posLoad(){
  if(posBusy)return;
@@ -395,19 +395,28 @@ let officeSection='home';
 const officeHub=document.createElement('section');officeHub.id='officeHub';officeHub.hidden=!officeMode;officeHub.innerHTML=`<div class="officeIntro"><div><span class="eyebrow">COASTYOUTH RETAIL OFFICE</span><h1 id="officeHeading">Retail administration</h1><p>Configure your store. Keep checkout focused.</p></div><span class="officeConnected">● Shared Operations server</span></div><div id="officeTiles"></div><section id="officeWork" hidden><button id="officeBack" type="button">‹ Back to menu</button><h2 id="officeWorkTitle"></h2><div id="officeForms"></div><div id="officeCatalog"></div></section>`;posPanel.append(officeHub);
 const officeNav=document.createElement('nav');officeNav.id='officeNav';officeNav.hidden=!officeMode;officeNav.setAttribute('aria-label','OFFICE sections');officeNav.innerHTML=officeSections.map(([id,label,icon])=>`<button type="button" data-office-section="${id}"><span aria-hidden="true">${icon}</span>${label}</button>`).join('');document.querySelector('.sidebar').insertBefore(officeNav,$('navCheckout'));
 function officeRenderCatalog(){if(!officeMode||!posOverview)return;const products=posOverview.products;$('officeCatalog').innerHTML='<h3>Catalog · '+products.length+' products</h3><p>Groups become category buttons in DESK.</p><table><thead><tr><th>Product</th><th>Group</th><th>Price</th><th>Tax</th></tr></thead><tbody>'+products.map(x=>`<tr><td>${esc(x.name)}<small class="flowLineNote">${esc(flowLineDetails(x)+(x.tag?' · '+x.tag.name+' tag · '+posMoney(x.tag.discount)+' markdown':''))}</small></td><td>${esc(x.category)}</td><td>${posMoney(x.price)}</td><td>${x.taxable?'Taxable':'Non-taxable'}</td></tr>`).join('')+'</tbody></table>';}
-function officeAvailableCards(){return user?officeCards.filter(x=>(x.action==='user-setup'?['manage_users','reset_passwords','rename_users','manage_staff_schedule'].some(can):x.action==='timekeeping-manage'?['edit_time_cards','add_time_cards','manage_staff_schedule','export_payroll','manage_work_sites','review_requests'].some(can):x.action==='labor-reports'?['edit_time_cards','add_time_cards','export_payroll'].some(can):x.permission==='admin'?user?.admin:can(x.permission))&&(['customer-surveys','website-activity','receipt-all','receipt-accounting','training-report','cash-advance-report','hr-onboarding','users','user-setup','roles','server','updates','labor-reports','schedule-report','login-security','review-communications','timekeeping-manage'].includes(x.action)||can('use_pos'))):[];}
+function officeAvailableCards(){return user?officeCards.filter(x=>(x.action==='user-setup'?['manage_users','reset_passwords','rename_users','manage_staff_schedule'].some(can):x.action==='timekeeping-manage'?['remove_time_cards','approve_time_cards','edit_time_cards','add_time_cards','manage_staff_schedule','export_payroll','manage_work_sites','review_requests'].some(can):x.action==='labor-reports'?['edit_time_cards','add_time_cards','export_payroll'].some(can):x.permission==='admin'?user?.admin:can(x.permission))&&(['customer-surveys','website-activity','receipt-all','receipt-accounting','training-report','cash-advance-report','hr-onboarding','users','user-setup','roles','server','updates','labor-reports','schedule-report','login-security','review-communications','timekeeping-manage'].includes(x.action)||can('use_pos'))):[];}
 function officeRender(){if(!officeMode)return;const allowed=officeAvailableCards();$('officeHeading').textContent=officeSection==='home'?'Retail administration':officeSections.find(x=>x[0]===officeSection)[1];$('officeTiles').innerHTML=allowed.filter(x=>officeSection==='home'||x.section===officeSection).map(x=>`<button type="button" class="officeTile" data-office-action="${x.action}"><span class="officeIcon" aria-hidden="true">${x.icon}</span><span><strong>${x.title}</strong><small>${x.description}</small></span><span aria-hidden="true">›</span></button>`).join('')||'<p>No tools are enabled for your role in this section.</p>';for(const b of officeNav.querySelectorAll('button'))b.setAttribute('aria-current',b.dataset.officeSection===officeSection?'page':'false');}
 function officeHome(section='home'){if(!navigationAllowed())return;if(unfinished()){posMessage('Save or clear the current form before switching OFFICE sections.');return;}officeSection=section;$('officeWork').hidden=true;$('officeTiles').hidden=false;officeRender();}
 async function openRetailOffice(){if(!navigationAllowed()||unfinished()){posMessage('Save or clear unfinished entries before opening OFFICE.');return;}if(window.pywebview?.api?.open_operations){const r=await window.pywebview.api.open_operations('office');if(r.error)posMessage(r.error);}else window.open('/office','_blank','noopener');}
 async function officeAction(action){if(action==='receipt'){if(navigationAllowed()&&!unfinished())await storesProfiles();return;}if($('flowOffice'))$('flowOffice').hidden=true;if(flowActions.includes(action)||action==='catalog'){await flowOffice(action==='catalog'?'product-tools':action);return;}if(['layouts','terminals'].includes(action)){await retailEditor(action);return;}if($('retailEditor'))$('retailEditor').hidden=true;if(!navigationAllowed())return;if(action==='users'){if(unfinished()){posMessage('Save or clear the current form first.');return;}$('officeTiles').hidden=true;$('officeWork').hidden=false;$('officeWorkTitle').textContent='Users';$('officeForms').hidden=true;$('officeCatalog').hidden=true;$('officeUsers').hidden=false;await officeLoadUsers();return;}if(action==='catalog'||action==='receipt'){if(unfinished()){posMessage('Save or clear the current form first.');return;}$('officeTiles').hidden=true;$('officeWork').hidden=false;$('officeUsers').hidden=true;$('officeForms').hidden=false;$('officeWorkTitle').textContent=action==='catalog'?'Products & Sub Departments':'Receipt & tax';$('posProduct').hidden=action!=='catalog';$('posSetup').hidden=action!=='receipt';$('officeCatalog').hidden=action!=='catalog';officeRenderCatalog();return;}if(action==='accounts'){$('creditOpen').click();return;}if(action==='history'){$('posHistory').click();return;}if(action==='updates'){$('openPosUpdates').click();return;}if(action==='cards'){posMessage('Credit cards will be added in future updates.');return;}const urls={users:'/#retail-users',roles:'/#retail-roles',server:'/#settings'};if(urls[action]){if(unfinished()){posMessage('Save or clear unfinished work first.');return;}if(window.pywebview?.api?.open_operations){const result=await window.pywebview.api.open_operations(action);if(result.error)posMessage(result.error);}else window.open(urls[action],'_blank','noopener');}}
 officeNav.onclick=e=>{const b=e.target.closest('[data-office-section]');if(b)officeHome(b.dataset.officeSection);};$('officeTiles').onclick=e=>{const b=e.target.closest('[data-office-action]');if(b)officeAction(b.dataset.officeAction);};$('officeBack').onclick=()=>officeHome(officeSection);
 
-const officeUsers=document.createElement('section');officeUsers.id='officeUsers';officeUsers.hidden=true;officeUsers.innerHTML=`<p>One user directory for DESK, OFFICE and Operations. Permissions determine each user's access.</p><div class="officeUserColumns"><form id="officeAddUser"><h3>Add user</h3><label>User name<input name="name" maxlength="80" autocomplete="off" required></label><label>Password or 4-digit passcode<input name="password" type="password" minlength="4" maxlength="256" autocomplete="new-password" required></label><label>Confirm password<input name="confirm" type="password" minlength="4" maxlength="256" autocomplete="new-password" required></label><p>After creating the user, select a shared role below.</p><button>Add user</button><button type="reset">Clear</button></form><form id="officeUserRole"><h3>Assign a shared role</h3><label>User<select id="officeRoleUser" name="name" required></select></label><label>Role<select id="officeRoleChoice" name="role_id" required></select></label><p>Role assignments apply across Operations and retail applications.</p><button>Save role assignment</button><button type="reset">Clear</button></form></div><div class="officeUserListHeading"><h3>Shared user directory</h3><button type="button" id="officeUsersRefresh">Refresh users</button></div><div class="officeUserTable"><table><thead><tr><th>User</th><th>Role</th><th>Account</th></tr></thead><tbody id="officeUserRows"></tbody></table></div>`;$('officeWork').append(officeUsers);
+const officeUsers=document.createElement('section');officeUsers.id='officeUsers';officeUsers.hidden=true;officeUsers.innerHTML=`<p>One user directory for DESK, OFFICE and Operations. Permissions determine each user's access.</p><div class="officeUserColumns"><form id="officeAddUser"><h3>Add user</h3><label>User name<input name="name" maxlength="80" autocomplete="off" required></label><label>Password or 4-digit passcode<input name="password" type="password" minlength="4" maxlength="256" autocomplete="new-password" required></label><label>Confirm password<input name="confirm" type="password" minlength="4" maxlength="256" autocomplete="new-password" required></label><label>Primary work site<select name="primary_site"><option value="default">Default work site</option></select></label><label>Role<select name="role_id"><option value="default">Default role</option></select></label><button>Add user</button><button type="reset">Clear</button></form><form id="officeUserRole"><h3>Assign a shared role</h3><label>User<select id="officeRoleUser" name="name" required></select></label><label>Role<select id="officeRoleChoice" name="role_id" required></select></label><p>Role assignments apply across Operations and retail applications.</p><button>Save role assignment</button><button type="reset">Clear</button></form></div><div class="officeUserListHeading"><h3>Shared user directory</h3><button type="button" id="officeUsersRefresh">Refresh users</button></div><div class="officeUserTable"><table><thead><tr><th>User</th><th>Role</th><th>Account</th></tr></thead><tbody id="officeUserRows"></tbody></table></div>`;$('officeWork').append(officeUsers);
 let officeRoleData=null;
-async function officeLoadUsers(){try{const [directory,roles]=await Promise.all([api('admin/users'),api('roles')]);officeRoleData=roles;const chosen=$('officeRoleUser').value;$('officeRoleUser').innerHTML='<option value="">Choose user</option>'+directory.users.filter(u=>!u.admin).map(u=>`<option value="${esc(u.name)}">${esc(u.name)}</option>`).join('');$('officeRoleUser').value=chosen;$('officeRoleChoice').innerHTML='<option value="">Choose role</option>'+roles.roles.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('');$('officeUserRows').innerHTML=directory.users.map(u=>`<tr><td>${esc(u.name)}</td><td>${u.admin?'Administrator':esc(roles.roles.find(r=>r.id===roles.assignments[u.name])?.name||'Individual permissions')}</td><td>${u.admin?'Administrator':'Staff'}</td></tr>`).join('');}catch(e){posMessage(e.message);}}
+async function officeLoadUsers(){try{const [directory,roles]=await Promise.all([api('admin/users'),api('roles')]);officeRoleData=roles;
+ const role=$('officeAddUser').elements.role_id,previousRole=role.value;
+ role.replaceChildren(new Option('Individual permissions',''));
+ for(const item of directory.employee_roles||[])role.add(new Option(item.name,item.id,item.selected,item.selected));
+ if(previousRole!=='default'&&[...role.options].some(o=>o.value===previousRole))role.value=previousRole;
+ const site=$('officeAddUser').elements.primary_site,previous=site.value;
+ site.replaceChildren(new Option('No assigned site',''));
+ for(const item of directory.work_sites||[])site.add(new Option(item.name,item.id,!!item.selected,!!item.selected));
+ if(previous!=='default'&&[...site.options].some(o=>o.value===previous))site.value=previous;
+ const chosen=$('officeRoleUser').value;$('officeRoleUser').innerHTML='<option value="">Choose user</option>'+directory.users.filter(u=>!u.admin).map(u=>`<option value="${esc(u.name)}">${esc(u.name)}</option>`).join('');$('officeRoleUser').value=chosen;$('officeRoleChoice').innerHTML='<option value="">Choose role</option>'+roles.roles.filter(r=>!r.builtin||user.admin).map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('');$('officeUserRows').innerHTML=directory.users.map(u=>`<tr><td>${esc(u.name)}</td><td>${u.admin?'Administrator':esc(roles.roles.find(r=>r.id===roles.assignments[u.name])?.name||'Individual permissions')}</td><td>${u.admin?'Administrator':'Staff'}</td></tr>`).join('');}catch(e){posMessage(e.message);}}
 $('officeUsersRefresh').onclick=()=>{if(changedForms.has($('officeUserRole'))){posMessage('Save or clear the role selection before refreshing.');return;}officeLoadUsers();};
 $('officeRoleUser').onchange=()=>{if(officeRoleData)$('officeRoleChoice').value=String(officeRoleData.assignments[$('officeRoleUser').value]||'');};
-$('officeAddUser').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,f=form.elements;if(f.password.value!==f.confirm.value){posMessage('Passwords do not match.');return;}const data={name:f.name.value.trim(),password:f.password.value};const buttons=[...form.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);try{await api('user',data);form.reset();posMessage('User added to the shared directory. Assign a role to set their access.');await officeLoadUsers();$('officeRoleUser').value=data.name;}catch(error){posMessage(error.status?error.message:'Could not confirm creation. Refresh the shared user directory before trying again.');}finally{buttons.forEach(b=>b.disabled=false);}};
+$('officeAddUser').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,f=form.elements;if(f.password.value!==f.confirm.value){posMessage('Passwords do not match.');return;}const data={name:f.name.value.trim(),password:f.password.value,primary_site:f.primary_site.value,role_id:f.role_id.value};const buttons=[...form.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);try{await api('user',data);form.reset();posMessage('User added to the shared directory.');await officeLoadUsers();$('officeRoleUser').value=data.name;$('officeRoleUser').onchange();}catch(error){posMessage(error.status?error.message:'Could not confirm creation. Refresh the shared user directory before trying again.');}finally{buttons.forEach(b=>b.disabled=false);}};
 $('officeUserRole').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=e.submitter;button.disabled=true;try{await api('admin/user-role',{name:form.elements.name.value,role_id:Number(form.elements.role_id.value)});form.reset();posMessage('Shared role assignment saved.');await officeLoadUsers();}catch(error){posMessage(error.message);}finally{button.disabled=false;}};
 
 if(officeMode){
@@ -605,6 +614,37 @@ function flowISO(value){return value?new Date(value).toISOString():null;}
 function flowDownload(name,text,type='text/csv'){const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 function flowCSV(rows){return rows.map(row=>row.map(x=>{let s=String(x??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}).join(',')).join('\r\n');}
 function flowParseCSV(text){const rows=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'){if(quoted&&text[i+1]==='"'){field+='"';i++;}else if(!quoted&&field==='')quoted=true;else if(quoted)quoted=false;else throw Error('Unexpected quote in CSV.');}else if(c===','&&!quoted){row.push(field);field='';}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&text[i+1]==='\n')i++;row.push(field);if(row.some(Boolean))rows.push(row);row=[];field='';}else field+=c;}if(quoted)throw Error('CSV contains an unfinished quoted field.');row.push(field);if(row.some(Boolean))rows.push(row);return rows;}
+function shirtDesk(){
+ if(!['thrift-mart','print-shop'].includes(posOverview?.settings?.store_id))return;
+ const entry=document.createElement('button');
+ entry.type='button';entry.textContent='Print Shop · Shirts & orders';
+ $('posCategories').prepend(entry);
+ entry.onclick=async e=>{
+  e.stopPropagation();
+  const shirts=posOverview.shirts?.length?posOverview.shirts:posOverview.products.filter(p=>p.rules?.shirt&&p.available!==false);
+  const d=flowModal('The Print Shop','<h3>Add a shirt to this sale</h3><div class="flowToolbar" data-shirts></div><hr><div class="flowToolbar"><button data-open>Open orders</button><button data-done>Completed</button></div><div data-list aria-live="polite"></div>');
+  const menu=d.querySelector('[data-shirts]'),list=d.querySelector('[data-list]');
+  if(!shirts.length)menu.textContent='No shirts available.';
+  for(const p of shirts){
+   const button=document.createElement('button');button.textContent=p.name+' · '+p.rules.shirt.color;
+   button.onclick=()=>{d.querySelector('.flowClose').click();if(!d.open)flowAddProduct(p.id)};
+   menu.append(button);
+  }
+  let seq=0;
+  async function load(history){
+   const current=++seq;
+   list.textContent='Checking orders…';
+   try{
+    const {orders}=await api('pos/shirt-orders?device='+encodeURIComponent(await retailDevice())+(history?'&history=1':''));
+    if(current!==seq)return;
+    list.innerHTML=orders.map(o=>'<p><strong>#'+o.id+' · '+(o.items.every(i=>!i.quantity)?'Refunded':['New','Printing','Ready','Completed'][o.stage])+'</strong><br>'+o.items.map(i=>i.quantity+' × '+esc(i.name)+(i.returned?' · '+i.returned+' returned':'')).join('<br>')+'</p>').join('')||'No orders here.';
+   }catch(err){if(current===seq)list.textContent=err.message}
+  }
+  d.querySelector('[data-open]').onclick=()=>load(false);
+  d.querySelector('[data-done]').onclick=()=>load(true);
+  load(false);
+ };
+}
 function flowModal(title,body){const d=document.createElement('dialog');d.className='flowDialog';d.innerHTML=`<div class="flowDialogHeading"><h2>${esc(title)}</h2><button type="button" class="flowClose" aria-label="Close">×</button></div>${body}<p class="flowError" role="status"></p>`;document.body.append(d);const close=()=>{if(writeCount||d.querySelector('form[data-saving]')||d.beforeDismiss?.()===false)return;for(const f of d.querySelectorAll('form'))changedForms.delete(f);d.close();d.remove();d.onDismiss?.();};d.querySelector('.flowClose').onclick=close;d.oncancel=e=>{e.preventDefault();close();};d.showModal();return d;}
 async function flowOffice(action){
  if(action.startsWith('stores-')){if(navigationAllowed()&&!unfinished())try{await storesOffice(action);}catch(e){posMessage(e.message);}return;}
@@ -622,15 +662,75 @@ async function flowOffice(action){
 }
 function flowProductEditor(){
  const root=$('flowOffice');const p=flowProduct||{name:'',category:'',price:100,taxable:true,rules:{active:true,modifiers:[],components:[]}};flowProduct=structuredClone(p);const r=flowProduct.rules;
- root.innerHTML=`<div class="flowToolbar"><label>Product<select id="flowProductChoice"><option value="">New product</option>${flowConfig.products.map(p=>`<option value="${p.id}">${esc(p.name)} · ${esc(p.rules?.store_id==='binopoly'?'Binopoly':'Thrift Mart')}</option>`).join('')}</select></label><p>Edit a product without changing previous sales or existing cart prices.</p></div><form id="flowProductForm"><nav class="flowTabs"><button type="button" data-product-tab="properties">Properties</button><button type="button" data-product-tab="choices">Choices & add-ons</button><button type="button" data-product-tab="bundle">Bundle</button><button type="button" data-product-tab="schedule">Availability & promotion</button></nav><section data-product-panel="properties"><div class="flowColumns"><label>Name<input name="name" maxlength="120" value="${esc(p.name)}" required></label><label>Sub Department<input name="category" maxlength="60" value="${esc(p.category)}" required></label><label id="flowFixedPrice">Price ($)<input name="price" type="number" min="0.01" max="100000" step="0.01" value="${flowMoney(p.price)}" required></label><label>Printing category<input name="print_category" maxlength="60" list="flowPrintCategories" value="${esc(r.print_category||'')}"><datalist id="flowPrintCategories">${flowConfig.routes.map(x=>`<option>${esc(x.category)}</option>`).join('')}</datalist></label></div><label><input name="open_priced" type="checkbox" ${r.open_priced?'checked':''}> Open Priced Item</label><label><input name="use_color_tags" type="checkbox" ${r.use_color_tags?'checked':''}> Use color-tag pricing</label><p>Show color tags and their current discounts when this item is rung up. Configure colors in Color tags, donations &amp; loyalty. Applies to individual merchandise items.</p><label><input name="sold_by_weight" type="checkbox" ${r.sold_by_weight?'checked':''}> Sold by Weight (price above is per pound)</label><label><input name="pickup_slip" type="checkbox" ${r.pickup_slip?'checked':''}> May require a pickup slip</label><p>After payment, offer a pickup / sold ticket set, then optional delivery scheduling.</p><label>Store<select name="store_id">${retailStores.map(s=>`<option value="${esc(s.id)}" ${s.id===(r.store_id||(p.id?'thrift-mart':retailStoreChoice))?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label><p>Open Priced Items prompt for a unit price in DESK. Tax and selected add-ons still apply. Fixed-price bundles and promotion prices are not supported.</p><label><input name="taxable" type="checkbox" ${p.taxable?'checked':''}> Taxable (bundles use their components’ tax status)</label><label><input name="active" type="checkbox" ${r.active!==false?'checked':''}> Active</label></section><section data-product-panel="choices" hidden><p>Choose one option per group. Required groups must be completed at checkout. Add-on prices use the product’s tax status.</p><div id="flowModifierGroups"></div><button type="button" id="flowAddModifier">Add choice group</button></section><section data-product-panel="bundle" hidden><p>The product price is the fixed bundle price. It is allocated proportionally to component prices, with leftover cents assigned consistently. Each component retains its tax status. Bundles cannot contain other bundles or products with choices.</p><div class="flowToolbar"><select id="flowComponentChoice" aria-label="Component product">${flowConfig.products.filter(x=>x.id!==p.id&&!x.rules.components?.length&&!x.rules.modifiers?.length&&!x.rules.open_priced&&!x.rules.use_color_tags).map(x=>`<option value="${x.id}">${esc(x.name)} · ${posMoney(x.price)}</option>`).join('')}</select><button type="button" id="flowAddComponent">Add component</button></div><div id="flowComponents"></div></section><section data-product-panel="schedule" hidden><p>Times use this computer’s timezone (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}). The server checks availability when an item is added. Saved sales keep their original prices.</p><div class="flowColumns"><label>Available from<input name="available_from" type="datetime-local" value="${flowLocal(r.available_from)}"></label><label>Available until<input name="available_until" type="datetime-local" value="${flowLocal(r.available_until)}"></label><label>Promotion begins<input name="promo_from" type="datetime-local" value="${flowLocal(r.promo_from)}"></label><label>Promotion ends<input name="promo_until" type="datetime-local" value="${flowLocal(r.promo_until)}"></label><label>Promotion price ($; blank to disable)<input name="promo_price" type="number" min="0.01" step="0.01" value="${r.promo_price==null?'':flowMoney(r.promo_price)}"></label></div></section><div class="flowToolbar"><button class="primary">Save product</button><button type="button" id="flowProductDiscard">Discard changes</button></div><p id="flowProductStatus" role="status"></p></form>`;
+ root.innerHTML=`<div class="flowToolbar"><label>Product<select id="flowProductChoice"><option value="">New product</option>${flowConfig.products.map(p=>`<option value="${p.id}">${esc(p.name)} · ${esc(retailStores.find(s=>s.id===(p.rules?.store_id||'thrift-mart'))?.name||'Unknown store')}</option>`).join('')}</select></label><p>Edit a product without changing previous sales or existing cart prices.</p></div><form id="flowProductForm"><nav class="flowTabs"><button type="button" data-product-tab="properties">Properties</button><button type="button" data-product-tab="choices">Choices & add-ons</button><button type="button" data-product-tab="bundle">Bundle</button><button type="button" data-product-tab="schedule">Availability & promotion</button></nav><section data-product-panel="properties"><div class="flowColumns"><label>Name<input name="name" maxlength="120" value="${esc(p.name)}" required></label><label>Sub Department<input name="category" maxlength="60" value="${esc(p.category)}" required></label><label id="flowFixedPrice">Price ($)<input name="price" type="number" min="0.01" max="100000" step="0.01" value="${flowMoney(p.price)}" required></label><label>Printing category<input name="print_category" maxlength="60" list="flowPrintCategories" value="${esc(r.print_category||'')}"><datalist id="flowPrintCategories">${flowConfig.routes.map(x=>`<option>${esc(x.category)}</option>`).join('')}</datalist></label></div><label><input name="open_priced" type="checkbox" ${r.open_priced?'checked':''}> Open Priced Item</label><label><input name="use_color_tags" type="checkbox" ${r.use_color_tags?'checked':''}> Use color-tag pricing</label><p>Show color tags and their current discounts when this item is rung up. Configure colors in Color tags, donations &amp; loyalty. Applies to individual merchandise items.</p><label><input name="sold_by_weight" type="checkbox" ${r.sold_by_weight?'checked':''}> Sold by Weight (price above is per pound)</label><label><input name="pickup_slip" type="checkbox" ${r.pickup_slip?'checked':''}> May require a pickup slip</label><p>After payment, offer a pickup / sold ticket set, then optional delivery scheduling.</p><label>Store<select name="store_id">${retailStores.map(s=>`<option value="${esc(s.id)}" ${s.id===(r.store_id||(p.id?'thrift-mart':retailStoreChoice))?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label><p>Open Priced Items prompt for a unit price in DESK. Tax and selected add-ons still apply. Fixed-price bundles and promotion prices are not supported.</p><label><input name="taxable" type="checkbox" ${p.taxable?'checked':''}> Taxable (bundles use their components’ tax status)</label><label><input name="active" type="checkbox" ${r.active!==false?'checked':''}> Active</label></section><section data-product-panel="choices" hidden><p>Choose one option per group. Required groups must be completed at checkout. Add-on prices use the product’s tax status.</p><div id="flowModifierGroups"></div><button type="button" id="flowAddModifier">Add choice group</button></section><section data-product-panel="bundle" hidden><p>The product price is the fixed bundle price. It is allocated proportionally to component prices, with leftover cents assigned consistently. Each component retains its tax status. Bundles cannot contain other bundles or products with choices.</p><div class="flowToolbar"><select id="flowComponentChoice" aria-label="Component product">${flowConfig.products.filter(x=>x.id!==p.id&&!x.rules.components?.length&&!x.rules.modifiers?.length&&!x.rules.open_priced&&!x.rules.use_color_tags).map(x=>`<option value="${x.id}">${esc(x.name)} · ${posMoney(x.price)}</option>`).join('')}</select><button type="button" id="flowAddComponent">Add component</button></div><div id="flowComponents"></div></section><section data-product-panel="schedule" hidden><p>Times use this computer’s timezone (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}). The server checks availability when an item is added. Saved sales keep their original prices.</p><div class="flowColumns"><label>Available from<input name="available_from" type="datetime-local" value="${flowLocal(r.available_from)}"></label><label>Available until<input name="available_until" type="datetime-local" value="${flowLocal(r.available_until)}"></label><label>Promotion begins<input name="promo_from" type="datetime-local" value="${flowLocal(r.promo_from)}"></label><label>Promotion ends<input name="promo_until" type="datetime-local" value="${flowLocal(r.promo_until)}"></label><label>Promotion price ($; blank to disable)<input name="promo_price" type="number" min="0.01" step="0.01" value="${r.promo_price==null?'':flowMoney(r.promo_price)}"></label></div></section><div class="flowToolbar"><button class="primary">Save product</button><button type="button" id="flowProductDiscard">Discard changes</button></div><p id="flowProductStatus" role="status"></p></form>`;
  $('flowProductChoice').value=p.id||'';$('flowProductChoice').onchange=e=>{if(changedForms.has($('flowProductForm'))){e.target.value=p.id||'';posMessage('Save or discard product changes first.');return;}flowProduct=structuredClone(flowConfig.products.find(p=>p.id===e.target.value)||null);flowProductEditor();};
  const dirty=()=>changedForms.set($('flowProductForm'),'product changed');
+ const productForm=$('flowProductForm'),storeSelect=productForm.elements.store_id;
+ const listing=document.createElement('fieldset'),shirt=r.shirt||{};
+ listing.innerHTML=`<legend>The Print Shop · Custom shirts</legend>
+ <label><input type="checkbox" name="customShirt" ${r.shirt?'checked':''}> Offer shirt sizes and print options at checkout</label>
+ <fieldset data-shirt-options><legend>Shirt details</legend><label><input type="checkbox" name="webListed" ${shirt.listed?'checked':''}> List this shirt online</label>
+ <p>Use one product per color. A photo is required only for online listings. Paid shirts appear on the Print Shop order board.</p>
+ <fieldset><legend>Register and website price per shirt</legend>
+ <p>Enter the full price for each print option, including the shirt. All sizes use that price. Leave a field blank to use the product price and any active promotion.</p>
+ <div class="flowColumns">${[['front','Front only'],['back','Back only'],['both','Front and back']].map(([key,label])=>`<label>${label} ($)<input type="number" min="0.01" max="100000" step="0.01" name="print_${key}" placeholder="Product price" value="${shirt.print_prices?.[key]!=null?(shirt.print_prices[key]/100).toFixed(2):''}"></label>`).join('')}</div></fieldset>
+ <label>Color<input name="webColor" maxlength="50" value="${esc(shirt.color||'')}"></label>
+ <label>Shirt photo<input type="file" name="webPhoto" accept="image/jpeg,image/png,image/webp"></label>
+ <small>Choose a JPG, PNG or WebP up to 8 MB. Save the product to keep your changes.</small>
+ <div><img data-shirt-preview hidden alt="Shirt preview" style="width:150px;max-width:100%;height:auto"><button type="button" data-clear-shirt hidden>Remove photo</button></div><p role="status" data-photo-status></p>
+ <div class="flowToolbar">Sizes ${['Youth S','Youth M','Youth L','Youth XL','XS','S','M','L','XL','2XL','3XL'].map(s=>`<label><input name="webSize" type="checkbox" value="${s}" ${shirt.sizes?.includes(s)?'checked':''}>${s}</label>`).join('')}</div></fieldset>`;
+ storeSelect.closest('label').after(listing);
+ const shirtOptions=listing.querySelector('[data-shirt-options]'),toggle=productForm.elements.customShirt;
+ function displayShirtOptions(){
+  shirtOptions.hidden=shirtOptions.disabled=!toggle.checked;
+  shirtOptions.style.display=toggle.checked?'block':'none';
+ }
+ toggle.addEventListener('change',displayShirtOptions);displayShirtOptions();
+ const file=productForm.elements.webPhoto,preview=listing.querySelector('[data-shirt-preview]'),clear=listing.querySelector('[data-clear-shirt]'),status=listing.querySelector('[data-photo-status]');
+ let image=shirt.image?.startsWith('data:image/jpeg;base64,')?shirt.image:'',processing=false;
+ function paintPhoto(){preview.hidden=clear.hidden=!image;if(image)preview.src=image;else preview.removeAttribute('src')}
+ paintPhoto();
+ clear.onclick=()=>{image='';file.value='';paintPhoto();dirty();productForm.elements.webListed.checked=false;status.textContent='Photo removed. Saving will hide this shirt online.'};
+ file.onchange=async()=>{
+  const picked=file.files[0];if(!picked)return;
+  processing=file.disabled=clear.disabled=true;status.textContent='Preparing photo…';
+  let bitmap;
+  try{
+   if(!['image/jpeg','image/png','image/webp'].includes(picked.type)||picked.size>8388608)throw Error('Choose a JPG, PNG or WebP up to 8 MB.');
+   bitmap=await createImageBitmap(picked);
+   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+   for(const edge of [1100,850,600,420]){
+    const factor=Math.min(1,edge/Math.max(bitmap.width,bitmap.height));
+    canvas.width=Math.max(1,Math.round(bitmap.width*factor));canvas.height=Math.max(1,Math.round(bitmap.height*factor));
+    ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    const result=canvas.toDataURL('image/jpeg',.86);
+    if(result.startsWith('data:image/jpeg;base64,')&&result.length<=360000){image=result;paintPhoto();dirty();status.textContent='Photo ready. Save the product to finish.';return}
+   }
+   throw Error('Choose a smaller photo.');
+  }catch(err){status.textContent=err.message||'Unable to read this photo.'}
+  finally{bitmap?.close();file.value='';processing=file.disabled=clear.disabled=false}
+ };
+ const showShirts=()=>{listing.disabled=listing.hidden=storeSelect.value!=='print-shop';listing.style.display=listing.hidden?'none':'block'};
+ storeSelect.addEventListener('change',showShirts);showShirts();
  root.onclick=e=>{const b=e.target.closest('[data-product-tab]');if(b){for(const panel of root.querySelectorAll('[data-product-panel]'))panel.hidden=panel.dataset.productPanel!==b.dataset.productTab;for(const t of root.querySelectorAll('[data-product-tab]'))t.setAttribute('aria-pressed',String(t===b));}};
  $('flowAddModifier').onclick=()=>{r.modifiers??=[];r.modifiers.push({id:flowId(),name:'New choice',required:true,options:[{id:flowId(),name:'Option',price:0}]});dirty();flowModifiers();};
  $('flowAddComponent').onclick=()=>{const id=$('flowComponentChoice').value;if(!id)return;r.components??=[];if(r.components.some(p=>p.product===id))return;r.components.push({product:id,quantity:1});dirty();flowComponents();};
  $('flowProductDiscard').onclick=()=>{changedForms.delete($('flowProductForm'));flowProduct=structuredClone(flowConfig.products.find(x=>x.id===p.id)||null);flowProductEditor();};
  const openToggle=$('flowProductForm').elements.open_priced;const syncOpenPrice=()=>{const price=$('flowProductForm').elements.price;price.disabled=openToggle.checked;if(openToggle.checked){if(price.type==='number')price.dataset.fixedValue=price.value;price.type='text';price.value='OPEN PRICE SELECTED';}else{price.type='number';price.value=price.dataset.fixedValue||flowMoney(p.price||100);}};openToggle.addEventListener('change',syncOpenPrice);syncOpenPrice();
- $('flowProductForm').onsubmit=async e=>{e.preventDefault();try{const f=e.target.elements;flowProduct.name=f.name.value;flowProduct.category=f.category.value;flowProduct.price=f.open_priced.checked?(p.price||100):posCents(f.price.value);r.open_priced=f.open_priced.checked;r.use_color_tags=f.use_color_tags.checked;r.sold_by_weight=f.sold_by_weight.checked;r.pickup_slip=f.pickup_slip.checked;r.store_id=f.store_id.value;r.tax_ids=Array.from(e.target.querySelectorAll('[data-item-tax]:checked'),x=>x.value);flowProduct.taxable=f.taxable.checked;r.active=f.active.checked;r.print_category=f.print_category.value;for(const key of ['available_from','available_until','promo_from','promo_until'])r[key]=flowISO(f[key].value);r.promo_price=f.promo_price.value===''?null:posCents(f.promo_price.value);flowProduct.rules=r;const result=await retailSave('product-save',flowProduct);changedForms.delete(e.target);flowConfig=await api('pos/catalog-config');flowProduct=flowConfig.products.find(x=>x.id===result.ids[0]);await posLoad();flowProductEditor();$('flowProductStatus').textContent='Product saved. Existing sales were not changed.';}catch(err){$('flowProductStatus').textContent=err.message;}};
+ $('flowProductForm').onsubmit=async e=>{e.preventDefault();try{const f=e.target.elements;flowProduct.name=f.name.value;flowProduct.category=f.category.value;flowProduct.price=f.open_priced.checked?(p.price||100):posCents(f.price.value);r.open_priced=f.open_priced.checked;r.use_color_tags=f.use_color_tags.checked;r.sold_by_weight=f.sold_by_weight.checked;r.pickup_slip=f.pickup_slip.checked;r.store_id=f.store_id.value;
+ const sizes=Array.from(listing.querySelectorAll('[name=webSize]:checked'),el=>el.value);
+ if(processing)throw Error('Wait for the photo to finish processing.');
+ if(r.store_id==='print-shop'&&f.customShirt.checked){
+  if(!sizes.length||!f.webColor.value.trim())throw Error('Choose a shirt color and at least one size.');
+  if(f.webListed.checked&&!image)throw Error('Add a shirt photo or uncheck List this shirt online.');
+  const print_prices={};
+  for(const key of ['front','back','both']){
+   const amount=f['print_'+key].value;
+   if(amount!=='')print_prices[key]=posCents(amount);
+  }
+  r.shirt={listed:f.webListed.checked,color:f.webColor.value.trim(),image,category:'Custom',sizes,print_prices};
+ }else if(r.shirt)r.shirt=null;
+ r.tax_ids=Array.from(e.target.querySelectorAll('[data-item-tax]:checked'),x=>x.value);flowProduct.taxable=f.taxable.checked;r.active=f.active.checked;r.print_category=f.print_category.value;for(const key of ['available_from','available_until','promo_from','promo_until'])r[key]=flowISO(f[key].value);r.promo_price=f.promo_price.value===''?null:posCents(f.promo_price.value);flowProduct.rules=r;const result=await retailSave('product-save',flowProduct);changedForms.delete(e.target);flowConfig=await api('pos/catalog-config');flowProduct=flowConfig.products.find(x=>x.id===result.ids[0]);await posLoad();flowProductEditor();$('flowProductStatus').textContent='Product saved. Existing sales were not changed.';}catch(err){$('flowProductStatus').textContent=err.message;}};
  flowModifiers();flowComponents();
 }
 function flowModifiers(){const r=flowProduct.rules;r.modifiers??=[];$('flowModifierGroups').innerHTML=r.modifiers.map((g,i)=>`<fieldset><legend>Choice group ${i+1}</legend><div class="flowToolbar"><label>Name<input data-group-name="${i}" value="${esc(g.name)}" maxlength="60"></label><label><input type="checkbox" data-group-required="${i}" ${g.required?'checked':''}> Required</label><button type="button" data-group-remove="${i}">Remove group</button></div>${g.options.map((o,j)=>`<div class="flowToolbar"><input aria-label="Option name" data-option-name="${i},${j}" value="${esc(o.name)}" maxlength="60"><label>Add-on price ($)<input type="number" step="0.01" min="0" data-option-price="${i},${j}" value="${flowMoney(o.price)}"></label><button type="button" data-option-remove="${i},${j}">Remove</button></div>`).join('')}<button type="button" data-option-add="${i}">Add option</button></fieldset>`).join('');
@@ -646,7 +746,7 @@ function flowProductReady(product=null){
  if(!posCurrent&&!navigationAllowed())return false;
  if(!posCurrent&&changedForms.has($('posCash'))){posMessage('Finish or clear the cash amount before starting another sale.');return false;}
  if(retailTerminal&&!retailTerminal.enabled){posMessage('This terminal is disabled in OFFICE.');return false;}
- if(product&&posOverview?.settings.tax_bps===null){
+ if(product&&!product.rules?.shirt&&posOverview?.settings.tax_bps===null){
   const parts=product.rules?.components?.length?product.rules.components.map(part=>posOverview.products.find(p=>p.id===part.product)): [product];
   if(parts.some(p=>p&&p.taxable&&(!Array.isArray(p.rules?.tax_ids)||p.rules.tax_ids.includes('legacy')))){flowCheckoutSetup(product);return false;}
  }
@@ -699,7 +799,7 @@ async function flowSubmitProduct(form,dialog,product,extra){
  finally{delete form.dataset.saving;if(button)button.disabled=false;}
 }
 async function flowAddProduct(id){
- let product=posOverview?.products.find(x=>x.id===id);if(!product)return;
+ let product=posOverview?.products.find(x=>x.id===id)??posOverview?.shirts?.find(x=>x.id===id);if(!product)return;
  if(flowProductStarting||!flowProductReady(product))return;
  if(product.available===false){posMessage('This product is not currently available.');return;}
  let tagOffer=null;
@@ -711,6 +811,19 @@ async function flowAddProduct(id){
    if(!flowProductReady(product))return;
   }catch(error){posMessage('Unable to load color tags: '+error.message);return;}
   finally{flowProductStarting=false;}
+ }
+ if(product.rules?.shirt&&product.rules.store_id==='print-shop'){
+  const shirt=product.rules.shirt;
+  const options=Object.entries({front:'Front only',back:'Back only',both:'Front and back'}).map(([key,name])=>`<option value="${key}">${name} · ${posMoney(shirt.print_prices?.[key]??product.display_price??product.price)}</option>`).join('');
+  const dialog=flowModal('The Print Shop · '+product.name,`<form id="flowChoices"><p>${esc(shirt.color)} · Prices per shirt before tax</p>
+  <label>Size<select required name="size"><option value="">Choose size</option>${shirt.sizes.map(size=>`<option>${esc(size)}</option>`).join('')}</select></label>
+  <label>Printing<select required name="print"><option value="">Choose printing</option>${options}</select></label>
+  <label>Quantity<input name="qty" type="number" required min="1" max="999" value="1"></label>
+  <button class="primary">Add to sale</button></form>`);
+  const form=dialog.querySelector('form');
+  flowPrepareProductPrompt(dialog,product,form.elements.size,'shirt');
+  form.onsubmit=e=>{e.preventDefault();flowSubmitProduct(form,dialog,product,{choices:{size:form.elements.size.value,print:form.elements.print.value},quantity:Number(form.elements.qty.value)})};
+  return;
  }
  if(product.rules?.sold_by_weight)return storesWeightDialog(product,tagOffer);
  const groups=product.rules?.modifiers||[],openPriced=product.rules?.open_priced===true;
@@ -735,7 +848,7 @@ async function flowHoldCurrent(){if(!posCurrent||unfinished()){posMessage('Save 
 async function flowHeld(root=null){const dialog=root?null:flowModal('Held & saved sales','<div class="flowHeldRoot"></div>');root=root||dialog.querySelector('.flowHeldRoot');try{const data=await api('pos/held-sales?store_id='+stores_id_js());root.innerHTML=`<div class="flowToolbar"><label>Find sale<input id="flowHeldSearch" placeholder="Employee, terminal, item or sale number"></label><button type="button" id="flowHeldRefresh">Refresh</button></div><div class="flowTable"><table><thead><tr><th>Sale / first item</th><th>Employee</th><th>Terminal</th><th>Last saved</th><th>Balance</th><th>Status</th><th></th></tr></thead><tbody id="flowHeldRows"></tbody></table></div>`;
  const render=()=>{const q=$('flowHeldSearch').value.toLowerCase();$('flowHeldRows').innerHTML=data.carts.filter(c=>(c.id+' '+c.employee+' '+c.terminal+' '+c.lines.map(l=>l.name).join(' ')).toLowerCase().includes(q)).map(c=>`<tr><td>${esc(c.id.slice(0,6))}<br>${esc(c.lines[0]?.name||'Empty sale')}</td><td>${esc(c.employee)}</td><td>${esc(c.terminal||'Not recorded')}</td><td>${esc(new Date(c.updated*1000).toLocaleString())}</td><td>${posMoney(c.total)}</td><td>${c.held?'Held':'Open'}</td><td>${!officeMode&&c.employee===user.name?`<button data-resume-sale="${c.id}">Resume</button>`:''}${can('transfer_pos_sales')&&c.held?`<button data-transfer-sale="${c.id}">Transfer</button>`:''}</td></tr>`).join('')||'<tr><td colspan="7">No matching saved sales.</td></tr>';};$('flowHeldSearch').oninput=render;$('flowHeldRefresh').onclick=()=>flowHeld(root);render();
  root.onclick=async e=>{const b=e.target.closest('[data-resume-sale],[data-transfer-sale]');if(!b)return;const c=data.carts.find(c=>c.id===(b.dataset.resumeSale||b.dataset.transferSale));if(b.dataset.resumeSale){if(unfinished()){posMessage('Save or clear current entries first.');return;}try{const result=await retailSave('resume',{cart:c.id,revision:c.revision});posCurrent=result.cart;if(dialog){dialog.close();dialog.remove();}await posLoad();}catch(err){posMessage(err.message);}return;}
- const d=flowModal('Transfer held sale',`<form><label>New employee<select name="owner">${data.employees.map(p=>`<option value="${p.id}">${esc(p.name)} · ${esc(p.rules?.store_id==='binopoly'?'Binopoly':'Thrift Mart')}</option>`).join('')}</select></label><label>Reason<input name="reason" maxlength="300" required></label><button>Transfer sale</button></form>`);d.querySelector('form').onsubmit=async ev=>{ev.preventDefault();try{await retailSave('transfer-sale',{cart:c.id,revision:c.revision,owner:ev.target.elements.owner.value,reason:ev.target.elements.reason.value});changedForms.delete(ev.target);d.close();d.remove();await flowHeld(root);}catch(err){d.querySelector('.flowError').textContent=err.message;}};};
+ const d=flowModal('Transfer held sale',`<form><label>New employee<select name="owner">${data.employees.map(p=>`<option value="${p.id}">${esc(p.name)} · ${esc(retailStores.find(s=>s.id===(p.rules?.store_id||'thrift-mart'))?.name||'Unknown store')}</option>`).join('')}</select></label><label>Reason<input name="reason" maxlength="300" required></label><button>Transfer sale</button></form>`);d.querySelector('form').onsubmit=async ev=>{ev.preventDefault();try{await retailSave('transfer-sale',{cart:c.id,revision:c.revision,owner:ev.target.elements.owner.value,reason:ev.target.elements.reason.value});changedForms.delete(ev.target);d.close();d.remove();await flowHeld(root);}catch(err){d.querySelector('.flowError').textContent=err.message;}};};
  }catch(e){posMessage(e.message);}}
 function flowAdjustment(){if(!posCurrent?.lines.length){posMessage('Add items first.');return;}const d=flowModal('Price adjustment',`<form><p>${can('approve_pos_adjustments')?'You can approve this adjustment.':'An authorized manager must approve this request in OFFICE.'} A new adjustment replaces the previous adjustment.</p><label>Apply to<select name="index"><option value="">Whole sale</option>${posCurrent.lines.map((l,i)=>`<option value="${i}">${esc(l.name)}</option>`).join('')}</select></label><label>Type<select name="mode"><option value="discount">Discount</option><option value="surcharge">Surcharge</option></select></label><label>Calculation<select name="calculation"><option value="amount">Fixed amount ($)</option><option value="percent">Percentage (%)</option></select></label><label>Amount / percent (0 restores original prices)<input name="amount" type="number" min="0" step="0.01" required></label><label>Reason<input name="reason" maxlength="300" required></label><button>${can('approve_pos_adjustments')?'Approve adjustment':'Request approval'}</button></form>`);d.querySelector('form').onsubmit=async e=>{e.preventDefault();try{const f=e.target.elements;const result=await retailSave('adjustment-request',{cart:posCurrent.id,revision:posCurrent.revision,mode:f.mode.value,amount:f.calculation.value==='amount'?posCents(f.amount.value):0,percent_bps:f.calculation.value==='percent'?posCents(f.amount.value):null,index:f.index.value===''?null:Number(f.index.value),reason:f.reason.value});if(result.cart)posCurrent=result.cart;changedForms.delete(e.target);d.close();d.remove();await posLoad();posMessage(result.approval?'Request sent to OFFICE for approval. Refresh this sale after the manager reviews it.':'Adjustment approved and saved.');}catch(err){d.querySelector('.flowError').textContent=err.message;}};}
 function flowCancelSale(){if(!posCurrent)return;const d=flowModal('Cancel current sale','<form><label>Cancellation reason<input name="reason" maxlength="300" required></label><p>The saved sale and cancellation history will be retained.</p><button>Confirm cancellation</button></form>');d.querySelector('form').onsubmit=async e=>{e.preventDefault();try{await retailSave('discard',{cart:posCurrent.id,revision:posCurrent.revision,reason:e.target.elements.reason.value});changedForms.delete(e.target);posCurrent=null;sessionStorage.removeItem('yfc-pos-selected:'+user.name);d.close();d.remove();await posLoad();}catch(err){d.querySelector('.flowError').textContent=err.message;}};}
@@ -892,7 +1005,7 @@ function retailReportCenter(root,mode='sales'){
  const labor=[['labor','Labor hours'],['time-entries','Time entries'],['schedule','Print employee schedule']];
  const choices=mode==='cash-advances'?[['cash-advances','Employee cash advances']]:mode==='labor'?labor:mode==='schedule'?[labor[2]]:sales;
  const today=new Date(),date=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
- root.innerHTML=`<section class="retailReport"><h1>${mode==='cash-advances'?'Employee cash advances':mode==='dashboard'?'Dashboard':mode==='labor'?'Labor & time reports':mode==='schedule'?'Print schedule':'Sales analysis'}</h1><form class="rrFilters"><label>Store<select name="store_id"><option value="thrift-mart">Thrift Mart</option><option value="binopoly">Binopoly</option><option value="">All stores</option></select></label><label>Report<select name="kind">${choices.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></label><label>From<input type="date" name="start" value="${date(today)}" required></label><label>Through<input type="date" name="end" value="${date(today)}" required></label>${mode==='cash-advances'?'<label>Employee name<input name="employee" type="search" placeholder="All employees"></label>':''}<label data-rr-survey-type>Survey service<select name="survey_type"><option value="">All pickups &amp; deliveries</option><option value="Pickup">Pickups only</option><option value="Delivery">Deliveries only</option></select></label><div class="rrActions"><button>Run report</button><button type="button" data-rr-print>Print</button><button type="button" data-rr-export>Export CSV</button></div></form><p class="rrStatus" role="status"></p><div class="rrResult"></div></section>`;
+ root.innerHTML=`<section class="retailReport"><h1>${mode==='cash-advances'?'Employee cash advances':mode==='dashboard'?'Dashboard':mode==='labor'?'Labor & time reports':mode==='schedule'?'Print schedule':'Sales analysis'}</h1><form class="rrFilters"><label>Store<select name="store_id"><option value="thrift-mart">Thrift Mart</option><option value="binopoly">Binopoly</option><option value="print-shop">The Print Shop</option><option value="">All stores</option></select></label><label>Report<select name="kind">${choices.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></label><label>From<input type="date" name="start" value="${date(today)}" required></label><label>Through<input type="date" name="end" value="${date(today)}" required></label>${mode==='cash-advances'?'<label>Employee name<input name="employee" type="search" placeholder="All employees"></label>':''}<label data-rr-survey-type>Survey service<select name="survey_type"><option value="">All pickups &amp; deliveries</option><option value="Pickup">Pickups only</option><option value="Delivery">Deliveries only</option></select></label><div class="rrActions"><button>Run report</button><button type="button" data-rr-print>Print</button><button type="button" data-rr-export>Export CSV</button></div></form><p class="rrStatus" role="status"></p><div class="rrResult"></div></section>`;
  let result=null;const form=root.querySelector('form'),status=root.querySelector('.rrStatus'),output=root.querySelector('.rrResult');
  root.querySelector('[data-rr-print]').onclick=async()=>{if(!result)return;let print=document.getElementById('retailPrintReport');if(print)print.remove();print=document.createElement('section');print.id='retailPrintReport';print.classList.toggle('rrWide',(result.columns?.length||0)>6);print.innerHTML=output.innerHTML;document.body.append(print);await Promise.all([...print.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));document.body.classList.add('retailPrinting');try{window.print();}finally{document.body.classList.remove('retailPrinting');print.remove();}};
  root.querySelector('[data-rr-export]').onclick=()=>{if(!result?.rows){status.textContent='Choose a detailed report to export rows.';return;}const cell=v=>'"'+String(v??'').replace(/^[=+@\-]/,"'$&").replace(/"/g,'""')+'"';const csv=[result.columns,...result.rows].map(r=>r.map(cell).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='CoastYouth-'+result.document.kind+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
@@ -910,11 +1023,11 @@ function retailReportCenter(root,mode='sales'){
 // BEGIN OFFICE EXPANSION
 // Shared directory editing and report navigation.
 if(!officeMode){
- const pin=document.createElement('form');pin.id='deskPinForm';pin.innerHTML='<h2>Staff PIN sign-in</h2><p>Enter your four-digit staff PIN. Your PIN is managed in OFFICE and shared with Time Clock.</p><label>PIN<input name="pin" type="password" inputmode="none" readonly pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" autocomplete="off" required></label><div class="deskKeypad"></div><button class="primary">Sign in</button><button type="button" id="deskPasswordToggle">Username & password</button><p id="deskPinError" role="alert"></p>';$('login').before(pin);$('login').hidden=true;
+ const pin=document.createElement('form');pin.id='deskPinForm';pin.innerHTML='<h2>Staff PIN sign-in</h2><p>Enter your four-digit staff PIN. Your PIN is managed in OFFICE and shared with Time Clock.</p><label>PIN<input name="pin" type="password" inputmode="none" readonly pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label><div class="deskKeypad"></div><button class="primary">Sign in</button><button type="button" id="deskPasswordToggle">Username & password</button><p id="deskPinError" role="alert"></p>';$('login').before(pin);$('login').hidden=true;
  for(const n of ['1','2','3','4','5','6','7','8','9','Clear','0','⌫']){const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>{const input=pin.elements.pin;input.value=n==='Clear'?'':n==='⌫'?input.value.slice(0,-1):(input.value+n).slice(0,window.PinKeypad?.length(input)||4);input.dispatchEvent(new Event('input',{bubbles:true}));};pin.querySelector('.deskKeypad').append(b);}
  $('deskPasswordToggle').onclick=()=>{$('login').hidden=!$('login').hidden;if($('login').hidden)restorePinFocus();else $('login').elements.name.focus();};
  let pinBusy=false;
- pin.onsubmit=async e=>{e.preventDefault();if(pinBusy)return;if(!/^(?:[0-9]{4}|[0-9]{6})$/.test(pin.elements.pin.value)){$('deskPinError').textContent='Enter your 4- or 6-digit staff PIN.';return;}pinBusy=true;for(const control of pin.elements)control.disabled=true;try{await api('pos-pin-login',{pin:pin.elements.pin.value});pin.reset();$('deskPinError').textContent='';await boot();}catch(e){pin.reset();pin.elements.pin.focus();$('deskPinError').textContent=e.message;}finally{pinBusy=false;for(const control of pin.elements)control.disabled=false;if(!user)pin.elements.pin.focus();}};
+ pin.onsubmit=async e=>{e.preventDefault();if(pinBusy)return;if(!/^[0-9]{4}$/.test(pin.elements.pin.value)){$('deskPinError').textContent='Enter your 4-digit staff PIN.';return;}pinBusy=true;for(const control of pin.elements)control.disabled=true;try{await api('pos-pin-login',{pin:pin.elements.pin.value});pin.reset();$('deskPinError').textContent='';await boot();}catch(e){pin.reset();pin.elements.pin.focus();$('deskPinError').textContent=e.message;}finally{pinBusy=false;for(const control of pin.elements)control.disabled=false;if(!user)pin.elements.pin.focus();}};
  const previousBoot=boot;boot=async function(){await previousBoot();if(!user){$('login').hidden=true;pin.reset();window.PinKeypad?.reset(pin.elements.pin);restorePinFocus();}};
  window.deskPinReady=()=>!user&&!$('auth').hidden&&$('login').hidden&&pin.getClientRects().length>0&&!document.querySelector('dialog[open]');
  window.focusDeskPin=()=>{if(window.deskPinReady())pin.elements.pin.focus({preventScroll:true});};
@@ -1711,7 +1824,7 @@ async function givingOpen(){
 // BEGIN OFFICE STATUS BAR
 // Compact OFFICE application information; no extra server requests.
 if (officeMode) (() => {
- const webVersion = '0.86.0'; // replaced by prepare_web_assets.py
+ const webVersion = '0.87.0'; // replaced by prepare_web_assets.py
  const style = document.createElement('style');
  style.textContent = `
  .retailOffice{--office-status-height:26px}
@@ -2237,7 +2350,7 @@ async function officeJobSettings(view,show,note,alive,editor,actions){
 async function officeEmployeeSettings(view,show,note,alive,editor,actions){
  const directory=await api('admin/users');if(!alive())return;
  const root=view.root;root.classList.add('officeEmployeeSettings');
- show(`<div class="officeRoleWorkspace"><aside class="officeRoleDirectory"><h3>Employees</h3><label for="officeEmployeeSearch">Find an employee<input id="officeEmployeeSearch" type="search" placeholder="Search names"></label><div class="officeRoleList" data-employee-list></div>${can('manage_users')?'<button type="button" data-add-employee>Add users & assign roles</button>':''}</aside><section class="officeEmployeeEditor"><div class="opsFormBody"><h3 data-employee-name></h3><p class="opsHint" data-employee-kind></p><nav class="officeEmployeeTabs" aria-label="Employee settings"></nav><p data-employee-status role="status"></p></div><div data-employee-pane></div></section></div>`,note('One shared employee record','Profiles, roles, PINs and work assignments are shared with DESK and STORE OPS. Existing history stays connected to the employee.')+note('Save each section','Profile details, contact details, access, work assignments and security have their own Save and Discard controls.')+note('Permission-based access','You see only the settings you are allowed to manage. Administrators retain full access.'));
+ show(`<div class="officeRoleWorkspace"><aside class="officeRoleDirectory"><h3 data-directory-title>Employees</h3>${can('manage_users')?'<button type="button" data-archive-directory>Archived employees</button>':''}<label for="officeEmployeeSearch">Find an employee<input id="officeEmployeeSearch" type="search" placeholder="Search names"></label><div class="officeRoleList" data-employee-list></div>${can('manage_users')?'<button type="button" data-add-employee>Add users & assign roles</button>':''}</aside><section class="officeEmployeeEditor"><div class="opsFormBody"><h3 data-employee-name></h3><p class="opsHint" data-employee-kind></p><button type="button" data-archive-action hidden>Archive employee</button><nav class="officeEmployeeTabs"  aria-label="Employee settings"></nav><p data-employee-status role="status"></p></div><div data-employee-pane></div></section></div>`,note('One shared employee record','Profiles, roles, PINs and work assignments are shared with DESK and STORE OPS. Existing history stays connected to the employee.')+note('Save each section','Profile details, contact details, access, work assignments and security have their own Save and Discard controls.')+note('Permission-based access','You see only the settings you are allowed to manage. Administrators retain full access.'));
  const search=root.querySelector('#officeEmployeeSearch'),list=root.querySelector('[data-employee-list]'),tabs=root.querySelector('.officeEmployeeTabs'),pane=root.querySelector('[data-employee-pane]'),status=root.querySelector('[data-employee-status]');
  let person=null,activeTab='',loading=false,version=0;
  const clean=()=>{if(loading||[...root.querySelectorAll('form')].some(form=>changedForms.has(form))||writeCount){status.textContent='Save or discard your current employee changes first.';return false;}status.textContent='';return true;};
@@ -2245,7 +2358,43 @@ async function officeEmployeeSettings(view,show,note,alive,editor,actions){
  const clearEmployeeNotice=()=>{if(![...pane.querySelectorAll('form')].some(f=>changedForms.has(f)))status.textContent='';};pane.addEventListener('input',clearEmployeeNotice);pane.addEventListener('change',clearEmployeeNotice);
  search.oninput=renderList;root.querySelector('[data-add-employee]')?.addEventListener('click',()=>{if(clean())officeAction('users');});
  function allowed(){return [['profile','Profile',can('rename_users')&&(!person.admin||user.admin)],['access','Access',can('manage_users')],['startup','STORE OPS start',can('manage_users')&&(!person.admin||user.admin)],['work','Work assignments',can('manage_staff_schedule')],['security','Password & PIN',can('reset_passwords')&&(!person.admin||user.admin)]].filter(x=>x[2]);}
- function choose(target){person=target;renderList();if(!person){pane.innerHTML='<p>No employees have been added yet.</p>';return;}root.querySelector('[data-employee-name]').textContent=person.name;root.querySelector('[data-employee-kind]').textContent=person.admin?'Administrator · full application access':'Employee · shared account';const options=allowed();tabs.innerHTML=options.map(([key,title])=>`<button type="button" data-employee-tab="${key}">${title}</button>`).join('');for(const button of tabs.querySelectorAll('button'))button.onclick=()=>{if(clean())openPane(button.dataset.employeeTab);};openPane(options.some(x=>x[0]===activeTab)?activeTab:options[0]?.[0]);}
+ let archived=false;
+ const switcher=root.querySelector('[data-archive-directory]'),archiveButton=root.querySelector('[data-archive-action]');
+ async function openDirectory(next,message=''){
+  loading=true;
+  try{
+   const result=await api(next?'admin/archived-employees':'admin/users');
+   if(!alive())return;
+   directory.users=result.users;archived=next;search.value='';
+   root.querySelector('[data-directory-title]').textContent=next?'Archived employees':'Employees';
+   switcher.textContent=next?'Active employees':'Archived employees';
+   root.querySelector('[data-add-employee]').hidden=next;
+   loading=false;choose(directory.users[0]);status.textContent=message;
+  }catch(error){status.textContent=error.message;loading=false;}
+ }
+ if(switcher)switcher.onclick=()=>{if(clean())openDirectory(!archived);};
+ archiveButton.onclick=async()=>{
+  if(!clean()||!person)return;
+  const {name,account}=person;
+  if(!confirm(archived?'Restore '+name+' with their previous permissions and sign-in credentials?':'Archive '+name+'? They will be signed out and unable to sign in. Their records and existing shifts will be kept.'))return;
+  loading=true;archiveButton.disabled=true;
+  try{
+   await api('admin/employee-archive',{name,account,action:archived?'restore':'archive'});
+   if(alive())await openDirectory(archived,name+(archived?' restored.':' archived.'));
+  }catch(error){status.textContent=error.message;}
+  finally{loading=false;archiveButton.disabled=false;}
+ };
+ function choose(target){
+  person=target;renderList();
+  archiveButton.hidden=!can('manage_users')||!person||!!person.admin||person.name===user.name;
+  archiveButton.textContent=archived?'Restore employee':'Archive employee';
+  if(archived||!person){
+   ++version;tabs.replaceChildren();pane.replaceChildren();
+   root.querySelector('[data-employee-name]').textContent=person?.name||(archived?'No archived employees':'No employees');
+   root.querySelector('[data-employee-kind]').textContent=person?'Archived by '+person.actor+' on '+new Date(person.archived_at).toLocaleString()+'. Sign-in is disabled.':'';
+   return;
+  }
+  root.querySelector('[data-employee-name]').textContent=person.name;root.querySelector('[data-employee-kind]').textContent=person.admin?'Administrator · full application access':'Employee · shared account';const options=allowed();tabs.innerHTML=options.map(([key,title])=>`<button type="button" data-employee-tab="${key}">${title}</button>`).join('');for(const button of tabs.querySelectorAll('button'))button.onclick=()=>{if(clean())openPane(button.dataset.employeeTab);};openPane(options.some(x=>x[0]===activeTab)?activeTab:options[0]?.[0]);}
  const field=(key,label,value='',type='text',extra='')=>`<label>${label}<input name="${key}" type="${type}" value="${esc(value)}" ${extra}></label>`;
  const formMarkup=(id,title,body,save='Save changes')=>`<form id="${id}">${actions.replace('Save changes',save)}<div class="opsFormBody"><h4>${title}</h4>${body}</div></form>`;
  function otherEdits(form){if([...pane.querySelectorAll('form')].some(f=>f!==form&&changedForms.has(f)))throw Error('Save or discard changes in the other section first.');}
@@ -2263,13 +2412,22 @@ async function officeEmployeeSettings(view,show,note,alive,editor,actions){
    }else if(key==='access'){
     const [roles,catalog]=await Promise.all([api('roles'),api('admin/permission-catalog')]);if(!current())return;
     const assigned=roles.assignments[person.name],role=roles.roles.find(r=>r.id===assigned);
-    if(person.admin){pane.innerHTML='<div class="opsFormBody"><h4>Administrator access</h4><p>Administrators retain all permissions. Shared roles apply to employee accounts.</p></div>';return;}
+    if(person.admin&&(!user.admin||person.name===user.name||roles.fixed_admins?.includes(person.name))){
+     pane.innerHTML='<div class="opsFormBody"><h4>Administrator · Protected</h4><p>Full access to all applications and future permissions. This assignment cannot be changed here.</p></div>';return;
+    }
     const defaults=Object.fromEntries(Object.keys(catalog.permissions).map(k=>[k,false]));for(const k of ['view_schedule','submit_requests','cancel_appointments','call_contacts','text_contacts','navigate','change_own_password','submit_receipts'])defaults[k]=true;for(const k of ['create_appointments','edit_appointments','delete_appointments','update_status','review_requests','view_reports'])defaults[k]=!!person.can_create;defaults.see_requests=!!person.can_create&&!!person.see_requests;
     const individual={...(catalog.users.find(p=>p.name===person.name)?.grants||defaults)};for(const k of ['submit_receipts','view_schedule','show_vehicle_filter','show_search'])if(!(k in individual))individual[k]=true;
     const grants=role?.grants||individual;
-    pane.innerHTML=formMarkup('officeEmployeeRole','Shared role',`<label>Role<select name="role_id"><option value="" ${!user.admin&&assigned?'disabled':''}>Individual permissions (existing)</option>${roles.roles.map(r=>`<option value="${r.id}" ${!user.admin&&r.id!==assigned&&Object.entries(r.grants).some(([k,v])=>v&&!roles.grantable.includes(k))?'disabled':''}>${esc(r.name)}</option>`).join('')}</select></label><p class="opsHint">Saving assigns this role across applications. Existing individual permissions are kept when a role is assigned.</p>`,'Save role assignment')+`<div class="opsFormBody"><h4>Current access</h4><p>${esc(role?.name||'Individual permissions')} · ${Object.values(grants).filter(Boolean).length} enabled permissions</p>${role&&can('manage_roles')?'<button type="button" data-open-roles>Manage roles & permissions</button>':''}</div>`+formMarkup('officeEmployeeIndividual','Individual permissions',`<p class="opsHint">${role?'This employee uses a shared role. Change the role above to Individual permissions before editing individual access.':user.admin?'These settings apply only to this employee.':'An administrator can change individual permissions.'}</p><div class="officeEmployeeIndividualTools"><label>Find a permission<input type="search" data-individual-search placeholder="Search permissions"></label></div><div class="officePermissionGrid">${Object.entries(catalog.permissions).map(([k,label])=>`<label class="officePermissionRow"><span><strong>${esc(label)}</strong></span><input type="checkbox" name="grant_${k}" data-employee-grant="${k}" ${grants[k]?'checked':''} ${role||!user.admin?'disabled':''}></label>`).join('')}</div>`,'Save individual access');
+    pane.innerHTML=formMarkup('officeEmployeeRole','Shared role',`<label>Role<select name="role_id"><option value="" ${!user.admin&&assigned?'disabled':''}>Individual permissions (existing)</option>${roles.roles.filter(r=>!r.builtin||user.admin).map(r=>`<option value="${r.id}" ${!user.admin&&r.id!==assigned&&Object.entries(r.grants).some(([k,v])=>v&&!roles.grantable.includes(k))?'disabled':''}>${esc(r.name)}</option>`).join('')}</select></label><p class="opsHint">Administrator grants full access across all applications. Changing administrator access signs this employee out. Individual permissions are kept when a role is assigned.</p>`,'Save role assignment')+`<div class="opsFormBody"><h4>Current access</h4><p>${esc(role?.name||'Individual permissions')} · ${Object.values(grants).filter(Boolean).length} enabled permissions</p>${role&&can('manage_roles')?'<button type="button" data-open-roles>Manage roles & permissions</button>':''}</div>`+formMarkup('officeEmployeeIndividual','Individual permissions',`<p class="opsHint">${role?'This employee uses a shared role. Change the role above to Individual permissions before editing individual access.':user.admin?'These settings apply only to this employee.':'An administrator can change individual permissions.'}</p><div class="officeEmployeeIndividualTools"><label>Find a permission<input type="search" data-individual-search placeholder="Search permissions"></label></div><div class="officePermissionGrid">${Object.entries(catalog.permissions).map(([k,label])=>`<label class="officePermissionRow"><span><strong>${esc(label)}</strong></span><input type="checkbox" name="grant_${k}" data-employee-grant="${k}" ${grants[k]?'checked':''} ${role||!user.admin?'disabled':''}></label>`).join('')}</div>`,'Save individual access');
     const roleForm=pane.querySelector('#officeEmployeeRole'),individualForm=pane.querySelector('#officeEmployeeIndividual');roleForm.elements.role_id.value=String(assigned||'');
-    editor(roleForm,async()=>{otherEdits(roleForm);await api('admin/user-role',{name:person.name,role_id:roleForm.elements.role_id.value?Number(roleForm.elements.role_id.value):null});setTimeout(()=>{if(current())openPane('access');},0);},'Role assignment saved.');
+    editor(roleForm,async()=>{
+     otherEdits(roleForm);
+     const choice=roleForm.elements.role_id.value?Number(roleForm.elements.role_id.value):null;
+     const elevated=!!roles.roles.find(r=>r.id===choice)?.builtin;
+     await api('admin/user-role',{name:person.name,role_id:choice});
+     target.admin=elevated;
+     setTimeout(()=>{if(current())choose(target);},0);
+    },'Role assignment saved.');
     const individualEditor=editor(individualForm,async()=>{otherEdits(individualForm);const grants=Object.fromEntries([...individualForm.querySelectorAll('[data-employee-grant]')].map(e=>[e.dataset.employeeGrant,e.checked]));await api('admin/permissions',{name:person.name,grants,can_create:grants.create_appointments,see_requests:grants.see_requests});person.can_create=grants.create_appointments;person.see_requests=grants.see_requests;},'Individual permissions saved.');
     if(role||!user.admin)individualForm.querySelector('.opsSaveBar').hidden=true;
     individualForm.querySelector('[data-individual-search]').oninput=e=>{for(const row of individualForm.querySelectorAll('.officePermissionRow'))row.hidden=!row.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase());individualEditor.mark();};
@@ -2312,7 +2470,7 @@ async function officeRolesSettings(view,show,note,alive,editor,actions){
  const assigned=id=>Object.values(data.assignments).filter(value=>value===id).length;
  function renderRoles(){
   const matches=data.roles.filter(role=>role.name.toLowerCase().includes(roleSearch.value.trim().toLowerCase()));
-  list.innerHTML=matches.map(role=>`<button type="button" data-office-role="${role.id}" aria-pressed="${selected?.id===role.id}"><strong>${esc(role.name)}</strong><span>${assigned(role.id)} assigned · ${Object.values(role.grants).filter(Boolean).length} enabled</span></button>`).join('')||'<p>No matching roles. Select New role to add one.</p>';
+  list.innerHTML=matches.map(role=>`<button type="button" data-office-role="${role.id}" aria-pressed="${selected?.id===role.id}"><strong>${esc(role.name)}</strong><span>${assigned(role.id)} assigned · ${role.builtin?'Protected':Object.values(role.grants).filter(Boolean).length+' enabled'}</span></button>`).join('')||'<p>No matching roles. Select New role to add one.</p>';
   for(const button of list.querySelectorAll('button'))button.onclick=()=>{if(clean())choose(data.roles.find(role=>role.id===Number(button.dataset.officeRole)));};
  }
  function filter(){
@@ -2334,9 +2492,22 @@ async function officeRolesSettings(view,show,note,alive,editor,actions){
   root.querySelector('[data-role-assigned]').textContent=role?`${assigned(role.id)} assigned user${assigned(role.id)===1?'':'s'}. Saving changes updates access for all assigned users.`:'Create a permission set, then assign it to employees. Existing accounts stay unchanged.';
   root.querySelector('[data-role-permissions]').innerHTML=Object.entries(groups).map(([title,keys])=>`<section class="officePermissionGroup" data-group="${esc(title)}"><h4>${esc(title)}</h4><div class="officePermissionGrid">${keys.map(key=>{const locked=!user.admin&&!data.grantable.includes(key);return `<label class="officePermissionRow"><span><strong>${esc(data.permissions[key])}</strong>${locked?'<small>Administrator-controlled</small>':''}</span><span class="officePermissionControl"><input type="checkbox" name="grant_${esc(key)}" data-office-grant="${esc(key)}" ${role?.grants[key]?'checked':''} ${locked?'disabled':''}><span data-permission-status></span></span></label>`;}).join('')}</div></section>`).join('');
   root.querySelector('[data-role-pages]').innerHTML=Object.entries(data.ops_pages).map(([key,label])=>{const locked=!user.admin&&!data.grantable_pages.includes(key);return `<label class="opsCheck"><input type="checkbox" name="ops_page_${esc(key)}" data-ops-page="${esc(key)}" ${(role?.ops_pages||data.grantable_pages).includes(key)?'checked':''} ${locked?'disabled':''}> ${esc(label)}${locked?' (administrator-controlled)':''}</label>`;}).join('');
+  if(data.ops_pages.printorders && data.permissions.manage_print_orders){
+   const note=document.createElement('small');
+   note.textContent='For the Print Shop board, select both Print Shop orders here and Manage Print Shop order board in permissions.';
+   root.querySelector('[data-role-pages]').append(note);
+  }
+  name.disabled=!!role?.builtin;
+  form.querySelector('.opsSaveBar').hidden=!!role?.builtin;
+  if(role?.builtin){
+   root.querySelector('[data-role-heading]').textContent='Administrator · Protected';
+   root.querySelector('[data-role-assigned]').textContent=assigned(role.id)+' assigned · Full access to every application, including future permissions. Only an administrator can assign this role. It cannot be edited or deleted.';
+   form.querySelectorAll('[data-office-grant],[data-ops-page]').forEach(input=>input.disabled=true);
+  }
   filter();renderRoles();edit.reset();
  }
  const edit=editor(form,async()=>{
+  if(selected?.builtin)throw Error('Administrator is a protected role.');
   const grants=Object.fromEntries([...form.querySelectorAll('[data-office-grant]')].map(input=>[input.dataset.officeGrant,input.checked]));
   const ops_pages=[...form.querySelectorAll('[data-ops-page]:checked')].map(e=>e.dataset.opsPage);
   const payload={name:name.value,grants,ops_pages,...(selected?{id:selected.id}:{})};
@@ -2360,7 +2531,7 @@ async function officeRolesSettings(view,show,note,alive,editor,actions){
   catch(error){if(alive()){controls.forEach(([e,disabled])=>e.disabled=disabled);listStatus.textContent=error.message;}}
   finally{loading=false;}
  };
- choose(data.roles[0]||null);
+ choose(data.roles.find(r=>!r.builtin)||data.roles[0]||null);
 }
 
 async function officeOpsUpdates(view,show,note,alive){
@@ -3446,7 +3617,7 @@ officeNavigationGroups.splice(officeNavigationGroups.findIndex(g=>g.id==='transa
 officeNavigationGroups.find(g=>g.id==='sales'&&g.section==='reports').actions.push('shift-history');
 
 function shiftReportHTML(r,detail=false){
- const totals=`<section class="shiftTotals">${shiftTotal('Completed sales (including tax)',r.sales_total)}${shiftTotal('Tax included',r.tax)}${shiftTotal('Cash rounding',r.cash_rounding)}${shiftTotal('Cash collected after change',r.cash)}${shiftTotal('Store credit collected',r.store_credit)}${shiftTotal('Cash refunds',r.cash_refunds)}${shiftTotal('Store credit refunds',r.credit_refunds)}${shiftTotal('Employee cash advances',r.advances)}${shiftTotal('Net cash movement',r.net_cash)}</section>`;
+ const totals=`<section class="shiftTotals">${r.by_store?.['print-shop']?Object.entries(r.by_store).map(([id,v])=>shiftTotal(esc(id)+' · Net merchandise',v.net)+shiftTotal(esc(id)+' · Net tax',v.tax)).join(''):''}${shiftTotal('Completed sales (including tax)',r.sales_total)}${shiftTotal('Tax included',r.tax)}${shiftTotal('Cash rounding',r.cash_rounding)}${shiftTotal('Cash collected after change',r.cash)}${shiftTotal('Store credit collected',r.store_credit)}${shiftTotal('Cash refunds',r.cash_refunds)}${shiftTotal('Store credit refunds',r.credit_refunds)}${shiftTotal('Employee cash advances',r.advances)}${shiftTotal('Net cash movement',r.net_cash)}</section>`;
  const entries=r.events.map(e=>{
   const amount=e.kind==='payment'?e.payment.amount:e.kind==='sale'?e.sale.total:e.kind==='advance'?-e.advance.amount:e.kind==='refund'?-(e.refund.cash+e.refund.store_credit):0;
   const title={payment:'Payment applied',sale:'Receipt',void:'Unpaid void',advance:'Cash advance',refund:'Refund'}[e.kind];
@@ -3659,7 +3830,11 @@ if(!officeMode){
  function enter(access,startup=false){
   if(app==='office'||!access){close();return true;}
   state=access;
-  if(access.allowed){close();return true;}
+  if(access.allowed){
+   close();
+   if(startup&&access.changes?.length)window.reviewCardChanges(access.changes,false,false);
+   return true;
+  }
   needsBoot=needsBoot||startup;show(access);return false;
  }
  async function resume(access){
@@ -3687,7 +3862,8 @@ if(!officeMode){
     const data={action:'in'};
     if(state.require_location){status.textContent='Checking your location…';data.position=await position();}
     if(user!==person)return;
-    await api('workforce/punch',data);
+    const recorded=await api('workforce/punch',data);
+    if(recorded.changes?.length&&user===person)await window.reviewCardChanges(recorded.changes);
    }
    await resume(await api('account/work-access'));
   }catch(error){
@@ -3702,26 +3878,157 @@ if(!officeMode){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
 })();
 
+// Show the full change after the punch has been recorded, including on shared PIN clocks.
+window.reviewCardChanges=async function(changes,quick=false,clocked=true){
+ if(!changes?.length||document.querySelector('dialog.employeeReview[open]'))return;
+ const person=user;
+ for(const [index,item] of changes.entries()){
+  if(person!==user)return;
+  const decision=await new Promise(resolve=>{
+   const d=document.createElement('dialog');
+   d.className='workAccessDialog employeeReview';
+   d.setAttribute('aria-labelledby','employeeReviewTitle');
+   const kind=!item.before?'added':!item.after?'removed':'edited';
+   d.innerHTML=`<strong>${clocked?'Clock-in recorded · ':''}Change ${index+1} of ${changes.length}</strong>
+   <h2 id="employeeReviewTitle">Time card ${kind}</h2>
+   <p data-summary></p><p data-reason></p><div data-times></div>
+   <p>Do you agree with this change? Reject it if you have questions. Your response goes to accounting and leaves the recorded times unchanged.</p>
+   <label>Note for accounting (optional)<textarea rows="2" maxlength="500"></textarea></label>
+   <p role="alert"></p><div class="workAccessActions"><button type="button" data-answer="accepted" class="primary">Accept</button><button type="button" data-answer="rejected">Reject</button></div>`;
+   d.querySelector('[data-summary]').textContent=item.employee+' · '+item.actor+' · '+item.at.slice(0,16).replace('T',' ');
+   d.querySelector('[data-reason]').textContent='Reason: '+item.reason;
+   const stamp=value=>{
+    if(!value)return 'Open';
+    const [day,clock]=value.split('T'),[h,m,sec]=clock.split(':');
+    return day.slice(5).replace('-','/')+'/'+day.slice(0,4)+' · '+(Number(h)%12||12)+':'+m+(sec&&sec!=='00'?':'+sec:'')+(Number(h)<12?' AM':' PM');
+   };
+   for(const [label,card] of [['Before',item.before],['After',item.after]]){
+    const part=document.createElement('section'),title=document.createElement('strong');
+    title.textContent=label;part.append(title);
+    const lines=card?['In: '+stamp(card.start),'Out: '+stamp(card.end),...card.breaks.flatMap(b=>['Break: '+stamp(b.start),'Return: '+stamp(b.end)])]:['No time card'];
+    for(const line of lines){const div=document.createElement('div');div.textContent=line;part.append(div);}
+    d.querySelector('[data-times]').append(part);
+   }
+   let busy=false;
+   const timer=setInterval(()=>{if(person!==user||!d.open)d.close();},500);
+   const expiry=quick?setTimeout(()=>d.close(),175000):null;
+   d.onclose=()=>{clearInterval(timer);clearTimeout(expiry);d.remove();resolve(d.returnValue==='saved');};
+   d.setAttribute('closedby','none');
+   d.oncancel=e=>e.preventDefault();
+   d.onclick=async e=>{
+    const b=e.target.closest('[data-answer]');if(!b||busy)return;
+    if(!b.dataset.answer||user!==person){d.close();return;}
+    busy=true;for(const btn of d.querySelectorAll('button'))btn.disabled=true;
+    try{
+     await api('workforce/'+(quick?'quick/':'')+'answer-card-change',{audit:item.id,response:b.dataset.answer,note:d.querySelector('textarea').value});
+     d.close('saved');
+    }catch(err){
+     if(err.status===409){d.close('saved');return;}
+     d.querySelector('[role=alert]').textContent=err.message;
+     busy=false;for(const btn of d.querySelectorAll('button'))btn.disabled=false;
+    }
+   };
+   document.body.append(d);d.showModal();const heading=d.querySelector('h2');heading.tabIndex=-1;heading.focus();
+  });
+  if(!decision)return;
+ }
+};
+
 // END WORK ACCESS
 // BEGIN PIN KEYPAD
 // PIN sign-in uses our keypad, not the phone's software keyboard.
 (()=>{
- const modes=new WeakMap();
+
  const inputs=()=>[...document.querySelectorAll('#deskPinForm [name=pin],#opsStaffPin,#quickClockForm [name=pin]')];
  const isTouch=()=>document.documentElement.dataset.mobileView==='mobile'||matchMedia('(pointer:coarse)').matches||matchMedia('(max-width:740px)').matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+ function addPinSetup(input,replace=false){
+  const start=document.createElement('button');
+  start.type='button';start.className='staffPinLegacy';start.textContent=replace?'Change six-digit PIN':'No PIN? Text me a temporary PIN';
+  if(replace)input.closest("label").after(start);else input.form.append(start);
+  start.onclick=()=>{
+   const dialog=document.createElement('dialog');
+   dialog.setAttribute('aria-label','Set up a staff PIN');
+   dialog.style.cssText='width:min(410px,94vw);max-height:94dvh;overflow:auto;box-sizing:border-box';
+   dialog.innerHTML=`<form style="display:grid;gap:12px" autocomplete="off">
+    <h2>Set up a staff PIN</h2>
+    <p role="status">For employees without a PIN. Enter your username and the mobile number saved in OFFICE.</p>
+    <div data-fields style="display:grid;gap:10px">
+     <label>Username<input name="username" required maxlength="80" autocomplete="off"></label>
+     <label>Mobile number<input name="phone" type="tel" required maxlength="30" autocomplete="off"></label>
+    </div>
+    <p role="alert" hidden></p>
+    <button class="primary" type="submit">Text me a temporary PIN</button>
+    <button type="button" data-close>Cancel</button></form>`;
+   document.body.append(dialog);
+   const form=dialog.querySelector('form'),fields=form.querySelector('[data-fields]'),submit=form.querySelector('[type=submit]'),notice=form.querySelector('[role=status]'),error=form.querySelector('[role=alert]');
+   function pinFields(spec){
+      fields.innerHTML=spec.map(([label,name,size])=>`<label>${label}<input name="${name}" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{${size}}" maxlength="${size}" required></label>`).join('');
+      if(isTouch()){
+       const pad=document.createElement('div');pad.className='staffPinKeys';fields.append(pad);
+       const inputs=[...fields.querySelectorAll('input')];let current=inputs[0];
+       for(const el of inputs){el.readOnly=true;el.inputMode='none';el.onfocus=()=>current=el;}
+       for(const key of ['1','2','3','4','5','6','7','8','9','Clear','0','⌫']){
+        const button=document.createElement('button');button.type='button';button.textContent=key;
+        button.onclick=()=>{current.value=key==='Clear'?'':key==='⌫'?current.value.slice(0,-1):(current.value+key).slice(0,current.maxLength);
+         if(current.value.length===current.maxLength)current=inputs[inputs.indexOf(current)+1]||current;current.focus();
+         if(current.name==='oldPin'&&current.value.length===6)form.requestSubmit();};
+        pad.append(button);
+       }
+      }
+      fields.querySelector('input').focus();
+   }
+   if(replace){
+    input.value='';
+    dialog.setAttribute('aria-label','Change six-digit PIN');
+    form.querySelector('h2').textContent='Change six-digit PIN';
+    notice.textContent='A four-digit PIN is now required. Verify your old PIN to choose a four-digit PIN for Time Clock, DESK and STORE OPS.';
+    submit.textContent='Verify PIN';
+    pinFields([['Current six-digit PIN','oldPin',6]]);
+    fields.addEventListener('input',e=>{if(e.target.name==='oldPin'&&e.target.value.length===6)form.requestSubmit();});
+   }
+   let challenge='',busy=false;
+   dialog.onclose=()=>{form.reset();dialog.remove();};
+   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+   dialog.oncancel=e=>{if(busy)e.preventDefault();};
+   form.onsubmit=async e=>{
+    e.preventDefault();if(busy)return;
+    error.hidden=true;
+    const values=Object.fromEntries(new FormData(form));
+    if(replace&&!challenge&&!/^[0-9]{6}$/.test(values.oldPin)){error.textContent='Enter your old six-digit PIN.';error.hidden=false;return;}
+    if(challenge&&((!replace&&!/^[0-9]{6}$/.test(values.code))||!/^[0-9]{4}$/.test(values.newPin))){error.textContent=replace?'Choose four digits.':'Enter the six-digit code and a new four-digit PIN.';error.hidden=false;return;}
+    if(challenge&&values.newPin!==values.repeatPin){error.textContent='The new PINs must match.';error.hidden=false;return;}
+    busy=true;submit.disabled=true;dialog.querySelector('[data-close]').disabled=true;
+    try{
+     if(!challenge){
+      const reply=await api('staff-pin-setup',replace?{action:'verify_old',pin:values.oldPin}:{action:'request',...values});
+      challenge=reply.challenge;
+      notice.textContent=replace?'Choose a new four-digit PIN and enter it twice within three minutes.':'If your details match an eligible profile, a six-digit temporary PIN will arrive by text. It expires in 10 minutes. If no text arrives, ask a manager to check your profile.';
+      const spec=[['New four-digit PIN','newPin',4],['Confirm new PIN','repeatPin',4]];
+      if(!replace)spec.unshift(['Temporary PIN','code',6]);
+      pinFields(spec);
+      submit.textContent='Save PIN and sign in';
+     }else{
+      await api('staff-pin-setup',{action:replace?'replace_old':'set',challenge,code:values.code,pin:values.newPin});
+      dialog.close();input.value=values.newPin;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+     }
+    }catch(err){if(replace&&!challenge){form.reset();form.elements.oldPin.focus();}error.textContent=err.message;error.hidden=false;}
+    finally{busy=false;submit.disabled=false;dialog.querySelector('[data-close]').disabled=false;}
+   };
+   dialog.showModal();
+  };
+ }
  function configure(input){
   if(input.dataset.pinDigits)return;
-  const toggle=document.createElement('button');toggle.type='button';toggle.className='staffPinLegacy';
-  function mode(digits){
-   input.minLength=0;input.maxLength=digits;input.minLength=digits;input.pattern='[0-9]{'+digits+'}';input.value='';input.dataset.pinDigits=String(digits);
-   toggle.textContent=digits===4?'Use existing six-digit PIN':'Use four-digit PIN';toggle.setAttribute('aria-pressed',String(digits===6));
-   if(input.id==='opsStaffPin')document.querySelector('#opsPinHelp').textContent='Enter your '+digits+'-digit staff PIN. Sign-in starts automatically.';
-  }
-  toggle.onclick=()=>{mode(input.dataset.pinDigits==='4'?6:4);input.focus();};input.closest('label').after(toggle);modes.set(input,mode);mode(4);
+  input.dataset.pinDigits='4';
+  input.minLength=input.maxLength=4;
+  input.pattern='[0-9]{4}';
+  addPinSetup(input,true);
+  addPinSetup(input);
  }
  function sync(){for(const input of inputs()){configure(input);input.inputMode='none';input.readOnly=isTouch();input.setAttribute('virtualkeyboardpolicy','manual');}}
  const length=input=>Number(input.dataset.pinDigits||4);
- window.PinKeypad={isTouch,sync,length,reset(input){configure(input);modes.get(input)?.(4);}};
+ window.PinKeypad={isTouch,sync,length,reset(input){configure(input);input.value='';}};
  document.addEventListener('input',event=>{
   const input=event.target;if(!inputs().includes(input)||input.disabled)return;sync();
   input.value=input.value.replace(/[^0-9]/g,'').slice(0,length(input));

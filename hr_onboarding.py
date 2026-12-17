@@ -10,6 +10,7 @@ HR_CONSENT='You may use electronic records for this onboarding process or ask HR
 
 def hr_init(c):
     c.executescript("""
+CREATE TABLE IF NOT EXISTS hr_pending_roles(account TEXT PRIMARY KEY,role_id INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS hr_credentials(id INTEGER PRIMARY KEY CHECK(id=1),body BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS hr_settings(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS hr_enrollments(id TEXT PRIMARY KEY,account TEXT UNIQUE NOT NULL,token_hash TEXT UNIQUE NOT NULL,expires REAL NOT NULL,revision INTEGER NOT NULL,status TEXT NOT NULL,body BLOB NOT NULL);
@@ -80,6 +81,7 @@ def hr_auth(h,c):
     hr_secure(h);cookies=SimpleCookie();cookies.load(h.headers.get('Cookie',''));token=cookies.get('hr_session');s=HR_SESSIONS.get(token.value if token else '')
     if not s or s['expires']<time.time():raise Problem('Open your invitation and sign in again.',401)
     r=hr_row(c,s['id'])
+    if not c.execute('SELECT 1 FROM active_users WHERE name=?',(r['account'],)).fetchone():raise Problem('This invitation is unavailable.',401)
     if r['status']=='revoked' or s['token_hash']!=r['token_hash']:raise Problem('This invitation was replaced or revoked.',401)
     s["last_seen"]=time.time()
     s.setdefault("last_active",time.time())
@@ -188,7 +190,7 @@ def hr_get(h,c,path,q):
     if path=='notifications':return h.send(hr_notifications(c,u))
     if path=='employee-file':return hr_employee_file(h,c,u,q)
     if path=='dashboard':hr_reference_seed(c);hr_source_seed(c)
-    if path=='dashboard':return h.send(dict(notifications=hr_notifications(c,u),employers=HR_EMPLOYERS,settings=hr_settings(c),steps=HR_STEPS,templates=[dict(x) for x in c.execute('SELECT id,kind,title,edition,active,digest FROM hr_templates')],employees=[hr_summary(c,r) for r in c.execute('SELECT * FROM hr_enrollments ORDER BY rowid DESC')],mail=[dict(x) for x in c.execute('SELECT id,enrollment,status,error FROM hr_mail ORDER BY rowid DESC LIMIT 100')],email_ready=bool(hr_email_secret(c))))
+    if path=='dashboard':return h.send(dict(notifications=hr_notifications(c,u),employers=HR_EMPLOYERS,employee_roles=new_employee_roles(c,u),work_sites=new_employee_sites(c) if has_permission(u,'manage_users') else [],settings=hr_settings(c),steps=HR_STEPS,templates=[dict(x) for x in c.execute('SELECT id,kind,title,edition,active,digest FROM hr_templates')],employees=[hr_summary(c,r) for r in c.execute('SELECT * FROM hr_enrollments ORDER BY rowid DESC')],mail=[dict(x) for x in c.execute('SELECT id,enrollment,status,error FROM hr_mail ORDER BY rowid DESC LIMIT 100')],email_ready=bool(hr_email_secret(c))))
     if path=='employee':return h.send(hr_summary(c,hr_row(c,q.get('id',[''])[0]),True))
     raise Problem('HR page not found.',404)
 
@@ -224,7 +226,7 @@ def hr_post(h,c,path,d):
         key='hr:'+h.client_address[0];attempts=[t for t in ATTEMPTS.get(key,[]) if t>time.time()-300]
         if len(attempts)>=10:raise Problem('Too many attempts. Wait five minutes.',429)
         ATTEMPTS[key]=attempts+[time.time()];digest=hashlib.sha256(str(d.get('token','')).encode()).hexdigest()
-        r=c.execute('SELECT * FROM hr_enrollments WHERE token_hash=?',(digest,)).fetchone();u=c.execute('SELECT * FROM users WHERE name=?',(str(d.get('username','')),)).fetchone()
+        r=c.execute('SELECT * FROM hr_enrollments WHERE token_hash=?',(digest,)).fetchone();u=c.execute('SELECT * FROM active_users WHERE name=?',(str(d.get('username','')),)).fetchone()
         if not r or not u or r['account']!=u['name'] or r['status']=='revoked' or r['expires']<time.time() or not hmac.compare_digest(u['hash'],password(str(d.get('password','')),u['salt'])):raise Problem('Invitation or sign-in details are invalid or expired.',401)
         token=secrets.token_urlsafe(32);HR_SESSIONS[token]=dict(id=r['id'],token_hash=digest,expires=time.time()+3600);ATTEMPTS.pop(key,None);hr_event(c,r['id'],'employee','Signed in');c.commit()
         return h.send({'ok':True},cookie='hr_session='+token+'; HttpOnly; SameSite=Strict; Path=/api/hr; Max-Age=3600')
@@ -295,8 +297,11 @@ def hr_post(h,c,path,d):
         if c.execute('SELECT 1 FROM hr_enrollments WHERE id=?',(request,)).fetchone():return h.send({'ok':True,'id':request,'already_created':True})
         first=pos_text(d.get('first'),'first name',80);last=pos_text(d.get('last'),'last name',80);email=customer_email(d.get('email'));employer=d.get('employer')
         if employer not in HR_EMPLOYERS:raise Problem('Select the employer.')
-        username=hr_invitation_username(c,first,last);temp=secrets.token_urlsafe(14);h.add_user(c,username,temp,False)
+        role_id=new_employee_role(c,u,d)
+        username=hr_invitation_username(c,first,last);temp=secrets.token_urlsafe(14);h.add_user(c,username,temp,False,d.get('primary_site','default'))
         c.execute('INSERT INTO permissions VALUES(?,?,?)',(username,0,0));c.execute('INSERT INTO user_grants VALUES(?,?)',(username,json.dumps({k:False for k in PERMISSIONS})))
+        if role_id is not None:
+            c.execute('INSERT INTO hr_pending_roles VALUES(?,?)',(work_assignment_target(c,username),role_id))
         token=secrets.token_urlsafe(32);body=dict(first=first,middle=customer_text(d.get('middle',''),'middle name',80),last=last,phone=customer_text(d.get('phone',''),'phone',60),email=email,employer=employer,state='MS',password_changed=False)
         c.execute("INSERT INTO hr_enrollments VALUES(?,?,?,?,0,'invited',?)",(request,username,hashlib.sha256(token.encode()).hexdigest(),time.time()+604800,hr_pack(body)));link='https://operations.coastyfc.com/onboarding#'+token
         hr_sync_contact(c,dict(account=username),body)
@@ -339,6 +344,7 @@ def hr_post(h,c,path,d):
         if path=='complete':
             summary=hr_summary(c,r)
             if not summary['profile'].get('profile_complete') or any(s['status']!='accepted' for s in summary['steps']):raise Problem('Complete the employee profile and accept all required documents first.')
+            apply_pending_employee_role(c,r['account'],u)
             c.execute("UPDATE hr_enrollments SET status='complete',revision=revision+1 WHERE id=?",(ident,))
         hr_event(c,ident,u['name'],path);hr_completion_sync(c,ident)
     else:raise Problem('HR action not found.',404)

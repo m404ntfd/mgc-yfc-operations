@@ -254,7 +254,7 @@ async function officeJobSettings(view,show,note,alive,editor,actions){
 async function officeEmployeeSettings(view,show,note,alive,editor,actions){
  const directory=await api('admin/users');if(!alive())return;
  const root=view.root;root.classList.add('officeEmployeeSettings');
- show(`<div class="officeRoleWorkspace"><aside class="officeRoleDirectory"><h3>Employees</h3><label for="officeEmployeeSearch">Find an employee<input id="officeEmployeeSearch" type="search" placeholder="Search names"></label><div class="officeRoleList" data-employee-list></div>${can('manage_users')?'<button type="button" data-add-employee>Add users & assign roles</button>':''}</aside><section class="officeEmployeeEditor"><div class="opsFormBody"><h3 data-employee-name></h3><p class="opsHint" data-employee-kind></p><nav class="officeEmployeeTabs" aria-label="Employee settings"></nav><p data-employee-status role="status"></p></div><div data-employee-pane></div></section></div>`,note('One shared employee record','Profiles, roles, PINs and work assignments are shared with DESK and STORE OPS. Existing history stays connected to the employee.')+note('Save each section','Profile details, contact details, access, work assignments and security have their own Save and Discard controls.')+note('Permission-based access','You see only the settings you are allowed to manage. Administrators retain full access.'));
+ show(`<div class="officeRoleWorkspace"><aside class="officeRoleDirectory"><h3 data-directory-title>Employees</h3>${can('manage_users')?'<button type="button" data-archive-directory>Archived employees</button>':''}<label for="officeEmployeeSearch">Find an employee<input id="officeEmployeeSearch" type="search" placeholder="Search names"></label><div class="officeRoleList" data-employee-list></div>${can('manage_users')?'<button type="button" data-add-employee>Add users & assign roles</button>':''}</aside><section class="officeEmployeeEditor"><div class="opsFormBody"><h3 data-employee-name></h3><p class="opsHint" data-employee-kind></p><button type="button" data-archive-action hidden>Archive employee</button><nav class="officeEmployeeTabs"  aria-label="Employee settings"></nav><p data-employee-status role="status"></p></div><div data-employee-pane></div></section></div>`,note('One shared employee record','Profiles, roles, PINs and work assignments are shared with DESK and STORE OPS. Existing history stays connected to the employee.')+note('Save each section','Profile details, contact details, access, work assignments and security have their own Save and Discard controls.')+note('Permission-based access','You see only the settings you are allowed to manage. Administrators retain full access.'));
  const search=root.querySelector('#officeEmployeeSearch'),list=root.querySelector('[data-employee-list]'),tabs=root.querySelector('.officeEmployeeTabs'),pane=root.querySelector('[data-employee-pane]'),status=root.querySelector('[data-employee-status]');
  let person=null,activeTab='',loading=false,version=0;
  const clean=()=>{if(loading||[...root.querySelectorAll('form')].some(form=>changedForms.has(form))||writeCount){status.textContent='Save or discard your current employee changes first.';return false;}status.textContent='';return true;};
@@ -262,7 +262,43 @@ async function officeEmployeeSettings(view,show,note,alive,editor,actions){
  const clearEmployeeNotice=()=>{if(![...pane.querySelectorAll('form')].some(f=>changedForms.has(f)))status.textContent='';};pane.addEventListener('input',clearEmployeeNotice);pane.addEventListener('change',clearEmployeeNotice);
  search.oninput=renderList;root.querySelector('[data-add-employee]')?.addEventListener('click',()=>{if(clean())officeAction('users');});
  function allowed(){return [['profile','Profile',can('rename_users')&&(!person.admin||user.admin)],['access','Access',can('manage_users')],['startup','STORE OPS start',can('manage_users')&&(!person.admin||user.admin)],['work','Work assignments',can('manage_staff_schedule')],['security','Password & PIN',can('reset_passwords')&&(!person.admin||user.admin)]].filter(x=>x[2]);}
- function choose(target){person=target;renderList();if(!person){pane.innerHTML='<p>No employees have been added yet.</p>';return;}root.querySelector('[data-employee-name]').textContent=person.name;root.querySelector('[data-employee-kind]').textContent=person.admin?'Administrator · full application access':'Employee · shared account';const options=allowed();tabs.innerHTML=options.map(([key,title])=>`<button type="button" data-employee-tab="${key}">${title}</button>`).join('');for(const button of tabs.querySelectorAll('button'))button.onclick=()=>{if(clean())openPane(button.dataset.employeeTab);};openPane(options.some(x=>x[0]===activeTab)?activeTab:options[0]?.[0]);}
+ let archived=false;
+ const switcher=root.querySelector('[data-archive-directory]'),archiveButton=root.querySelector('[data-archive-action]');
+ async function openDirectory(next,message=''){
+  loading=true;
+  try{
+   const result=await api(next?'admin/archived-employees':'admin/users');
+   if(!alive())return;
+   directory.users=result.users;archived=next;search.value='';
+   root.querySelector('[data-directory-title]').textContent=next?'Archived employees':'Employees';
+   switcher.textContent=next?'Active employees':'Archived employees';
+   root.querySelector('[data-add-employee]').hidden=next;
+   loading=false;choose(directory.users[0]);status.textContent=message;
+  }catch(error){status.textContent=error.message;loading=false;}
+ }
+ if(switcher)switcher.onclick=()=>{if(clean())openDirectory(!archived);};
+ archiveButton.onclick=async()=>{
+  if(!clean()||!person)return;
+  const {name,account}=person;
+  if(!confirm(archived?'Restore '+name+' with their previous permissions and sign-in credentials?':'Archive '+name+'? They will be signed out and unable to sign in. Their records and existing shifts will be kept.'))return;
+  loading=true;archiveButton.disabled=true;
+  try{
+   await api('admin/employee-archive',{name,account,action:archived?'restore':'archive'});
+   if(alive())await openDirectory(archived,name+(archived?' restored.':' archived.'));
+  }catch(error){status.textContent=error.message;}
+  finally{loading=false;archiveButton.disabled=false;}
+ };
+ function choose(target){
+  person=target;renderList();
+  archiveButton.hidden=!can('manage_users')||!person||!!person.admin||person.name===user.name;
+  archiveButton.textContent=archived?'Restore employee':'Archive employee';
+  if(archived||!person){
+   ++version;tabs.replaceChildren();pane.replaceChildren();
+   root.querySelector('[data-employee-name]').textContent=person?.name||(archived?'No archived employees':'No employees');
+   root.querySelector('[data-employee-kind]').textContent=person?'Archived by '+person.actor+' on '+new Date(person.archived_at).toLocaleString()+'. Sign-in is disabled.':'';
+   return;
+  }
+  root.querySelector('[data-employee-name]').textContent=person.name;root.querySelector('[data-employee-kind]').textContent=person.admin?'Administrator · full application access':'Employee · shared account';const options=allowed();tabs.innerHTML=options.map(([key,title])=>`<button type="button" data-employee-tab="${key}">${title}</button>`).join('');for(const button of tabs.querySelectorAll('button'))button.onclick=()=>{if(clean())openPane(button.dataset.employeeTab);};openPane(options.some(x=>x[0]===activeTab)?activeTab:options[0]?.[0]);}
  const field=(key,label,value='',type='text',extra='')=>`<label>${label}<input name="${key}" type="${type}" value="${esc(value)}" ${extra}></label>`;
  const formMarkup=(id,title,body,save='Save changes')=>`<form id="${id}">${actions.replace('Save changes',save)}<div class="opsFormBody"><h4>${title}</h4>${body}</div></form>`;
  function otherEdits(form){if([...pane.querySelectorAll('form')].some(f=>f!==form&&changedForms.has(f)))throw Error('Save or discard changes in the other section first.');}
@@ -280,13 +316,22 @@ async function officeEmployeeSettings(view,show,note,alive,editor,actions){
    }else if(key==='access'){
     const [roles,catalog]=await Promise.all([api('roles'),api('admin/permission-catalog')]);if(!current())return;
     const assigned=roles.assignments[person.name],role=roles.roles.find(r=>r.id===assigned);
-    if(person.admin){pane.innerHTML='<div class="opsFormBody"><h4>Administrator access</h4><p>Administrators retain all permissions. Shared roles apply to employee accounts.</p></div>';return;}
+    if(person.admin&&(!user.admin||person.name===user.name||roles.fixed_admins?.includes(person.name))){
+     pane.innerHTML='<div class="opsFormBody"><h4>Administrator · Protected</h4><p>Full access to all applications and future permissions. This assignment cannot be changed here.</p></div>';return;
+    }
     const defaults=Object.fromEntries(Object.keys(catalog.permissions).map(k=>[k,false]));for(const k of ['view_schedule','submit_requests','cancel_appointments','call_contacts','text_contacts','navigate','change_own_password','submit_receipts'])defaults[k]=true;for(const k of ['create_appointments','edit_appointments','delete_appointments','update_status','review_requests','view_reports'])defaults[k]=!!person.can_create;defaults.see_requests=!!person.can_create&&!!person.see_requests;
     const individual={...(catalog.users.find(p=>p.name===person.name)?.grants||defaults)};for(const k of ['submit_receipts','view_schedule','show_vehicle_filter','show_search'])if(!(k in individual))individual[k]=true;
     const grants=role?.grants||individual;
-    pane.innerHTML=formMarkup('officeEmployeeRole','Shared role',`<label>Role<select name="role_id"><option value="" ${!user.admin&&assigned?'disabled':''}>Individual permissions (existing)</option>${roles.roles.map(r=>`<option value="${r.id}" ${!user.admin&&r.id!==assigned&&Object.entries(r.grants).some(([k,v])=>v&&!roles.grantable.includes(k))?'disabled':''}>${esc(r.name)}</option>`).join('')}</select></label><p class="opsHint">Saving assigns this role across applications. Existing individual permissions are kept when a role is assigned.</p>`,'Save role assignment')+`<div class="opsFormBody"><h4>Current access</h4><p>${esc(role?.name||'Individual permissions')} · ${Object.values(grants).filter(Boolean).length} enabled permissions</p>${role&&can('manage_roles')?'<button type="button" data-open-roles>Manage roles & permissions</button>':''}</div>`+formMarkup('officeEmployeeIndividual','Individual permissions',`<p class="opsHint">${role?'This employee uses a shared role. Change the role above to Individual permissions before editing individual access.':user.admin?'These settings apply only to this employee.':'An administrator can change individual permissions.'}</p><div class="officeEmployeeIndividualTools"><label>Find a permission<input type="search" data-individual-search placeholder="Search permissions"></label></div><div class="officePermissionGrid">${Object.entries(catalog.permissions).map(([k,label])=>`<label class="officePermissionRow"><span><strong>${esc(label)}</strong></span><input type="checkbox" name="grant_${k}" data-employee-grant="${k}" ${grants[k]?'checked':''} ${role||!user.admin?'disabled':''}></label>`).join('')}</div>`,'Save individual access');
+    pane.innerHTML=formMarkup('officeEmployeeRole','Shared role',`<label>Role<select name="role_id"><option value="" ${!user.admin&&assigned?'disabled':''}>Individual permissions (existing)</option>${roles.roles.filter(r=>!r.builtin||user.admin).map(r=>`<option value="${r.id}" ${!user.admin&&r.id!==assigned&&Object.entries(r.grants).some(([k,v])=>v&&!roles.grantable.includes(k))?'disabled':''}>${esc(r.name)}</option>`).join('')}</select></label><p class="opsHint">Administrator grants full access across all applications. Changing administrator access signs this employee out. Individual permissions are kept when a role is assigned.</p>`,'Save role assignment')+`<div class="opsFormBody"><h4>Current access</h4><p>${esc(role?.name||'Individual permissions')} · ${Object.values(grants).filter(Boolean).length} enabled permissions</p>${role&&can('manage_roles')?'<button type="button" data-open-roles>Manage roles & permissions</button>':''}</div>`+formMarkup('officeEmployeeIndividual','Individual permissions',`<p class="opsHint">${role?'This employee uses a shared role. Change the role above to Individual permissions before editing individual access.':user.admin?'These settings apply only to this employee.':'An administrator can change individual permissions.'}</p><div class="officeEmployeeIndividualTools"><label>Find a permission<input type="search" data-individual-search placeholder="Search permissions"></label></div><div class="officePermissionGrid">${Object.entries(catalog.permissions).map(([k,label])=>`<label class="officePermissionRow"><span><strong>${esc(label)}</strong></span><input type="checkbox" name="grant_${k}" data-employee-grant="${k}" ${grants[k]?'checked':''} ${role||!user.admin?'disabled':''}></label>`).join('')}</div>`,'Save individual access');
     const roleForm=pane.querySelector('#officeEmployeeRole'),individualForm=pane.querySelector('#officeEmployeeIndividual');roleForm.elements.role_id.value=String(assigned||'');
-    editor(roleForm,async()=>{otherEdits(roleForm);await api('admin/user-role',{name:person.name,role_id:roleForm.elements.role_id.value?Number(roleForm.elements.role_id.value):null});setTimeout(()=>{if(current())openPane('access');},0);},'Role assignment saved.');
+    editor(roleForm,async()=>{
+     otherEdits(roleForm);
+     const choice=roleForm.elements.role_id.value?Number(roleForm.elements.role_id.value):null;
+     const elevated=!!roles.roles.find(r=>r.id===choice)?.builtin;
+     await api('admin/user-role',{name:person.name,role_id:choice});
+     target.admin=elevated;
+     setTimeout(()=>{if(current())choose(target);},0);
+    },'Role assignment saved.');
     const individualEditor=editor(individualForm,async()=>{otherEdits(individualForm);const grants=Object.fromEntries([...individualForm.querySelectorAll('[data-employee-grant]')].map(e=>[e.dataset.employeeGrant,e.checked]));await api('admin/permissions',{name:person.name,grants,can_create:grants.create_appointments,see_requests:grants.see_requests});person.can_create=grants.create_appointments;person.see_requests=grants.see_requests;},'Individual permissions saved.');
     if(role||!user.admin)individualForm.querySelector('.opsSaveBar').hidden=true;
     individualForm.querySelector('[data-individual-search]').oninput=e=>{for(const row of individualForm.querySelectorAll('.officePermissionRow'))row.hidden=!row.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase());individualEditor.mark();};
@@ -329,7 +374,7 @@ async function officeRolesSettings(view,show,note,alive,editor,actions){
  const assigned=id=>Object.values(data.assignments).filter(value=>value===id).length;
  function renderRoles(){
   const matches=data.roles.filter(role=>role.name.toLowerCase().includes(roleSearch.value.trim().toLowerCase()));
-  list.innerHTML=matches.map(role=>`<button type="button" data-office-role="${role.id}" aria-pressed="${selected?.id===role.id}"><strong>${esc(role.name)}</strong><span>${assigned(role.id)} assigned · ${Object.values(role.grants).filter(Boolean).length} enabled</span></button>`).join('')||'<p>No matching roles. Select New role to add one.</p>';
+  list.innerHTML=matches.map(role=>`<button type="button" data-office-role="${role.id}" aria-pressed="${selected?.id===role.id}"><strong>${esc(role.name)}</strong><span>${assigned(role.id)} assigned · ${role.builtin?'Protected':Object.values(role.grants).filter(Boolean).length+' enabled'}</span></button>`).join('')||'<p>No matching roles. Select New role to add one.</p>';
   for(const button of list.querySelectorAll('button'))button.onclick=()=>{if(clean())choose(data.roles.find(role=>role.id===Number(button.dataset.officeRole)));};
  }
  function filter(){
@@ -351,9 +396,22 @@ async function officeRolesSettings(view,show,note,alive,editor,actions){
   root.querySelector('[data-role-assigned]').textContent=role?`${assigned(role.id)} assigned user${assigned(role.id)===1?'':'s'}. Saving changes updates access for all assigned users.`:'Create a permission set, then assign it to employees. Existing accounts stay unchanged.';
   root.querySelector('[data-role-permissions]').innerHTML=Object.entries(groups).map(([title,keys])=>`<section class="officePermissionGroup" data-group="${esc(title)}"><h4>${esc(title)}</h4><div class="officePermissionGrid">${keys.map(key=>{const locked=!user.admin&&!data.grantable.includes(key);return `<label class="officePermissionRow"><span><strong>${esc(data.permissions[key])}</strong>${locked?'<small>Administrator-controlled</small>':''}</span><span class="officePermissionControl"><input type="checkbox" name="grant_${esc(key)}" data-office-grant="${esc(key)}" ${role?.grants[key]?'checked':''} ${locked?'disabled':''}><span data-permission-status></span></span></label>`;}).join('')}</div></section>`).join('');
   root.querySelector('[data-role-pages]').innerHTML=Object.entries(data.ops_pages).map(([key,label])=>{const locked=!user.admin&&!data.grantable_pages.includes(key);return `<label class="opsCheck"><input type="checkbox" name="ops_page_${esc(key)}" data-ops-page="${esc(key)}" ${(role?.ops_pages||data.grantable_pages).includes(key)?'checked':''} ${locked?'disabled':''}> ${esc(label)}${locked?' (administrator-controlled)':''}</label>`;}).join('');
+  if(data.ops_pages.printorders && data.permissions.manage_print_orders){
+   const note=document.createElement('small');
+   note.textContent='For the Print Shop board, select both Print Shop orders here and Manage Print Shop order board in permissions.';
+   root.querySelector('[data-role-pages]').append(note);
+  }
+  name.disabled=!!role?.builtin;
+  form.querySelector('.opsSaveBar').hidden=!!role?.builtin;
+  if(role?.builtin){
+   root.querySelector('[data-role-heading]').textContent='Administrator · Protected';
+   root.querySelector('[data-role-assigned]').textContent=assigned(role.id)+' assigned · Full access to every application, including future permissions. Only an administrator can assign this role. It cannot be edited or deleted.';
+   form.querySelectorAll('[data-office-grant],[data-ops-page]').forEach(input=>input.disabled=true);
+  }
   filter();renderRoles();edit.reset();
  }
  const edit=editor(form,async()=>{
+  if(selected?.builtin)throw Error('Administrator is a protected role.');
   const grants=Object.fromEntries([...form.querySelectorAll('[data-office-grant]')].map(input=>[input.dataset.officeGrant,input.checked]));
   const ops_pages=[...form.querySelectorAll('[data-ops-page]:checked')].map(e=>e.dataset.opsPage);
   const payload={name:name.value,grants,ops_pages,...(selected?{id:selected.id}:{})};
@@ -377,7 +435,7 @@ async function officeRolesSettings(view,show,note,alive,editor,actions){
   catch(error){if(alive()){controls.forEach(([e,disabled])=>e.disabled=disabled);listStatus.textContent=error.message;}}
   finally{loading=false;}
  };
- choose(data.roles[0]||null);
+ choose(data.roles.find(r=>!r.builtin)||data.roles[0]||null);
 }
 
 async function officeOpsUpdates(view,show,note,alive){

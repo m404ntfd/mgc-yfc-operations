@@ -22,3 +22,7 @@ Reference: https://support.bowlingvision.com/search?collectionId=662181b6be54930
 Use Office task sections and Desk product groups as inspiration, retaining retail
 functions and excluding bowling-lane controls. This development version is not
 published; prepare preview screens before release.
+
+## Release tracking
+
+Keep PENDING-CHANGES.md current as changes are completed. Group entries by application and include the user-visible effect and any targeted checks. Before publishing, reconcile the list with the changes since the last release and show it to the owner for review. Hold full builds, release testing and publication until explicitly requested. Flag conflicting updates early. After publication, preserve the released entries in the release notes and start the next list from the published version.

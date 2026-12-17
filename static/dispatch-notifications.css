@@ -23,3 +23,12 @@
 .dispatchCancellationChoices button{width:100%;font-weight:700}
 @media(max-width:600px){#dispatchCancellationDialog{padding:16px}.dispatchCancellationChoices{grid-template-columns:1fr}}
 @media(max-width:480px){#dispatchTextDialog{padding:18px}#dispatchTextDialog .dispatchTextActions>*{flex:1 1 100%}}
+
+.job .dispatchTextToggle{display:none}
+@media(max-width:768px){
+ .job.expanded .dispatchTextToggle{display:flex;align-items:center;justify-content:space-between;gap:8px;grid-column:1/-1;width:100%;min-height:44px;padding:8px 12px;font-size:14px;text-align:left}
+ .dispatchTextToggle::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);flex:none}
+ .dispatchTextToggle[aria-expanded=true]::after{transform:rotate(225deg)}
+ .job .dispatchTextToggle[aria-expanded=false] ~ [data-text-success]{display:none}
+ .job .dispatchTextSummary[data-text-success]{border:0;padding:0 4px;margin:0;font-size:14px;line-height:1.35}
+}

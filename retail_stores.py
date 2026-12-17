@@ -5,6 +5,8 @@ Currency is integer cents and entered pounds are integer thousandths.
 """
 def stores_init(c):
     c.executescript('''
+CREATE TABLE IF NOT EXISTS print_tickets(sale INTEGER PRIMARY KEY REFERENCES pos_sales(id),created TEXT NOT NULL,items TEXT NOT NULL,stage INTEGER NOT NULL DEFAULT 0,revision INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS print_ticket_stage ON print_tickets(stage,sale);
 CREATE TABLE IF NOT EXISTS retail_stores(id TEXT PRIMARY KEY,revision INTEGER NOT NULL,body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS retail_terminal_stores(terminal TEXT PRIMARY KEY,store TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS retail_programs(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,body TEXT NOT NULL);
@@ -46,12 +48,12 @@ def stores_profile(c,ident='thrift-mart'):
         if ident=='thrift-mart' and profile.get('tax_bps') is None:
             profile['tax_bps']=pos_settings(c)['tax_bps']
         return profile
-    if ident not in ('thrift-mart','binopoly'):raise Problem('Store not found.',404)
+    if ident not in ('thrift-mart','binopoly','print-shop'):raise Problem('Store not found.',404)
     legacy=pos_settings(c)
-    return dict(id=ident,revision=0,name=(legacy.get('store') or 'Thrift Mart') if ident=='thrift-mart' else 'Binopoly',tax_bps=legacy['tax_bps'] if ident=='thrift-mart' else None,receipt=customer_settings(c,'receipt') if ident=='thrift-mart' else dict(CUSTOMER_DEFAULTS['receipt']))
+    return dict(id=ident,revision=0,name=(legacy.get('store') or 'Thrift Mart') if ident=='thrift-mart' else ('The Print Shop' if ident=='print-shop' else 'Binopoly'),tax_bps=legacy['tax_bps'] if ident=='thrift-mart' else None,receipt=customer_settings(c,'receipt') if ident=='thrift-mart' else dict(CUSTOMER_DEFAULTS['receipt']))
 
 def stores_list(c):
-    ids=['thrift-mart','binopoly']+[r[0] for r in c.execute("SELECT id FROM retail_stores WHERE id NOT IN ('thrift-mart','binopoly') ORDER BY id")]
+    ids=['thrift-mart','binopoly','print-shop']+[r[0] for r in c.execute("SELECT id FROM retail_stores WHERE id NOT IN ('thrift-mart','binopoly','print-shop') ORDER BY id")]
     return [stores_profile(c,i) for i in ids]
 
 def stores_terminal(c,device):
@@ -149,7 +151,9 @@ def stores_weight_line(c,cart,d):
     ident=pos_text(d.get('product'),'an item identifier',32);row=c.execute('SELECT * FROM pos_products WHERE id=?',(ident,)).fetchone()
     if not row:raise Problem('Product not found.',404)
     p=retail_product(c,row);rule=p['rules']
-    if rule.get('store_id','thrift-mart')!=stores_id(cart):raise Problem('This product belongs to another store.')
+    if rule.get('store_id','thrift-mart')!=stores_id(cart):
+        if stores_id(cart)=='thrift-mart' and rule.get('store_id')=='print-shop' and rule.get('shirt'):return None
+        raise Problem('This product belongs to another store.')
     if not rule.get('sold_by_weight'):return None
     if d.get('quantity')!=1 or d.get('choices') or d.get('open_price') is not None:raise Problem('Weighed items use one entered weight and their configured price per pound.')
     if not retail_available(rule):raise Problem('Product is not available.',409)
@@ -195,7 +199,7 @@ def stores_get(c,u,path,q):
         return dict(advance=dict(row) if row else None)
     if path=='cash-advance-setup':
         context=stores_advance_context(c,u,q.get('device',[''])[0])
-        employees=[dict(id=r[0],name=r[1]) for r in c.execute('SELECT p.profile_id,p.name FROM receipt_profiles p JOIN users u ON u.name=p.name WHERE p.profile_id<>? ORDER BY p.name COLLATE NOCASE',(u['receipt_owner'],))]
+        employees=[dict(id=r[0],name=r[1]) for r in c.execute('SELECT p.profile_id,p.name FROM receipt_profiles p JOIN active_users u ON u.name=p.name WHERE p.profile_id<>? ORDER BY p.name COLLATE NOCASE',(u['receipt_owner'],))]
         return dict(context=context,employees=employees)
 
     if path=='stores':return dict(stores=stores_list(c),programs=stores_programs(c),terminals=retail_config(c)['terminals'],assignments=dict(c.execute('SELECT terminal,store FROM retail_terminal_stores').fetchall()))
@@ -344,7 +348,74 @@ def stores_sale_prepare(c,cart,path):
         if not row:raise Problem('Open this register’s cash drawer before completing sales.')
         cart['drawer_id']=row[0]
 
+def print_ticket_save(c,sale,ident):
+    if sale.get('training'):return
+    items=[dict(index=i,name=line['name'],quantity=line['quantity']) for i,line in enumerate(sale['lines']) if line.get('shirt')]
+    if items:
+        c.execute("INSERT INTO print_tickets(sale,created,items) VALUES(?,?,?)",(ident,sale['at'],json.dumps(items)))
+        staff_alert_enqueue(c,'counter',ident)
+
+def print_ticket_access(u):
+    return has_permission(u,'manage_print_orders') and any(o['id']=='printorders' for o in section_options(u))
+
+def print_board(c,u,history=False,desk=False):
+    if desk:
+        thrift_require(u,'use_pos')
+    elif not print_ticket_access(u):raise Problem('Print Shop order access required.',403)
+    query="SELECT * FROM print_tickets WHERE stage=3 ORDER BY sale DESC LIMIT 100" if history else "SELECT * FROM print_tickets WHERE stage<3 ORDER BY sale"
+    orders=[]
+    for row in c.execute(query):
+        items=json.loads(row['items'])
+        returns=retail_refund_state(c,row['sale'])
+        for item in items:
+            item['returned']=sum(l['quantity'] for r in returns for l in r['lines'] if l['index']==item['index'])
+            item['quantity']-=item['returned']
+        orders.append(dict(id=row['sale'],created=row['created'],source='In store',stage=row['stage'],revision=row['revision'],returns=len(returns),items=items))
+    return dict(orders=orders)
+
+def print_ticket_change(c,u,d):
+    if not print_ticket_access(u):raise Problem('Print Shop order access required.',403)
+    ident=pos_int(d.get('id'),'ticket',1)
+    stage=pos_int(d.get('stage'),'order stage',0,3)
+    revision=pos_int(d.get('revision'),'revision')
+    if not c.in_transaction:c.execute('BEGIN IMMEDIATE')
+    row=c.execute('SELECT * FROM print_tickets WHERE sale=?',(ident,)).fetchone()
+    if not row or revision!=row['revision'] or d.get('returns')!=len(retail_refund_state(c,ident)):raise Problem('Order changed. Refresh before continuing.',409)
+    returned=sum(l['quantity'] for r in retail_refund_state(c,ident) for l in r['lines'] if l.get('revenue_store')=='print-shop' and any(i['index']==l['index'] for i in json.loads(row['items'])))
+    if returned>=sum(i['quantity'] for i in json.loads(row['items'])):
+        if stage!=3 or row['stage']==3:raise Problem('This order was refunded.')
+    elif abs(stage-row['stage'])!=1:raise Problem('Choose the next or previous stage.')
+    c.execute('UPDATE print_tickets SET stage=?, revision=revision+1 WHERE sale=?',(stage,ident))
+    c.execute('INSERT INTO audit VALUES(?,?,?,?)',(dt.datetime.now().isoformat(timespec='seconds'),u['name'],'Print Shop order #'+str(ident)+' moved to '+('New','Printing','Ready','Completed')[stage],''))
+    c.commit()
+    return dict(saved=True)
+
+def revenue_scope(record,store,original=None):
+    """Project a receipt for reporting only. The original tender and drawer remain intact."""
+    if not store:return record
+    home=stores_id(original or record)
+    lines=record['lines']
+    owners=[l.get('revenue_store',home) for l in lines]
+    if not owners or all(k==home for k in owners):return record if home==store else None
+    if store not in owners:return None
+    out=dict(record,store_id=store)
+    for key in ('lines','original_lines','reward_original'):
+        if record.get(key):out[key]=[l for l,k in zip(record[key],owners) if k==store]
+    for key in ('subtotal','tax'):out[key]=sum(l[key] for l in out['lines'])
+    out['total']=out['subtotal']+out['tax']
+    # Attribute shared tenders proportionally, with deterministic penny allocation.
+    keys=sorted(set(owners))
+    weights=[sum(l['subtotal']+l['tax'] for l,k in zip(lines,owners) if k==owner) for owner in keys]
+    def share(value):return retail_allocate(value,weights)[keys.index(store)] if sum(weights) else 0
+    out['store_credit']=share(record.get('store_credit',0))
+    out['cash_rounding']=share(record.get('cash_rounding',0))
+    cash=out['total']-out['store_credit']+out['cash_rounding']
+    if original is None:out.update(tender=cash,change=0)
+    else:out['cash']=cash
+    return out
+
 def stores_sale_saved(c,sale,ident):
+    print_ticket_save(c,sale,ident)
     stores_reward_allocate(c,sale,ident)
     for line in sale['lines']:
         if not line.get('gift_certificate'):continue
@@ -389,7 +460,7 @@ def stores_advance_post(c,u,d,finish):
         raise Problem('The terminal, store or drawer changed. Reopen Cash Advance before proceeding.',409)
     if context['drawers_enabled'] and context['drawer_id'] is None:raise Problem('Open this terminal’s cash drawer before issuing an advance.',409)
     employee=pos_text(d.get('employee'),'an employee',80)
-    person=c.execute('SELECT p.profile_id,p.name FROM receipt_profiles p JOIN users u ON u.name=p.name WHERE p.profile_id=?',(employee,)).fetchone()
+    person=c.execute('SELECT p.profile_id,p.name FROM receipt_profiles p JOIN active_users u ON u.name=p.name WHERE p.profile_id=?',(employee,)).fetchone()
     if not person:raise Problem('Choose a current employee from the shared user directory.')
     if employee==u['receipt_owner']:raise Problem('Another authorized employee must issue your own cash advance.',403)
     amount=pos_int(d.get('amount'),'cash advance amount',1)

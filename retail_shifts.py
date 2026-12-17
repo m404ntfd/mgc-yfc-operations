@@ -114,6 +114,13 @@ def shifts_report(c,ident):
     cash=sum(e['sale'].get('tender',0)-e['sale'].get('change',0) for e in legacy)+sum(p['amount'] for p in payments if p['method']=='cash')
     cash_refunds=sum(e['refund'].get('cash',0) for e in refunds)
     advances_total=sum(e['advance']['amount'] for e in advances)
+    result['by_store']={}
+    for sign,records,key in ((1,sales,'sale'),(-1,refunds,'refund')):
+        for entry in records:
+            for line in entry[key].get('lines',[]):
+                if line.get('donation') or line.get('gift_certificate'):continue
+                part=result['by_store'].setdefault(line.get('revenue_store',row['store']),dict(net=0,tax=0))
+                for field,src in [('net','subtotal'),('tax','tax')]:part[field]+=sign*line.get(src,0)
     result.update(events=events,completed=len(sales),voided=len(voids),sales_total=sum(e['sale']['total'] for e in sales),tax=sum(e['sale']['tax'] for e in sales),cash_rounding=sum(e['sale'].get('cash_rounding',0) for e in legacy)+sum(p.get('cash_rounding',0) for p in payments),cash=cash,store_credit=sum(e['sale'].get('store_credit',0) for e in legacy)+sum(p['amount'] for p in payments if p['method']=='store_credit'),cash_refunds=cash_refunds,credit_refunds=sum(e['refund'].get('store_credit',0) for e in refunds),advances=advances_total,net_cash=cash-cash_refunds-advances_total,users=sorted({e.get('cashier','') for e in events}-{''}))
     return result
 

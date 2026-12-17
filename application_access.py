@@ -3,7 +3,7 @@
 OFFICE_ACCESS_PERMISSIONS = ('view_customer_surveys','view_website_activity','view_all_receipts','view_cash_advances','manage_pos','manage_store_credit',
     'view_pos_sales','manage_users','manage_roles','manage_hr','review_staff_communications','unlock_users',
     'reset_passwords','rename_users','approve_pos_adjustments','transfer_pos_sales','refund_pos_sales',
-    'edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests',
+    'remove_time_cards','approve_time_cards','edit_time_cards','add_time_cards','export_payroll','manage_work_sites','review_requests',
     'manage_staff_schedule','backup_settings','create_backups','check_updates','configure_updates',
     'install_updates','view_audit','manage_vehicles')
 

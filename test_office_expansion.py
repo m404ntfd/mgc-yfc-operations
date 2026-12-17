@@ -30,7 +30,7 @@ class ExpansionTests(unittest.TestCase):
   self.assertEqual(self.f.call('pos-pin-login',{'pin':'6543'},other)[0],200)
   self.assertEqual(self.f.call('session',client=other)[1]['user']['name'],'Employee')
   self.f.call('logout',{},other);self.assertIsNone(self.f.call('session',client=other)[1]['user'])
-  for _ in range(8):self.assertEqual(self.f.call('pos-pin-login',{'pin':'111111'},other)[0],403)
+  for _ in range(8):self.assertEqual(self.f.call('pos-pin-login',{'pin':'1111'},other)[0],403)
   self.assertEqual(self.f.call('pos-pin-login',{'pin':'6543'},other)[0],429)
  def test_four_digit_pin_shared_login_and_existing_six_digit_pin(self):
   seed_legacy_test_pin('Second','004299')
@@ -42,7 +42,9 @@ class ExpansionTests(unittest.TestCase):
    tables=['work_periods','work_breaks','jobs','pos_sales','receipt_profiles']
    before={t:[tuple(r) for r in c.execute('SELECT * FROM '+t+' ORDER BY rowid')] for t in tables}
   self.post('admin/clock-pin',name='Employee',pin='0042')
-  for pin,name in [('0042','Employee'),('004299','Second')]:
+  for path in ['pos-pin-login','workforce/quick/login']:
+   self.assertEqual(self.f.call(path,{'pin':'004299'},self.f.client('old'))[0],403)
+  for pin,name in [('0042','Employee')]:
    client=self.f.client(name)
    self.assertEqual(self.f.call('pos-pin-login',{'pin':pin},client)[0],200)
    self.assertEqual(self.f.call('session',client=client)[1]['user']['name'],name)

@@ -1,21 +1,26 @@
-# CoastYouth Retail Checkout and Customer Display — v0.86.0
+# CoastYouth Retail Staff, Dispatch and Print Shop — v0.87.0
 
-DESK now supports partial cash and store-credit payments, with each applied payment and the remaining balance shown to the cashier and customer. Store-credit accounts are selected in a searchable popup, with Okay, Cancel, and Change controls. Searches include account, customer, and employee names.
+Update the Operations server first, then update the Windows applications and reopen mobile STORE OPS. Microsoft Artifact Signing is pending. This version is authorized for unsigned distribution. Windows may block unsigned installers. Keep Windows protection enabled.
 
-The customer touchscreen can answer the round-up question directly. Payment screens default to cash totals and display any configured cash rounding. Completed transactions show larger change due. Both receipt and customer views show the subtotal before discounts and taxes, a total-discount line, and item savings including allocated transaction discounts. The top-right Reservations link is now Store Ops.
+## Staff and timekeeping
 
-## Payment preservation
+- Staff PINs now require four digits. Before typing an old six-digit PIN, choose **Change six-digit PIN**, verify it, then enter the new PIN twice. The new PIN works in DESK, STORE OPS and Time Clock. Staff without a PIN can request a temporary verification code by text if their profile has a matching unique mobile number.
+- OFFICE can archive and restore employees while preserving their records. New employees default to Thrift Mart and, when available to the person assigning it, the Driver role. Both choices can be changed.
+- Administrators can assign the protected Administrator role. It cannot be edited or deleted. No account is automatically promoted.
+- Timekeeping adds a weekly schedule, a daily timeline and published schedule comparisons. Managers can review missing punches, approve timecards and reopen them. Changes clear approval.
+- Staff must accept or reject manual timecard changes at clock-in. Accounting can review their responses. Removing a closed card requires separate permission and a reason. Its original history is retained.
 
-Applied payments are recorded atomically and protected against duplicate retries. Partial payments survive reopening and interrupted connections. Partly paid transactions cannot be discarded or silently voided at end of day; they remain available to finish. Store-credit debits, refunds, cash drawer totals, shift reports, training transactions, and inventory reservations are covered by isolated regression tests. Card payments remain disabled.
+## STORE OPS
 
-## Installation
+- Requests now appears above Pending Requests. Mobile dispatch buttons stack vertically. Reservation field labels are bold. Tap the text summary for accepted and delivered message details and timestamps. Problems stay visible.
+- In My profile, choose Text notifications for Thrift Mart pickup requests, in-store shirts or website shirts. Alerts use the OFFICE mobile number, existing permissions and verified Mobiz service. Each is off by default.
 
-Update the actual Operations server to **0.86.0**, then fully close and reopen DESK and its customer display. Refresh browser pages. Computers already running DESK **1.28.0**, OFFICE **1.24.0**, and STORE OPS **1.11.0** do not need their desktop launchers reinstalled for these server-delivered changes. The all-in-one installer bundles the current application installers.
+## Print Shop
 
-## Validation and existing data
+- OFFICE adds shirt colors, sizes, print placement prices and optional online listings with photos. Confirm Print Shop taxes before selling.
+- DESK can ring up shirts with Thrift Mart items on one receipt. Register cash stays together while merchandise and tax are attributed to each store. STORE OPS adds a permission-controlled order board with progress, elapsed time, returns and optional sound.
+- Website checkout is still a preview. Online alerts require a connected checkout backend. This release does not enable online payments or Clover card processing.
 
-Checkout accounting and browser tests cover partial payments, multiple credit accounts, refunds, connection interruption recovery, customer round-up choices, discount displays, and desktop layouts. Upgrade checks use an isolated populated database and verify existing records and attachments, open time punches and breaks, backup, repeated startup, and rollback. Installer tests also check that reinstalling preserves existing data and configuration files.
+## Data preservation
 
-The update adds payment storage without replacing existing sales, accounts, reports, receipts, timecards, reservations, registrations, or settings. Publishing does not install the update on the live server.
-
-Microsoft publisher signing remains pending; this version follows the owner's authorization to publish unsigned without disabling Windows protection.
+Existing sales, receipts, reports, employee records, timecards, reservations and attachments are retained. The prior employee import and work site changes are not replayed. The populated v0.86.0 upgrade check verified preservation, backup, repeated startup and rollback in isolation.

@@ -28,7 +28,11 @@
  function enter(access,startup=false){
   if(app==='office'||!access){close();return true;}
   state=access;
-  if(access.allowed){close();return true;}
+  if(access.allowed){
+   close();
+   if(startup&&access.changes?.length)window.reviewCardChanges(access.changes,false,false);
+   return true;
+  }
   needsBoot=needsBoot||startup;show(access);return false;
  }
  async function resume(access){
@@ -56,7 +60,8 @@
     const data={action:'in'};
     if(state.require_location){status.textContent='Checking your location…';data.position=await position();}
     if(user!==person)return;
-    await api('workforce/punch',data);
+    const recorded=await api('workforce/punch',data);
+    if(recorded.changes?.length&&user===person)await window.reviewCardChanges(recorded.changes);
    }
    await resume(await api('account/work-access'));
   }catch(error){
@@ -70,3 +75,59 @@
  window.addEventListener('focus',()=>check());
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
 })();
+
+// Show the full change after the punch has been recorded, including on shared PIN clocks.
+window.reviewCardChanges=async function(changes,quick=false,clocked=true){
+ if(!changes?.length||document.querySelector('dialog.employeeReview[open]'))return;
+ const person=user;
+ for(const [index,item] of changes.entries()){
+  if(person!==user)return;
+  const decision=await new Promise(resolve=>{
+   const d=document.createElement('dialog');
+   d.className='workAccessDialog employeeReview';
+   d.setAttribute('aria-labelledby','employeeReviewTitle');
+   const kind=!item.before?'added':!item.after?'removed':'edited';
+   d.innerHTML=`<strong>${clocked?'Clock-in recorded · ':''}Change ${index+1} of ${changes.length}</strong>
+   <h2 id="employeeReviewTitle">Time card ${kind}</h2>
+   <p data-summary></p><p data-reason></p><div data-times></div>
+   <p>Do you agree with this change? Reject it if you have questions. Your response goes to accounting and leaves the recorded times unchanged.</p>
+   <label>Note for accounting (optional)<textarea rows="2" maxlength="500"></textarea></label>
+   <p role="alert"></p><div class="workAccessActions"><button type="button" data-answer="accepted" class="primary">Accept</button><button type="button" data-answer="rejected">Reject</button></div>`;
+   d.querySelector('[data-summary]').textContent=item.employee+' · '+item.actor+' · '+item.at.slice(0,16).replace('T',' ');
+   d.querySelector('[data-reason]').textContent='Reason: '+item.reason;
+   const stamp=value=>{
+    if(!value)return 'Open';
+    const [day,clock]=value.split('T'),[h,m,sec]=clock.split(':');
+    return day.slice(5).replace('-','/')+'/'+day.slice(0,4)+' · '+(Number(h)%12||12)+':'+m+(sec&&sec!=='00'?':'+sec:'')+(Number(h)<12?' AM':' PM');
+   };
+   for(const [label,card] of [['Before',item.before],['After',item.after]]){
+    const part=document.createElement('section'),title=document.createElement('strong');
+    title.textContent=label;part.append(title);
+    const lines=card?['In: '+stamp(card.start),'Out: '+stamp(card.end),...card.breaks.flatMap(b=>['Break: '+stamp(b.start),'Return: '+stamp(b.end)])]:['No time card'];
+    for(const line of lines){const div=document.createElement('div');div.textContent=line;part.append(div);}
+    d.querySelector('[data-times]').append(part);
+   }
+   let busy=false;
+   const timer=setInterval(()=>{if(person!==user||!d.open)d.close();},500);
+   const expiry=quick?setTimeout(()=>d.close(),175000):null;
+   d.onclose=()=>{clearInterval(timer);clearTimeout(expiry);d.remove();resolve(d.returnValue==='saved');};
+   d.setAttribute('closedby','none');
+   d.oncancel=e=>e.preventDefault();
+   d.onclick=async e=>{
+    const b=e.target.closest('[data-answer]');if(!b||busy)return;
+    if(!b.dataset.answer||user!==person){d.close();return;}
+    busy=true;for(const btn of d.querySelectorAll('button'))btn.disabled=true;
+    try{
+     await api('workforce/'+(quick?'quick/':'')+'answer-card-change',{audit:item.id,response:b.dataset.answer,note:d.querySelector('textarea').value});
+     d.close('saved');
+    }catch(err){
+     if(err.status===409){d.close('saved');return;}
+     d.querySelector('[role=alert]').textContent=err.message;
+     busy=false;for(const btn of d.querySelectorAll('button'))btn.disabled=false;
+    }
+   };
+   document.body.append(d);d.showModal();const heading=d.querySelector('h2');heading.tabIndex=-1;heading.focus();
+  });
+  if(!decision)return;
+ }
+};

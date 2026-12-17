@@ -828,6 +828,18 @@ body:not(.officeReceiptsEmbed):not(.officeOpsSettingsEmbed) #receiptCategoriesOp
 .staffPinKeys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
 .staffPinKeys button{min-height:52px;font-size:1.15rem;touch-action:manipulation}
 
+.employeeReview [data-times] section{margin:10px 0;padding:12px;border:1px solid currentColor;border-radius:10px;overflow-wrap:anywhere}
+.employeeReview textarea{width:100%;box-sizing:border-box;display:block;font:inherit;margin-top:6px}
+.employeeReview p,#employeeResponses article{overflow-wrap:anywhere}
+.employeeReview [data-answer="rejected"]{background:#902d27;color:white}
+#employeeResponses{padding:12px;margin:10px 0;background:var(--work-highlight);border-radius:10px}
+#employeeResponses summary{cursor:pointer;font-weight:700}
+#employeeResponses select{width:auto}
+
+dialog.employeeReview .workAccessActions button[data-answer="accepted"]{background:#08664e;color:#fff;border-color:#08664e}
+#payrollResponses{padding:12px;overflow-wrap:anywhere}
+#payrollResponses summary{cursor:pointer}
+
 /* END WORK ACCESS */
 /* BEGIN WEBSITE ACTIVITY */
 #websiteActivity{--website-view-color:color-mix(in srgb,var(--rt-accent,#246a94) 45%,var(--rt-text,#19334a));color:var(--rt-text,#19334a);max-width:1600px;margin:auto}

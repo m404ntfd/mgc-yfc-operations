@@ -228,7 +228,14 @@ function smsUrl(j,ua=navigator.userAgent,platform=navigator.platform,touch=navig
  return `sms:${number}${apple?'&':'?'}body=${encodeURIComponent(message)}`;
 }
 const expandedAppointments=new Set();
-function jobCard(j){return `<article data-appointment="${esc(j.id)}" class="job ${expandedAppointments.has(j.id)?'expanded':'collapsed'} status-${j.status==='In Route / In Progress'?'in-progress':esc(j.status.toLowerCase())}"><span class="statusBarText">${esc(j.status==='Canceled'?'Cancelled':j.status)}</span><div role="button" tabindex="0" data-toggle-appointment="${esc(j.id)}" aria-expanded="${expandedAppointments.has(j.id)}" aria-label="${expandedAppointments.has(j.id)?'Collapse':'Expand'} appointment for ${esc(j.customer)}" class="appointmentType ${j.type==='Delivery'?'typeDelivery':'typePickup'}"><span aria-hidden="true">${j.type==='Delivery'?'📦 ←':'→ 🏬'}</span> ${j.type==='Delivery'?'DELIVERY':'PICKUP'}</div><button class="expandAppointment" data-expand="${esc(j.id)}" aria-expanded="${expandedAppointments.has(j.id)}" aria-label="${expandedAppointments.has(j.id)?'Collapse':'Expand'} appointment for ${esc(j.customer)}">${expandedAppointments.has(j.id)?'▴ ▴ ▴':'▾ ▾ ▾'}</button><button class="editIcon" data-edit="${esc(j.id)}" aria-label="Edit appointment for ${esc(j.customer)}" title="Edit appointment">✎</button><div class="time">${esc(timeLabel(j.start))}<div class="muted">to ${esc(timeLabel(j.end))}${j.end.slice(0,10)!==j.start.slice(0,10)?' · '+esc(j.end.slice(0,10)):''}</div></div><div><span class="tag">${esc(j.request?'Request':j.status)}</span><h2>${esc(j.customer)}</h2><p>${esc(j.items)}</p><p>${esc(j.address)}</p><div class="contactActions"><a target="_blank" rel="noopener noreferrer" href="${esc(navigationUrl(j.address))}" aria-label="Navigate to ${esc(j.address)}">Navigate ↗</a>${j.phone?`<a href="tel:${esc(j.phone.replace(/[^+0-9*#,;]/g,''))}">Call ${esc(j.phone)}</a><a class="textCustomer" href="${esc(smsUrl(j))}" aria-label="${j.status==='Completed'?'Text thank you to':'Text on our way to'} ${esc(j.customer)}">${j.status==='Completed'?'Text Thank You':'Text On Our Way'}</a>${can('text_contacts')?'<button class="dispatchChooseText" type="button">Text customer…</button>':''}`:''}</div><p class="meta">${esc(j.vehicle)}${j.staff?' · '+esc(j.staff):''}</p>${j.notes?`<p class="muted">${esc(j.notes)}</p>`:''}${photoLinks(j)}</div><button class="statusUpdate" data-status="${esc(j.id)}">Status Update</button><div class="statusHistory">${j.statusUpdatedBy&&j.statusUpdatedAt?`Last updated by ‘<strong><em>${esc(j.statusUpdatedBy)}</em></strong>’ at ‘<strong><em>${esc(new Date(j.statusUpdatedAt).toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}))}</em></strong>’`:'Status update details unavailable for this older appointment.'}</div></article>`;}
+function dispatchDetails(notes){
+ return String(notes).split(/\r?\n/).map(line=>{
+  // Only style a leading field name. Leave times, URLs and the rest of the note intact.
+  const label=line.match(/^\s*[\p{L}][\p{L}\p{N} \t()&/,'\u2019#-]{0,79}:(?=\s|$)/u);
+  return label?'<strong>'+esc(label[0])+'</strong>'+esc(line.slice(label[0].length)):esc(line);
+ }).join('\n');
+}
+function jobCard(j){return `<article data-appointment="${esc(j.id)}" class="job ${expandedAppointments.has(j.id)?'expanded':'collapsed'} status-${j.status==='In Route / In Progress'?'in-progress':esc(j.status.toLowerCase())}"><span class="statusBarText">${esc(j.status==='Canceled'?'Cancelled':j.status)}</span><div role="button" tabindex="0" data-toggle-appointment="${esc(j.id)}" aria-expanded="${expandedAppointments.has(j.id)}" aria-label="${expandedAppointments.has(j.id)?'Collapse':'Expand'} appointment for ${esc(j.customer)}" class="appointmentType ${j.type==='Delivery'?'typeDelivery':'typePickup'}"><span aria-hidden="true">${j.type==='Delivery'?'📦 ←':'→ 🏬'}</span> ${j.type==='Delivery'?'DELIVERY':'PICKUP'}</div><button class="expandAppointment" data-expand="${esc(j.id)}" aria-expanded="${expandedAppointments.has(j.id)}" aria-label="${expandedAppointments.has(j.id)?'Collapse':'Expand'} appointment for ${esc(j.customer)}">${expandedAppointments.has(j.id)?'▴ ▴ ▴':'▾ ▾ ▾'}</button><button class="editIcon" data-edit="${esc(j.id)}" aria-label="Edit appointment for ${esc(j.customer)}" title="Edit appointment">✎</button><div class="time">${esc(timeLabel(j.start))}<div class="muted">to ${esc(timeLabel(j.end))}${j.end.slice(0,10)!==j.start.slice(0,10)?' · '+esc(j.end.slice(0,10)):''}</div></div><div><span class="tag">${esc(j.request?'Request':j.status)}</span><h2>${esc(j.customer)}</h2><p>${esc(j.items)}</p><p>${esc(j.address)}</p><div class="contactActions"><a target="_blank" rel="noopener noreferrer" href="${esc(navigationUrl(j.address))}" aria-label="Navigate to ${esc(j.address)}">Navigate ↗</a>${j.phone?`<a href="tel:${esc(j.phone.replace(/[^+0-9*#,;]/g,''))}">Call ${esc(j.phone)}</a><a class="textCustomer" href="${esc(smsUrl(j))}" aria-label="${j.status==='Completed'?'Text thank you to':'Text on our way to'} ${esc(j.customer)}">${j.status==='Completed'?'Text Thank You':'Text On Our Way'}</a>${can('text_contacts')?'<button class="dispatchChooseText" type="button">Text customer…</button>':''}`:''}</div><p class="meta">${esc(j.vehicle)}${j.staff?' · '+esc(j.staff):''}</p>${j.notes?`<p class="muted">${dispatchDetails(j.notes)}</p>`:''}${photoLinks(j)}</div><button class="statusUpdate" data-status="${esc(j.id)}">Status Update</button><div class="statusHistory">${j.statusUpdatedBy&&j.statusUpdatedAt?`Last updated by ‘<strong><em>${esc(j.statusUpdatedBy)}</em></strong>’ at ‘<strong><em>${esc(new Date(j.statusUpdatedAt).toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}))}</em></strong>’`:'Status update details unavailable for this older appointment.'}</div></article>`;}
 function render(){
  setTimeout(()=>{if(user)applyPermissions();},0);
  renderTotals();
@@ -241,7 +248,7 @@ function render(){
  for(const [id,selected]of [['dayTab',mode==='day'&&day===today],['weekTab',weekly&&from===weekStart(today)],['nextWeekTab',weekly&&from===shiftDate(weekStart(today),7)],['settingsTab',mode==='settings']]){$(id).classList.toggle('selected',selected);$(id).setAttribute('aria-pressed',String(selected));}
  $('prev').setAttribute('aria-label',weekly?'Previous week':'Previous day');$('next').setAttribute('aria-label',weekly?'Next week':'Next day');
 }
-function tab(t){mode=t;document.body.classList.toggle('settingsView',t==='settings');if(t==='settings'){setSectionHeader('Settings','settings');$('app').hidden=false;$('paging').hidden=true;$('receipts').hidden=true;$('receiptUpload').hidden=true;if($('receiptHistory'))$('receiptHistory').hidden=true;printPage.hidden=true;}else if(user)setSectionHeader('Thrift Mart Dispatch','dispatch');if(t==='settings'){if(can('check_updates'))loadUpdates();if(can('backup_settings')||can('create_backups'))loadBackups();if(can('unlock_users'))loadLoginSecurity();if(user.admin)loadReceiptSettings();settingsCategory(null);}$('schedule').hidden=['settings','reports'].includes(t);$('settings').hidden=t!=='settings';$('reports').hidden=t!=='reports';if(t==='reports')loadReport();render();}
+function tab(t){mode=t;document.body.classList.toggle('settingsView',t==='settings');if(t==='settings'){setSectionHeader('Settings','settings');$('app').hidden=false;$('paging').hidden=true;$('receipts').hidden=true;$('receiptUpload').hidden=true;if($('receiptHistory'))$('receiptHistory').hidden=true;printPage.hidden=true;}else if(user)setSectionHeader('Thrift Mart Dispatch','dispatch');if(t==='settings'){if(can('check_updates'))loadUpdates();if(can('backup_settings')||can('create_backups'))loadBackups();if(can('unlock_users'))loadLoginSecurity();if(user.admin)loadReceiptSettings();settingsCategory(null);}$('dispatchRequests').hidden=$('schedule').hidden=['settings','reports'].includes(t);$('settings').hidden=t!=='settings';$('reports').hidden=t!=='reports';if(t==='reports')loadReport();render();}
 function quickView(offset){const today=localDate(new Date());$('date').value=offset===null?today:shiftDate(weekStart(today),offset);tab(offset===null?'day':'week');}
 function openJob(id,type){if(user.can_create&&!state.vehicles.length){toast('Add a vehicle in Settings first.');if(user.admin)tab('settings');return;}editing=id?[...state.jobs,...(state.requests||[])].find(j=>j.id===id):null;$('jobForm').reset();$('jobForm').elements.status.innerHTML=(user.can_create?['Scheduled','In Route / In Progress','Completed','Canceled']:['Requested','Canceled']).map(v=>`<option value="${v}">${v==='Canceled'?'Cancelled':v}</option>`).join('');$('jobVehicle').innerHTML=state.vehicles.map(v=>`<option>${esc(v)}</option>`).join('');const j=editing||{state:'MS',type:type||'Pickup',status:user.can_create?'Scheduled':'Requested',start:$('date').value+'T09:00',end:$('date').value+'T10:00'};for(const [k,v]of Object.entries(j))if($('jobForm').elements[k])$('jobForm').elements[k].value=v;
 $('jobForm').elements.street.value=Object.hasOwn(j,'street')?j.street:(j.address||'');$('legacyAddress').hidden=!editing||!!j.street;
@@ -531,6 +538,90 @@ $('photoPreviewDialog').addEventListener('close',()=>{$('largePhoto').removeAttr
 
 $('jobs').addEventListener('keydown',e=>{const header=e.target.closest('[data-toggle-appointment]');if(header&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const id=header.dataset.toggleAppointment;header.click();document.querySelector(`[data-toggle-appointment="${id}"]`)?.focus();}});
 
+function mountPrintBoard(root,request,active){
+ const labels=['New','Printing','Ready','Completed'];
+ root.innerHTML='<div class="pb-head"><div><small>YFC OPS &nbsp; / &nbsp; THE PRINT SHOP</small><h1>Order board</h1></div><div class="pb-controls"><button data-tone>Sound off</button><button data-history>Completed</button><button data-full>Full screen</button></div></div><div role="status"></div><div class="pb-grid"></div>';
+ const get=s=>root.querySelector(s),grid=get('.pb-grid'),status=get('[role=status]');
+ let audio,history=false,previous=null,busy=false,epoch=0,live=false,notice='',last='';
+ function ding(){
+  if(!audio)return;
+  const tone=audio.createOscillator(),volume=audio.createGain();
+  tone.frequency.value=740;volume.gain.setValueAtTime(.18,audio.currentTime);
+  volume.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.6);
+  tone.connect(volume).connect(audio.destination);tone.start();tone.stop(audio.currentTime+.62);
+ }
+ get('[data-tone]').onclick=async e=>{
+  if(audio){audio.close();audio=null;e.target.textContent='Sound off';return}
+  try{audio=new AudioContext();await audio.resume();ding();get('[data-tone]').textContent='Sound on'}catch{audio=null;get('[data-tone]').textContent='Audio unavailable'}
+ };
+ const full=get('[data-full]');
+ full.hidden=!document.fullscreenEnabled;
+ full.onclick=()=>document.fullscreenElement?document.exitFullscreen():root.requestFullscreen();
+ document.addEventListener('fullscreenchange',()=>full.textContent=document.fullscreenElement===root?'Exit full screen':'Full screen');
+ get('[data-history]').onclick=()=>{
+  history=!history;get('[data-history]').textContent=history?'Back to board':'Completed';
+  last='';grid.replaceChildren();notice='';refresh();
+ };
+ function safe(value){const span=document.createElement('span');span.textContent=value;return span.innerHTML}
+ function card(o){
+  const canceled=o.items.every(i=>!i.quantity);
+  const age=Math.max(0,Math.floor((Date.now()-Date.parse(o.created))/60000));
+  const elapsed=age>=60?Math.floor(age/60)+'h '+age%60+'m':age+'m';
+  const lines=o.items.map(i=>'<p><strong>'+i.quantity+' ×</strong> '+safe(i.name)+(i.returned?'<b class="pb-alert">'+i.returned+' returned</b>':'')+'</p>').join('');
+  const action=(step,name)=>'<button data-id="'+o.id+'" data-step="'+step+'">'+name+'</button>';
+  return '<article><div class="pb-caption"><strong>#'+o.id+'</strong><span>'+safe(o.source)+' · '+elapsed+'</span></div>'+lines+
+   (canceled?'<b class="pb-alert">Fully refunded · Do not print</b>':'')+'<div class="pb-actions">'+
+   (canceled?(o.stage===3?'':action(3,'Dismiss refund')):((o.stage?action(o.stage-1,o.stage===3?'Reopen':'Back'):'')+(o.stage<3?action(o.stage+1,['Start printing','Mark ready','Complete'][o.stage]):'')))+'</div></article>';
+ }
+ let orders=[];
+ function render(){
+  const key=JSON.stringify([history,orders,Math.floor(Date.now()/60000)]);
+  if(key===last)return;
+  last=key;
+  grid.innerHTML=(history?[3]:[0,1,2]).map(n=>{
+   const group=orders.filter(o=>o.stage===n);
+   return '<div class="pb-lane" data-stage="'+n+'"><h2>'+labels[n]+' <span>'+group.length+'</span></h2>'+(group.map(card).join('')||'<p>No orders</p>')+'</div>';
+  }).join('');
+ }
+ grid.onclick=e=>{
+  const b=e.target.closest('[data-step]');if(!b||busy||!live)return;
+  const o=orders.find(o=>o.id===Number(b.dataset.id));
+  refresh({id:o.id,stage:Number(b.dataset.step),revision:o.revision,returns:o.returns});
+ };
+ async function refresh(change){
+  if(!active()){
+   if(!root.hidden){epoch++;root.hidden=true;grid.replaceChildren();last='';previous=null;orders=[];notice='';status.textContent='';history=false;get('[data-history]').textContent='Completed';if(document.fullscreenElement===root)document.exitFullscreen()}
+   return;
+  }
+  root.hidden=false;
+  if(busy)return;
+  busy=true;const version=epoch;
+  get('[data-history]').disabled=true;
+  if(change){grid.inert=true;notice='';status.textContent='Saving…'}
+  try{
+   if(change)try{await request('print-orders',change)}catch(err){notice='Check order status · '+err.message}
+   const pending=(await request('print-orders')).orders;
+   const data=history?(await request('print-orders?history=1')).orders:pending;
+   if(!active()||version!==epoch)return;
+   const arrivals=pending.filter(o=>o.stage===0&&!previous?.has(o.id));
+   if(previous&&arrivals.length){ding();notice='New order '+arrivals.map(o=>'#'+o.id).join(', ')}
+   previous=new Set(pending.map(o=>o.id));
+   orders=data;render();live=true;grid.inert=false;status.className='';
+   if(notice.startsWith('New order')&&!arrivals.length)notice='';status.textContent=(notice?notice+'   •   ':'')+pending.length+' open   •   Updated '+new Date().toLocaleTimeString();
+  }catch(err){
+   live=false;grid.inert=true;status.className='pb-alert';
+   if([401,403].includes(err.status)){grid.replaceChildren();last=''}
+   status.textContent='Updates paused · '+err.message+' · Retrying…';
+  }finally{busy=false;get('[data-history]').disabled=false}
+ }
+ new MutationObserver(()=>refresh()).observe(document.body,{attributes:true,attributeFilter:['data-section']});
+ setInterval(()=>refresh(),5000);
+ return refresh;
+}
+const orderScreen=document.createElement('section');
+orderScreen.id='printBoard';orderScreen.hidden=true;$('app').before(orderScreen);
+mountPrintBoard(orderScreen,api,()=>document.body.dataset.section==='printorders'&&can('manage_print_orders'));
+$('printordersSection').onclick=()=>storeSection('printorders');
 const printPage=document.createElement('section');printPage.id='printPurpose';printPage.hidden=true;printPage.className='panel';printPage.innerHTML='<h1>Dashboard</h1><p>This page is being designed. Check back soon.</p>';$('app').before(printPage);
 const printMenu=document.createElement('button');printMenu.id='printSection';printMenu.type='button';printMenu.textContent='Dashboard';printMenu.onclick=()=>storeSection('print');menuDivider.before(printMenu);
 let pagingEnabled=false,pagingTimer=null,lastPageId=0,pagingBusy=false;
@@ -546,11 +637,11 @@ function storeSection(section){
  section=section===true?'paging':section===false?'dispatch':section;document.body.classList.remove('settingsView');$('settings').hidden=true;
  $('receiptUpload').hidden=true;if($('receiptHistory'))$('receiptHistory').hidden=true;
  $('storeMenu').hidden=true;$('storeMenuButton').setAttribute('aria-expanded','false');
- if(!['dispatch','paging','receipts','print'].includes(section))section='dispatch';
+ if(!['dispatch','paging','receipts','print','printorders'].includes(section))section='dispatch';
  if(section==='paging'&&!can('send_pages')&&!can('receive_pages')){toast('Ask an administrator for paging permission.');return;}
  printPage.hidden=section!=='print';$('paging').hidden=section!=='paging';$('app').hidden=section!=='dispatch';$('receipts').hidden=section!=='receipts';
  if(section==='dispatch')quickView(null);
- setSectionHeader({dispatch:'Thrift Mart Dispatch',paging:'Store Associate Paging',receipts:'Receipts & Accounting',print:'Dashboard'}[section],section);
+ setSectionHeader({dispatch:'Thrift Mart Dispatch',paging:'Store Associate Paging',receipts:'Receipts & Accounting',print:'Dashboard',printorders:'Print Shop orders'}[section],section);
  $('reportsTab').hidden=section==='receipts'?false:section!=='dispatch'||!can('view_reports');$('pagingForm').hidden=!can('send_pages');$('enablePaging').disabled=!can('receive_pages')||pagingEnabled;
 }
 $('receiptsSection').onclick=()=>storeSection('receipts');
@@ -577,7 +668,7 @@ function setSectionHeader(title,section){
 let requestedReceipts=false;
 function populateDailySections(preference){
  const choices=$('sectionChoices');choices.replaceChildren();
- for(const id of ['dispatch','paging','receipts','print','workforce'])$(id+'Section').hidden=!preference.options.some(o=>o.id===id);
+ for(const id of ['dispatch','paging','receipts','print','printorders','workforce'])$(id+'Section').hidden=!preference.options.some(o=>o.id===id);
  for(const option of preference.options){const label=document.createElement('label');label.className='sectionChoice';const input=document.createElement('input');input.type='radio';input.name='section';input.value=option.id;input.required=true;input.checked=option.id===(requestedReceipts?'receipts':preference.section||preference.options[0].id);label.append(input,document.createTextNode(option.label));choices.append(label);}
  $('sectionChoiceError').textContent='';$('sectionDay').textContent=preference.date+' (server calendar day)';
 }
@@ -740,7 +831,7 @@ new MutationObserver(applyPageColors).observe(document.documentElement,{attribut
 applyPageColors();loadPageColors();setInterval(()=>loadPageColors(),60000);
 
 const employeeRoleLabel=document.createElement('label');employeeRoleLabel.innerHTML='Role<select id="employeeRole"><option value="">Individual permissions (existing)</option></select>';const employeeRole=employeeRoleLabel.querySelector('select');$('permissionFields').prepend(employeeRoleLabel);let employeeHadRole=false,employeeRolesData=null,employeeIndividualGrants={};
-function populateEmployeeRole(name,data){employeeRolesData=data;employeeHadRole=!!data.assignments[name];employeeRole.replaceChildren(new Option('Individual permissions (existing)',''));for(const role of data.roles)employeeRole.add(new Option(role.name,String(role.id)));employeeRole.value=employeeHadRole?String(data.assignments[name]):'';employeeRole.disabled=!!state.users.find(person=>person.name===name)?.admin;}
+function populateEmployeeRole(name,data){employeeRolesData=data;employeeHadRole=!!data.assignments[name];employeeRole.replaceChildren(new Option('Individual permissions (existing)',''));for(const role of data.roles.filter(r=>!r.builtin||user.admin))employeeRole.add(new Option(role.name,String(role.id)));employeeRole.value=employeeHadRole?String(data.assignments[name]):'';employeeRole.disabled=!!state.users.find(person=>person.name===name)?.admin;}
 function setEmployeeRoleMode(){
  const role=employeeRolesData?.roles.find(item=>String(item.id)===employeeRole.value),admin=!!state.users.find(p=>p.name===$('passwordUser').value)?.admin;
  $('userRoleSummary').textContent=admin?'Administrator · full access. Roles apply to employee accounts.':role?`${role.name} · ${Object.values(role.grants).filter(Boolean).length} enabled permissions. Changes to this role apply to every assigned user.`:'Individual access · existing permissions are retained. Choose a shared role to simplify management.';
@@ -757,6 +848,12 @@ function showRole(){
  $('roleAssignmentCount').textContent=selected?`${count} assigned user${count===1?'':'s'}. Saving changes updates access for all of them.`:'Create a reusable permission set, then assign it in a user’s Role tab.';
  buildPermissionEditor($('rolePermissions'),$('roleCategories'),rolesData.permissions,rolesData.groups,selected?.grants||{},'roleGrant',key=>!user.admin&&!rolesData.grantable.includes(key));
  selectRoleEditorTab('properties');$('roleStatus').textContent='';
+ $('roleName').disabled=!!selected?.builtin;
+ $('roleForm').querySelector('button[type=submit]').disabled=!!selected?.builtin;
+ if(selected?.builtin){
+  $('roleAssignmentCount').textContent='Administrator · Protected · All permissions and pages enabled.';
+  $('rolePermissions').querySelectorAll('input').forEach(el=>el.disabled=true);
+ }
 }
 let rolesLoadVersion=0;
 async function loadRoles(selected=''){
@@ -770,8 +867,8 @@ async function loadRoles(selected=''){
   if(version!==rolesLoadVersion||signedIn!==user)return;
   rolesData=data;select.replaceChildren(new Option('Create a new role',''));
   for(const role of data.roles)select.add(new Option(role.name,String(role.id)));
-  select.value=String(selected);showRole();
-  for(const field of fields)field.disabled=false;
+  select.value=String(selected);
+  for(const field of fields)field.disabled=false;showRole();
  }catch(e){if(version===rolesLoadVersion&&signedIn===user)$('roleStatus').textContent=e.message;}
 }
 const userSettingsTabs=document.createElement('nav');userSettingsTabs.className='settingsTabs userSettingsTabs';
@@ -798,8 +895,22 @@ function renderUserList(){
 }
 async function loadUserList(){
  const signedIn=user;
- const {users}=await api('admin/users');
- if(user===signedIn){state.users=users;renderUserList();}
+ const {users,work_sites=[],employee_roles=[]}=await api('admin/users');
+ if(user===signedIn){
+  state.users=users;renderUserList();
+  const form=$('userForm');
+  if(can('manage_users')&&!form.elements.primary_site){
+   const label=document.createElement('label'),site=document.createElement('select');
+   label.textContent='Primary work site';site.name='primary_site';label.append(site);
+   site.add(new Option('No assigned site',''));
+   for(const item of work_sites)site.add(new Option(item.name,item.id,!!item.selected,!!item.selected));
+   const roleLabel=document.createElement('label'),role=document.createElement('select');
+   roleLabel.textContent='Role';role.name='role_id';roleLabel.append(role);
+   role.add(new Option('Individual permissions',''));
+   for(const item of employee_roles)role.add(new Option(item.name,item.id,item.selected,item.selected));
+   form.querySelector('button').before(label,roleLabel);
+  }
+ }
 }
 const addUserStatus=document.createElement('dialog');
 addUserStatus.id='addUserStatus';
@@ -1591,11 +1702,14 @@ workPanel.innerHTML = `
   </div></details>
  </section>
  <section data-work-panel="team" hidden>
-  <div class="workScheduleHeading"><h3>Scheduling</h3><div class="workEmployeeActions"><button type="button" data-work-view="review">Review requests</button><button type="button" id="workCopyWeek">Copy week…</button></div></div>
+  <div class="workScheduleHeading"><h3>Scheduling</h3><button type="button" class="primary" id="workPublish" disabled>Publish week</button><div class="workEmployeeActions"><button type="button" data-work-view="review">Review requests</button><button type="button" id="workCopyWeek">Copy week…</button></div></div>
+  <div class="reviewTools"><label>Schedule view<select id="workDayView"><option value="">Week</option></select></label><span id="workPublished"></span><button type="button" data-work-view="time-cards">Time cards</button></div>
   <div class="workManagerFilters"><label>Employee<select id="workTeamEmployee"><option value="">All employees</option></select></label><label>Job<select id="workTeamJob"><option value="">All jobs</option></select></label><label>Location<select id="workTeamLocation"><option value="">All locations</option></select></label><button type="button" id="workTeamClear">Clear filters</button></div>
   <div id="workTeamSummary" class="workManagerSummary" role="status"></div>
+  <details class="scheduleHelp"><summary>Moving shifts and estimating hours</summary>
   <p class="workLegend">Drag a shift onto another employee in the same job section to reassign it. Dates and times stay the same. You can also use the Employee field in Edit shift.</p>
   <p>Hours after break are scheduling estimates only; actual timecards use recorded breaks. Shift dates and times use the server’s local time. Breaks are prorated for shifts spanning weeks.</p>
+  </details>
   <div id="workTeamShifts" class="workList"></div>
   <button type="button" id="workAddShift" class="primary">Add shift</button>
   <dialog id="workShiftDialog"><form id="workShiftForm" class="workForm" hidden>
@@ -1612,7 +1726,7 @@ workPanel.innerHTML = `
   </form></dialog>
  </section>
  <section data-work-panel="availability" hidden><h3>My availability</h3><p>Approved recurring unavailable periods and pending changes.</p><button type="button" id="workAvailabilityEdit">Request availability change</button><div id="workOwnAvailability" class="workList"></div></section>
- <section data-work-panel="my-cards" hidden><h3>My timecards</h3><div id="workOwnCards" class="workList"></div></section>
+ <section data-work-panel="my-cards" hidden><h3>My timecards</h3><button type="button" id="reviewMyChanges">Review pending changes</button><div id="workOwnCards" class="workList"></div></section>
  <dialog id="workCopyDialog"><form id="workCopyForm" class="workForm"><h3>Copy shifts to another week</h3><p>Copies the entire source week with the same employees, jobs, sites and local times. Schedule filters do not limit which shifts are copied. Existing shifts are kept. If any shift overlaps, nothing is copied.</p><label>Source Sunday<input type="date" name="source" required></label><label>Destination Sunday<input type="date" name="target" required></label><p id="workCopyError" role="alert"></p><div class="actions"><button type="button" id="workCopyCancel">Cancel</button><button class="primary">Copy shifts</button></div></form></dialog>
  <section data-work-panel="requests" hidden>
   <h3>My requests</h3>
@@ -1649,7 +1763,18 @@ workPanel.innerHTML = `
   <div class="actions"><button type="button" id="workRequestCancel">Cancel</button><button class="primary">Submit request</button></div>
  </form></dialog>
  <section data-work-panel="time-cards" hidden>
-  <h3>Time cards</h3><p>Clock and break times use the server’s local time. A reason is required for each correction.</p>
+  <div class="workScheduleHeading"><h3>Time cards</h3><button type="button" data-work-view="team">Scheduling</button></div>
+  <div class="reviewTools"><label>Employee<input type="search" id="workCardSearch" placeholder="Search employees"></label>
+   <label>Show<select id="workCardFilter"><option value="" data-title="All">All</option><option value="errors" data-title="Errors">Errors</option><option value="pending" data-title="Needs approval">Needs approval</option><option value="open" data-title="Clocked in">Clocked in</option><option value="approved" data-title="Approved">Approved</option></select></label>
+   <button type="button" data-work-view="time-cards">Refresh</button><span id="workCardVersion"></span></div>
+  <p>Server local time · Verify actual punches before correcting a card. Corrections require a reason and clear approval.</p>
+  <details id="employeeResponses" hidden></details>
+  <dialog class="workAccessDialog" id="removeCardDialog"><form id="removeWorkCard" class="workForm">
+   <h3>Remove closed time card?</h3><p data-card-label></p>
+   <p>This removes the hours from payroll totals. Original punches and breaks stay in the audit history. The employee will be asked to review this change.</p>
+   <label>Reason shared with employee<textarea required name="reason" maxlength="500"></textarea></label>
+   <p role="alert"></p><div class="actions"><button type="button" id="cancelCardRemoval">Cancel</button><button type="submit">Remove time card</button></div>
+  </form></dialog>
   <div id="workTimeCards" class="workList"></div><button type="button" class="primary" id="workAddCard" hidden>Add time card</button>
  </section>
  <section data-work-panel="time-card-audit" hidden>
@@ -1682,6 +1807,7 @@ workPanel.innerHTML = `
    <button type="submit" class="primary">Preview hours</button>
   </form>
   <p id="workPayrollStatus" role="status"></p>
+  <details id="payrollResponses" hidden></details>
   <div id="workPayrollRows"></div>
   <div id="workPayrollActions" hidden>
    <button type="button" id="workPayrollDownload" class="primary">Download QuickBooks CSV</button>
@@ -1785,11 +1911,11 @@ function workRender(data) {
   button.hidden=!button.hasAttribute('data-work-home-punch')&&!allowed.includes(punch);
   button.disabled=workBusy || !allowed.includes(punch) || (data.require_location&&!data.sites_ready&&['in','out'].includes(punch));
  }
- const permissions={team:data.manage_schedule,review:data.manage_review,'time-cards':data.edit_time_cards||data.add_time_cards,'time-card-audit':!!user?.admin,payroll:data.export_payroll,sites:data.manage_sites};
+ const permissions={team:data.manage_schedule,review:data.manage_review,'time-cards':data.remove_time_cards||data.approve_time_cards||data.edit_time_cards||data.add_time_cards,'time-card-audit':!!user?.admin,payroll:data.export_payroll,sites:data.manage_sites};
  for(const [view,allowed] of Object.entries(permissions))for(const b of workPanel.querySelectorAll('[data-work-view="'+view+'"]'))b.hidden=!allowed;
  $('workManagerMenu').hidden=!Object.values(permissions).some(Boolean);
  $('workSetupMenu').hidden=!data.manage_sites;
- $('workHomeManager').hidden=!data.manage_schedule&&!data.manage_review&&!data.edit_time_cards&&!data.add_time_cards&&!data.export_payroll&&!data.manage_sites&&!user?.admin;
+ $('workHomeManager').hidden=!data.manage_schedule&&!data.manage_review&&!data.remove_time_cards&&!data.export_payroll&&!data.approve_time_cards&&!data.edit_time_cards&&!data.add_time_cards&&!data.manage_sites&&!user?.admin;
  workRenderHome(data);
  workRenderMine(data);
  workTick();
@@ -1799,21 +1925,21 @@ async function workLoad(version = workVersion) {
  try {
   const data=await workApi(workQuick?'quick':'overview'+query);
   if (workPanel.hidden || version!==workVersion || request!==workFetch || user!==signedIn) return;
-  if ((workView==='time-card-audit'&&!user?.admin)||(workView==='payroll'&&!data.export_payroll)||(workView==='time-cards'&&!data.edit_time_cards&&!data.add_time_cards)||(workView==='team'&&!data.manage_schedule)||(workView==='review'&&!data.manage_review)||(workView==='sites'&&!data.manage_sites)) {
+  if ((workView==='time-card-audit'&&!user?.admin)||(workView==='payroll'&&!data.export_payroll)||(workView==='time-cards'&&!data.remove_time_cards&&!data.approve_time_cards&&!data.edit_time_cards&&!data.add_time_cards)||(workView==='team'&&!data.manage_schedule)||(workView==='review'&&!data.manage_review)||(workView==='sites'&&!data.manage_sites)) {
    workSelect('clock');return;
   }
   workRender(data);
   if (workView==='team') {
    const result=await workApi('team'+query);
    if (workPanel.hidden || version!==workVersion || request!==workFetch || user!==signedIn) return;
-   workTeam=result;
+   workTeam={...result,loadedWeek:data.week};
    $('workAddShift').disabled=false;
-   workRenderGrid(result,data.week);
+   workRenderGrid(workTeam,data.week);
   }
   if(workView==='time-cards'){
    const result=await workApi('time-cards?week='+encodeURIComponent(data.week));
    if (workPanel.hidden||version!==workVersion||request!==workFetch||user!==signedIn)return;
-   workRenderTimeCards(result.cards,result.people);
+   workResponseHistory(result.changes||[]);workRenderTimeCards(result.cards,result.people,result.publication);
   }
   if(workView==='my-cards'){
    const result=await workApi('my-time-cards'+query);
@@ -1860,11 +1986,12 @@ function workSelect(view) {
  $('workWeekControls').hidden=!['mine','team','time-cards','my-cards'].includes(view);
  $('workShiftDialog').close();$('workRequestDialog').close();$('workCardDialog').close();$('workReviewDialog').close();
  $('workShiftForm').hidden=$('workSiteForm').hidden=true;
- if(view==='time-cards'){$('workTimeCards').textContent='Loading time cards…';$('workAddCard').hidden=true;}
+ $('removeCardDialog').close();$('employeeResponses').hidden=true;
+ if(view==='time-cards'){$('workCardFilter').onchange=$('workCardSearch').oninput=null;$('workCardVersion').textContent='';$('workTimeCards').textContent='Loading time cards…';$('workAddCard').hidden=true;}
  if(view==='time-card-audit'){$('workTimeAudit').textContent='Loading audit entries…';$('workAuditOlder').hidden=true;}
  if(view==='team'){
   $('workTeamShifts').textContent='Loading shifts…';
-  $('workAddShift').disabled=true;
+  $('workPublish').disabled=true;$('workAddShift').disabled=true;
  }
  if(view==='sites'){
   $('workSiteList').textContent='Loading work sites…';
@@ -1943,7 +2070,11 @@ async function workPunch(action) {
    data.position=await workPosition();
   }
   if (user!==signedIn || version!==workVersion || workPanel.hidden) return;
-  await workApi(workQuick?'quick/punch':'punch',data);
+  const recorded=await workApi(workQuick?'quick/punch':'punch',data);
+  if(recorded.changes?.length&&user===signedIn&&version===workVersion){
+   if(workQuick)clearTimeout(workQuickTimeout);
+   await window.reviewCardChanges(recorded.changes,workQuick);
+  }
   if (user===signedIn && version===workVersion) {
    if(workQuick)workCloseQuick('Punch recorded.');
    else workStatus('Punch recorded.');
@@ -2103,7 +2234,7 @@ loginClock.textContent='Time Clock';
 $('login').querySelector('button.primary').after(loginClock);
 loginClock.onkeydown=e=>{if(e.key===' '){e.preventDefault();loginClock.click();}};
 const quickClockDialog=document.createElement('dialog');
-quickClockDialog.innerHTML='<form id="quickClockForm"><h2>Time Clock</h2><label>Time Clock PIN<input name="pin" type="password" inputmode="none" readonly autocomplete="off" pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" required></label><p id="quickClockError" role="alert"></p><div class="actions"><button type="button" id="quickClockCancel">Cancel</button><button class="primary">Open Time Clock</button></div></form>';
+quickClockDialog.innerHTML='<form id="quickClockForm"><h2>Time Clock</h2><label>Time Clock PIN<input name="pin" type="password" inputmode="none" readonly autocomplete="off" pattern="[0-9]{4}" maxlength="4" required></label><p id="quickClockError" role="alert"></p><div class="actions"><button type="button" id="quickClockCancel">Cancel</button><button class="primary">Open Time Clock</button></div></form>';
 document.body.append(quickClockDialog);
 loginClock.onclick=e=>{
  e.preventDefault();
@@ -2117,7 +2248,7 @@ let quickPinBusy=false;
 $('quickClockForm').onsubmit=async e=>{
  e.preventDefault();if(quickPinBusy)return;
  const form=e.currentTarget,button=e.submitter||e.currentTarget.querySelector('button.primary');
- if(!/^(?:[0-9]{4}|[0-9]{6})$/.test(form.elements.pin.value)){$('quickClockError').textContent='Enter your 4- or 6-digit staff PIN.';return;}
+ if(!/^[0-9]{4}$/.test(form.elements.pin.value)){$('quickClockError').textContent='Enter your 4-digit staff PIN.';return;}
  quickPinBusy=true;for(const control of form.elements)control.disabled=true;
  $('quickClockError').textContent='';
  try{
@@ -2235,6 +2366,56 @@ $('profileWelcomeUpload').onclick=()=>profileMenu.click();
 $('profileWelcomeCamera').onclick=()=>{profileMenu.click();profileStartCamera();};
 
 const profileApi=(path,data)=>api('profile/'+path,data);
+const alertForm=document.createElement('form');
+alertForm.id='staffTextAlerts';
+alertForm.innerHTML=`<fieldset><legend>Text notifications</legend>
+ <p data-phone></p>
+ <label><input type="checkbox" value="pickup">New Thrift Mart pickup requests</label>
+ <label><input type="checkbox" value="counter">New in-store T-shirt orders</label>
+ <label><input type="checkbox" value="website">New website T-shirt orders</label>
+ <p data-service></p>
+ <button type="submit">Save text notifications</button>
+ <p role="status"></p></fieldset>`;
+profileDialog.append(alertForm);
+let alertVersion=0;
+async function profileAlerts(save=false){
+ const version=++alertVersion;
+ const fields=alertForm.querySelector('fieldset'),status=alertForm.querySelector('[role=status]');
+ const choices=[...fields.querySelectorAll('input')];
+ const action=fields.querySelector('button');
+ if(!save){
+  fields.querySelector('[data-phone]').textContent='';
+  fields.querySelector('[data-service]').textContent='';
+  for(const box of choices){box.checked=false;box.parentElement.hidden=true;}
+  action.hidden=true;
+ }
+ fields.disabled=true;
+ status.textContent=save?'Saving…':'Checking notification options…';
+ try{
+  const data=await profileApi('text-alerts',save?{phone:alertForm.dataset.phone,topics:choices.filter(b=>b.checked).map(b=>b.value)}:undefined);
+  if(version!==alertVersion||!profileDialog.open)return;
+  alertForm.dataset.phone=data.phone;
+  fields.querySelector('[data-phone]').textContent=!data.allowed.length?'No alerts are available for your current permissions.':data.phone?'Send alerts to '+data.phone+' from your OFFICE profile. Uncheck an option and save to stop it.':'Ask a manager to add your mobile number in OFFICE to enable alerts.';
+  for(const box of choices){
+   box.parentElement.hidden=!data.allowed.includes(box.value);
+   box.disabled=!data.phone||box.parentElement.hidden;
+   box.checked=data.topics.includes(box.value);
+  }
+  fields.querySelector('[data-service]').textContent=[
+   !data.ready&&data.allowed.length?'Texting is unavailable until an administrator connects Mobiz.':'',
+   !data.online&&data.allowed.includes('website')?'Website alerts will start when online checkout is connected.':''
+  ].filter(Boolean).join(' ');
+  action.hidden=!data.allowed.length||!data.phone;
+  fields.disabled=false;
+  status.textContent=save?'Text preferences saved.':'';
+ }catch(error){
+  if(version!==alertVersion)return;
+  fields.disabled=false;
+  status.textContent=error.message;
+ }
+}
+alertForm.onsubmit=event=>{event.preventDefault();profileAlerts(true);};
+profileDialog.addEventListener('close',()=>{alertVersion++;alertForm.reset();delete alertForm.dataset.phone;});
 let photoPendingCount=0,showPhotoReview=false;
 function profileReset(){
  photoNotifications.hidden=true;
@@ -2300,6 +2481,7 @@ profileMenu.onclick=async()=>{
  $('profilePhotoStatus').textContent='Loading profile…';
  $('profilePhotoSubmit').textContent=user?.admin?'Save profile picture':'Submit for approval';
  profileDialog.showModal();
+ profileAlerts();
  try{await loadProfilePhoto();}catch(e){$('profilePhotoStatus').textContent=e.message;}
 };
 $('closeProfilePhoto').onclick=()=>profileDialog.close();
@@ -2599,6 +2781,7 @@ function workShiftOverlapsAbsence(shift,absence){
 }
 function workCurrentJob(name){return workTeam?.job_aliases?.[name]||name;}
 function workRenderGrid(team,week){
+ if(team.loadedWeek&&team.loadedWeek!==week)return;
  team={...team,shifts:team.shifts.map(s=>({...s,job:team.job_aliases?.[s.job]||s.job}))};
  const days=[6,0,1,2,3,4,5].map((weekday,i)=>({label:workWeekdays[weekday],day:workDateOffset(week,i),next:workDateOffset(week,i+1)}));
  let jobs=[...new Set([...(team.jobs||[]),...team.people.flatMap(p=>p.jobs),...team.shifts.map(s=>s.job)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
@@ -2616,6 +2799,14 @@ function workRenderGrid(team,week){
  const conflictCount=shownShifts.filter(s=>(team.absences||[]).some(b=>workShiftOverlapsAbsence(s,b))).length;
  const pendingCount=shownShifts.filter(s=>(team.pending_absences||[]).some(b=>workShiftOverlapsAbsence(s,b))).length;
  $('workTeamSummary').innerHTML=`<div><span>Shown shifts</span><strong>${shownShifts.length}</strong></div><div><span>Scheduled hours shown</span><strong>${workScheduleHours(shownShifts,'week_seconds')}</strong></div><div><span>Hours after break</span><strong>${workScheduleHours(shownShifts,'week_net_seconds')}</strong></div><div><span>Shifts conflicting with approved requests</span><strong>${conflictCount}</strong></div><div><span>Shifts affected by pending requests</span><strong>${pendingCount}</strong></div>`;
+ const state=team.publication;
+ $('workPublished').textContent=workPublicationLabel(state);
+ $('workPublish').disabled=!state||!!state.published&&!state.draft||week!==workData.week;
+ const picker=$('workDayView'),selected=picker.value;
+ picker.replaceChildren(new Option('Week',''),...days.map((d,i)=>new Option(d.label+' '+d.day.slice(5),String(i))));
+ picker.value=selected;
+ $('workTeamSummary').firstElementChild.querySelector('span').textContent=selected===''?'Shown shifts':'Week · shifts';
+ if(selected!=='')return workDayGrid(visiblePeople.filter(p=>!jobFilter||p.jobs.includes(jobFilter.slice(4))||shownShifts.some(s=>s.account===p.id)),shownShifts,absences,days[Number(selected)].day);
  if(!workIsDesktop()){
   $('workTeamShifts').innerHTML=days.map(({day,next})=>{
    const shifts=shownShifts.filter(s=>s.start<next+'T00:00'&&s.end>day+'T00:00').sort((a,b)=>a.start.localeCompare(b.start));
@@ -2633,13 +2824,13 @@ function workRenderGrid(team,week){
   rowCount+=people.length;
  return `<tbody data-job-section="${esc(job)}"><tr class="workJobHeading"><th colspan="11" scope="rowgroup">${esc(job||'Unassigned job')} <small>${people.length} ${people.length===1?'employee':'employees'}</small></th></tr>${people.map(person=>{
    const all=siteShifts.filter(s=>s.account===person.id),own=all.filter(s=>s.job===job);
-   return `<tr data-shift-target="${esc(person.id)}" data-target-job="${esc(job)}"><th scope="row">${esc(person.name)}</th><td>${own.length}</td>${days.map(({day,next})=>{
+   return `<tr data-shift-target="${esc(person.id)}" data-target-job="${esc(job)}"><th scope="row"><span class="scheduleAvatar" aria-hidden="true">${esc(person.name[0].toUpperCase())}</span>${esc(person.name)}</th><td>${own.length}</td>${days.map(({day,next})=>{
     const blocked=absences.filter(b=>b.account===person.id&&b.day===day);
     return `<td>${blocked.map(b=>`<div class="workAbsence ${b.kind==='time-off'?'timeOff':''} ${b.pending?'workPending':''}">${b.pending?'Pending · ':''}${b.kind==='time-off'?'Time off':'Unavailable'}${b.start?' '+workShiftTime(b.start)+' – '+workShiftTime(b.end):' · all day'}</div>`).join('')}${all.filter(s=>s.start<next+'T00:00'&&s.end>day+'T00:00').map(s=>{
      const ghost=s.job!==job;
      const conflict=(team.absences||[]).some(b=>workShiftOverlapsAbsence(s,b));
      const contents=`<strong>${workShiftTime(s.start)} – ${workShiftTime(s.end)}</strong><span>${esc(s.job||'Unassigned job')}${ghost?' · other job':''}</span>${s.location?`<span>${esc(s.location)}</span>`:''}${s.start.slice(0,10)!==s.end.slice(0,10)?'<span>Overnight shift</span>':''}${conflict?'<span class="workConflictFlag">Approved request conflict</span>':''}`;
-     return ghost?`<div class="workShiftCard workGhost" aria-label="Other job: ${esc(s.job)}">${contents}</div>`:`<button class="workShiftCard" type="button" draggable="${!!s.job&&person.jobs.includes(s.job)}" data-edit-shift="${s.id}" title="Edit this shift, or drag it to another employee in this job">${contents}</button>`;
+     return ghost?`<div class="workShiftCard workGhost" aria-label="Other job: ${esc(s.job)}">${contents}</div>`:`<button class="workShiftCard" style="--jobHue:${Array.from(job).reduce((h,c)=>(h*31+c.charCodeAt(0))%360,170)}" type="button" draggable="${!!s.job&&person.jobs.includes(s.job)}" data-edit-shift="${s.id}" title="Edit this shift, or drag it to another employee in this job">${contents}</button>`;
     }).join('')}<button type="button" class="workGridAdd" data-grid-account="${esc(person.id)}" data-grid-day="${day}" data-grid-job="${esc(job)}" aria-label="Add ${esc(job)} shift for ${esc(person.name)} on ${day}">＋</button></td>`;
    }).join('')}<td class="workGrossHours">${workScheduleHours(own,'week_seconds')}</td><td class="workNetHours">${workScheduleHours(own,'week_net_seconds')}</td></tr>`;
   }).join('')}</tbody>`;
@@ -3005,7 +3196,7 @@ function workPayrollReviewIssues(employee){
 function workPayrollReset(){
  workPayrollPreview=null;
  workPayrollChoices.clear();
- $('workPayrollRows').replaceChildren();
+ $('payrollResponses').hidden=true;$('payrollResponses').replaceChildren();$('workPayrollRows').replaceChildren();
  $('workPayrollStatus').textContent='';
  workPayrollActions.hidden=true;
 }
@@ -3037,6 +3228,14 @@ function workPayrollSelection(){
 }
 function workPayrollRender(){
  const result=workPayrollPreview;
+ const responses=result.responses||[],panel=$('payrollResponses');
+ panel.hidden=!responses.length;
+ const counts=['rejected','pending','accepted'].map(key=>responses.filter(row=>row.response===key).length+' '+key);
+ panel.innerHTML='<summary><strong>Employee responses · '+counts.join(' · ')+'</strong></summary>'+responses.map(row=>
+  `<article class="workAuditEntry"><strong>${esc(row.employee)} · ${esc(row.day)} · #${row.period}</strong>
+   <p>${esc(row.change)} ${esc(row.changed.replace('T',' '))}</p>
+   <strong class="reviewBadge ${row.response==='accepted'?'approved':row.response==='rejected'?'errors':'pending'}">${esc(row.response)}</strong>
+   ${esc((row.responded||'').replace('T',' '))} ${esc(row.note||'')}</article>`).join('');
  $('workPayrollStatus').textContent=result.unlinked
   ? 'This week includes punches for removed accounts. Reconcile those hours before exporting.'
   : `${result.start} through ${result.end}. Review employee matches and hours in QuickBooks before submitting payroll.`;
@@ -3077,7 +3276,7 @@ workPayrollForm.oninput=e=>{
    : matchQuickBooks?'Choose the first date shown under Pay period in QuickBooks.':'Choose the Sunday that starts the pay period.';
  }
  workPayrollPreview=null;
- $('workPayrollRows').replaceChildren();
+ $('payrollResponses').hidden=true;$('payrollResponses').replaceChildren();$('workPayrollRows').replaceChildren();
  workPayrollActions.hidden=true;
  $('workPayrollStatus').textContent='';
 };
@@ -3116,11 +3315,11 @@ async function workPayrollExport(format){
  try{
   const latest=await workApi(workPayrollQuery(preview));
   if(user!==signedIn||version!==workVersion||workPayrollPreview!==preview||workPayrollActions.hidden)return;
-  if(latest.unlinked!==preview.unlinked||JSON.stringify(latest.employees)!==JSON.stringify(employees)){
+  if(JSON.stringify(latest.responses||[])!==JSON.stringify(preview.responses||[])||latest.unlinked!==preview.unlinked||JSON.stringify(latest.employees)!==JSON.stringify(employees)){
    for(const choice of workPayrollChoices.values())choice.reviewed=false;
-   workPayrollPreview={...preview,...latest};
+   workPayrollPreview={...preview,...latest,responses:latest.responses||[]};
    workPayrollRender();
-   $('workPayrollStatus').textContent='Time records changed since the preview. Review the updated hours and flags before exporting.';
+   $('workPayrollStatus').textContent='Hours, flags or employee responses changed. Review the updated preview before exporting.';
    return;
   }
  }catch(err){
@@ -3160,6 +3359,10 @@ function workPayrollPrint({start,end,breaks},rows){
 let workTimeCards=[],workCardPeople=[],workEditingCard=null,workAuditNext=0;
 function workCardReset(){
  workTimeCards=[];
+ $('workCardFilter').value=$('workCardSearch').value=$('workDayView').value='';
+ $('workCardFilter').onchange=$('workCardSearch').oninput=null;
+ $('removeCardDialog').close();$('removeWorkCard').reset();$('employeeResponses').replaceChildren();$('employeeResponses').open=false;
+ $('workPublished').textContent=$('workCardVersion').textContent='';
  workCardPeople=[];
  workEditingCard=null;
  workAuditNext=0;
@@ -3169,13 +3372,124 @@ function workCardReset(){
  $('workAuditOlder').hidden=true;
 }
 function workCardWhen(value){return value?value.replace('T',' '):'Open';}
-function workRenderTimeCards(cards,people){
+function workPublicationLabel(state){
+ if(!state?.published)return 'Live schedule · Saved changes are visible immediately until the first publication for this week.';
+ return (state.draft?'Unpublished edits · ':'')+'Published '+state.published.replace('T',' ')+' by '+state.publisher;
+}
+$('workPublish').onclick=async e=>{
+ const state=workTeam.publication,week=workWeek,version=workVersion;
+ if(!state||week!==workTeam.loadedWeek||week!==workData.week||!confirm('Publish all shifts starting in the week of '+week+', including filtered employees? Employees and timecard checks will use this version until you publish again.'))return;
+ e.target.disabled=true;
+ try{
+  await workApi('publish-week',{week,revision:state.revision});
+  if(version===workVersion)workSelect('team');
+ }catch(err){if(version===workVersion){workStatus(err.message);e.target.disabled=false;}}
+};
+$('workDayView').onchange=()=>workRenderGrid(workTeam,workWeek);
+function workDayGrid(people,shifts,absences,day){
+ const timeline=t=>Math.max(0,Math.min(100,t.slice(0,10)<day?0:t.slice(0,10)>day?100:(Number(t.slice(11,13))*60+Number(t.slice(14,16)))/14.4));
+ const rows=people.map(person=>{
+  const own=shifts.filter(s=>s.account===person.id&&s.start<workDateOffset(day,1)+'T00:00'&&s.end>day+'T00:00');
+  const blocks=absences.filter(a=>a.account===person.id&&a.day===day);
+  return `<tr><th scope="row">${esc(person.name)}<button type="button" class="workGridAdd" data-grid-account="${esc(person.id)}" data-grid-day="${day}" data-grid-job="${esc(person.primary_job||'')}" aria-label="Add shift for ${esc(person.name)}">＋</button></th><td>
+    ${blocks.map(a=>`<div class="workAbsence">${a.pending?'Pending · ':''}${a.kind==='time-off'?'Time off':'Unavailable'} ${esc(a.start||'')} ${esc(a.end||'')}</div>`).join('')}
+    <div class="workTrack">${own.map(s=>`<button type="button" data-edit-shift="${s.id}" style="left:${timeline(s.start)}%;width:${timeline(s.end)-timeline(s.start)}%" title="${esc(s.job)} · ${workShiftTime(s.start)} – ${workShiftTime(s.end)}">${workShiftTime(s.start)} – ${workShiftTime(s.end)} · ${esc(s.job)}</button>`).join('')}</div></td></tr>`;
+ }).join('');
+ $('workTeamShifts').innerHTML=`<div class="workGridScroll"><table class="workScheduleGrid"><thead><tr><th>${esc(workFriendlyDate(day))}</th><th><div class="workRuler">${Array.from({length:12},(_,i)=>`<span>${i*2%12||12} ${i<6?'AM':'PM'}</span>`).join('')}</div></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function workResponseHistory(changes){
+ const root=$('employeeResponses');
+ const rejected=changes.filter(c=>c.response==='rejected').length,waiting=changes.filter(c=>!c.response).length;
+ root.hidden=!changes.length;
+ root.innerHTML=`<summary>Employee responses · ${waiting} pending · ${rejected} rejected · ${changes.length-waiting-rejected} accepted</summary>
+ <p>Changes for this week’s cards. A rejection needs follow-up. It does not undo a correction or change manager approval.</p>
+ <label>Response <select><option value="">All changes</option><option value="rejected">Rejected</option><option value="pending">Pending</option><option value="accepted">Accepted</option></select></label><div data-history></div>`;
+ const select=root.querySelector('select');
+ select.onchange=()=>{
+  root.querySelector('[data-history]').innerHTML=changes.filter(c=>!select.value||select.value===(c.response||'pending')).map(c=>`<article class="workAuditEntry">
+   <strong class="reviewBadge ${c.response==='accepted'?'approved':c.response?'errors':'pending'}">${c.response==='accepted'?'Accepted':c.response?'Rejected':'Pending'}</strong>
+   <strong>${esc(c.employee)} · Card #${c.period} ${!c.before?'added':!c.after?'removed':'edited'}</strong>
+   <p>${esc(c.actor)} · ${esc(c.at.replace('T',' '))} · ${esc(c.reason)}</p>
+   ${c.responded?`<p>Employee response · ${esc(c.responded.replace('T',' '))} ${esc(c.note||'')}</p>`:''}
+   <div class="workAuditComparison">${workAuditSnapshot('Before',c.before)}${workAuditSnapshot('After',c.after)}</div>
+   </article>`).join('')||'<p>No matching changes.</p>';
+ };
+ select.onchange();
+}
+$('removeWorkCard').onsubmit=async e=>{
+ e.preventDefault();
+ const form=e.currentTarget,b=e.submitter,version=workVersion;
+ b.disabled=true;
+ try{
+  await workApi('remove-time-card',{id:Number(form.dataset.id),revision:form.dataset.revision,reason:form.elements.reason.value});
+  if(version===workVersion){$('removeCardDialog').close();workStatus('Card removed. Employee review pending.');await workLoad();}
+ }catch(err){form.querySelector('[role=alert]').textContent=err.message;}
+ finally{b.disabled=false;}
+};
+$('reviewMyChanges').onclick=async()=>{
+ const version=workVersion;
+ try{
+  const result=await workApi('my-card-changes');
+  if(version!==workVersion)return;
+  if(!result.changes.length){workStatus('No changes awaiting review.');return;}
+  await window.reviewCardChanges(result.changes,false,false);
+  if(version===workVersion)workLoad();
+ }catch(err){if(version===workVersion)workStatus(err.message);}
+};
+
+$('cancelCardRemoval').onclick=()=>$('removeCardDialog').close();
+function workRenderTimeCards(cards,people,publication){
  workTimeCards=cards;workCardPeople=people;
  $('workAddCard').hidden=!workData?.add_time_cards;
- $('workTimeCards').innerHTML=cards.map(card=>`<article class="workRow"><div><strong>${esc(card.name)}</strong>
-  <p>${esc(workCardWhen(card.start))} → ${esc(workCardWhen(card.end))}</p><p>${card.breaks.length} break${card.breaks.length===1?'':'s'}</p></div>
-  ${workData?.edit_time_cards?`<button type="button" data-edit-card="${card.id}">Edit time card</button>`:''}</article>`).join('')||'<p>No time cards for this week.</p>';
+ $('workCardVersion').textContent=workPublicationLabel(publication);
+ const state=c=>c.issue?'errors':c.approved_by?'approved':c.end?'pending':'open';
+ const stamp=t=>t?esc(t.slice(5,10))+' · '+workShiftTime(t.slice(0,16)):'—';
+ function draw(){
+  const query=$('workCardSearch').value.trim().toLowerCase(),filter=$('workCardFilter').value;
+  const matches=cards.filter(c=>c.name.toLowerCase().includes(query));
+  for(const option of $('workCardFilter').options){
+   option.textContent=option.dataset.title+' ('+matches.filter(c=>!option.value||state(c)===option.value).length+')';
+  }
+  const rows=matches.filter(c=>!filter||filter===state(c)).map(c=>{
+   const scheduled=c.scheduled||[],status=state(c);
+   const label=c.issue||({approved:'Approved',pending:'Needs approval',open:'Clocked in'})[status];
+   return `<tr><th scope="row">${esc(c.name)}</th><td>${scheduled.length?scheduled.map(stamp).join('<br>'):'Unscheduled'}</td>
+   <td>${stamp(c.start)}</td><td>${stamp(c.end)}</td>
+   <td>${c.breaks.map(b=>stamp(b.start)+' – '+stamp(b.end)).join('<br>')||'—'}</td><td>${c.end?workDuration(c.net):'—'}</td>
+   <td><strong class="reviewBadge ${status}">${label}</strong>${c.approved_by?`<small>${esc(c.approved_by)} · ${esc(c.approved_at.replace('T',' '))}</small>`:''}</td>
+   <td><div class="reviewActions">${c.id&&workData.edit_time_cards?`<button type="button" data-edit-card="${c.id}">Edit time card</button>`:''}
+   ${c.id&&c.end&&workData.remove_time_cards?`<button type="button" data-remove-card="${c.id}">Remove</button>`:''}
+   ${!c.id&&workData.add_time_cards?`<button type="button" data-fill-card="${cards.indexOf(c)}">Add missing punches</button>`:''}
+   ${c.end&&!c.issue&&workData.approve_time_cards?`<button type="button" class="${c.approved_by?'':'primary'}" data-decide="${c.id}">${c.approved_by?'Reopen':'Approve'}</button>`:''}</div></td></tr>`;
+  });
+  $('workTimeCards').innerHTML=rows.length?`<div class="workGridScroll"><table class="cardReview"><thead><tr>${['Employee','Scheduled','Clock in','Clock out','Breaks','Net hours','Status','Actions'].map(t=>'<th scope="col">'+t+'</th>').join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:'<p>No matching time cards or exceptions this week.</p>';
+ }
+ $('workCardSearch').oninput=$('workCardFilter').onchange=draw;
+ draw();
 }
+$('workTimeCards').addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.fillCard!==undefined){
+  const row=workTimeCards[Number(b.dataset.fillCard)];
+  $('workAddCard').click();
+  $('workCardForm').elements.account.value=row.account;
+  $('workCardEmployee').textContent='Scheduled '+row.scheduled.join(' – ')+'. Enter the actual times worked.';
+ }
+ if(b.dataset.removeCard){
+  const card=workTimeCards.find(c=>c.id===Number(b.dataset.removeCard)),form=$('removeWorkCard');
+  form.reset();form.dataset.id=card.id;form.dataset.revision=card.revision;
+  form.querySelector('[data-card-label]').textContent=card.name+' · '+workCardWhen(card.start)+' – '+workCardWhen(card.end);
+  form.querySelector('[role=alert]').textContent='';
+  $('removeCardDialog').showModal();return;
+ }
+ if(!b.dataset.decide)return;
+ const c=workTimeCards.find(v=>v.id===Number(b.dataset.decide)),version=workVersion;
+ b.disabled=true;
+ try{
+  await workApi('approve-time-card',{id:c.id,revision:c.revision,decision:c.decision,action:c.approved_by?'reopen':'approve'});
+  if(workVersion===version){workStatus(c.approved_by?'Time card reopened.':'Time card approved.');await workLoad();}
+ }catch(err){if(workVersion===version){workStatus(err.message);b.disabled=false;}}
+});
 $('workTimeCards').onclick=e=>{
  const button=e.target.closest('[data-edit-card]');
  if(!button)return;
@@ -3224,7 +3538,7 @@ $('workCardForm').onsubmit=async e=>{
  finally{button.disabled=false;}
 };
 function workAuditSnapshot(label,card){
- if(!card)return `<div><strong>${label}</strong><p>No entry existed.</p></div>`;
+ if(!card)return `<div><strong>${label}</strong><p>No time card.</p></div>`;
  return `<div><strong>${label}</strong><p>Clock: ${esc(workCardWhen(card.start))} → ${esc(workCardWhen(card.end))}</p>
   ${card.breaks.map((b,i)=>`<p>Break ${i+1}: ${esc(workCardWhen(b.start))} → ${esc(workCardWhen(b.end))}</p>`).join('')}</div>`;
 }
@@ -3671,7 +3985,7 @@ chooseLanding=async function(force=false){
  const target=location.hash;
  if(!force&&target==='#employee-home'){history.replaceState(null,'',location.pathname+location.search);workOpen();return;}
  if(!force&&['#retail-users','#retail-roles'].includes(target)){if(!officeSecurityPage){location.replace('/office'+target);return;}history.replaceState(null,'',location.pathname+location.search);if(!guardUpdateNavigation())return;if(!can(target==='#retail-roles'?'manage_roles':'manage_users')){toast('Your role does not have access to this setting.');return;}tab('settings');settingsSection(4);selectUserSettings(target==='#retail-roles'?'roles':'users');return;}
- if(!force&&location.hash==='#office-timekeeping'){history.replaceState(null,'',location.pathname);workOpen(false,'time-cards');return;}
+ if(!force&&location.hash==='#office-timekeeping'){history.replaceState(null,'',location.pathname);workOpen(false,['remove_time_cards','approve_time_cards','add_time_cards','edit_time_cards'].some(can)?'time-cards':can('manage_staff_schedule')?'team':can('export_payroll')?'payroll':'more');return;}
  if(!force&&['#pos-time-clock','#pos-reservations','#pos-paging'].includes(target)){
   history.replaceState(null,'',location.pathname+location.search);
   if(!guardUpdateNavigation())return;
@@ -3728,7 +4042,7 @@ function retailReportCenter(root,mode='sales'){
  const labor=[['labor','Labor hours'],['time-entries','Time entries'],['schedule','Print employee schedule']];
  const choices=mode==='cash-advances'?[['cash-advances','Employee cash advances']]:mode==='labor'?labor:mode==='schedule'?[labor[2]]:sales;
  const today=new Date(),date=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
- root.innerHTML=`<section class="retailReport"><h1>${mode==='cash-advances'?'Employee cash advances':mode==='dashboard'?'Dashboard':mode==='labor'?'Labor & time reports':mode==='schedule'?'Print schedule':'Sales analysis'}</h1><form class="rrFilters"><label>Store<select name="store_id"><option value="thrift-mart">Thrift Mart</option><option value="binopoly">Binopoly</option><option value="">All stores</option></select></label><label>Report<select name="kind">${choices.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></label><label>From<input type="date" name="start" value="${date(today)}" required></label><label>Through<input type="date" name="end" value="${date(today)}" required></label>${mode==='cash-advances'?'<label>Employee name<input name="employee" type="search" placeholder="All employees"></label>':''}<label data-rr-survey-type>Survey service<select name="survey_type"><option value="">All pickups &amp; deliveries</option><option value="Pickup">Pickups only</option><option value="Delivery">Deliveries only</option></select></label><div class="rrActions"><button>Run report</button><button type="button" data-rr-print>Print</button><button type="button" data-rr-export>Export CSV</button></div></form><p class="rrStatus" role="status"></p><div class="rrResult"></div></section>`;
+ root.innerHTML=`<section class="retailReport"><h1>${mode==='cash-advances'?'Employee cash advances':mode==='dashboard'?'Dashboard':mode==='labor'?'Labor & time reports':mode==='schedule'?'Print schedule':'Sales analysis'}</h1><form class="rrFilters"><label>Store<select name="store_id"><option value="thrift-mart">Thrift Mart</option><option value="binopoly">Binopoly</option><option value="print-shop">The Print Shop</option><option value="">All stores</option></select></label><label>Report<select name="kind">${choices.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select></label><label>From<input type="date" name="start" value="${date(today)}" required></label><label>Through<input type="date" name="end" value="${date(today)}" required></label>${mode==='cash-advances'?'<label>Employee name<input name="employee" type="search" placeholder="All employees"></label>':''}<label data-rr-survey-type>Survey service<select name="survey_type"><option value="">All pickups &amp; deliveries</option><option value="Pickup">Pickups only</option><option value="Delivery">Deliveries only</option></select></label><div class="rrActions"><button>Run report</button><button type="button" data-rr-print>Print</button><button type="button" data-rr-export>Export CSV</button></div></form><p class="rrStatus" role="status"></p><div class="rrResult"></div></section>`;
  let result=null;const form=root.querySelector('form'),status=root.querySelector('.rrStatus'),output=root.querySelector('.rrResult');
  root.querySelector('[data-rr-print]').onclick=async()=>{if(!result)return;let print=document.getElementById('retailPrintReport');if(print)print.remove();print=document.createElement('section');print.id='retailPrintReport';print.classList.toggle('rrWide',(result.columns?.length||0)>6);print.innerHTML=output.innerHTML;document.body.append(print);await Promise.all([...print.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));document.body.classList.add('retailPrinting');try{window.print();}finally{document.body.classList.remove('retailPrinting');print.remove();}};
  root.querySelector('[data-rr-export]').onclick=()=>{if(!result?.rows){status.textContent='Choose a detailed report to export rows.';return;}const cell=v=>'"'+String(v??'').replace(/^[=+@\-]/,"'$&").replace(/"/g,'""')+'"';const csv=[result.columns,...result.rows].map(r=>r.map(cell).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='CoastYouth-'+result.document.kind+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
@@ -3751,7 +4065,7 @@ setInterval(()=>{const nav=document.querySelector('#workManagerMenu>div');if(nav
 const viewPanelDivider=document.createElement('hr');
 viewPanelDivider.setAttribute('role','separator');
 const panelMenu=$('storeMenu');
-panelMenu.prepend($('printSection'),$('dispatchSection'),$('pagingSection'),$('receiptsSection'),viewPanelDivider,$('commsSection'),$('workforceSection'));
+panelMenu.prepend($('printSection'),$('printordersSection'),$('dispatchSection'),$('pagingSection'),$('receiptsSection'),viewPanelDivider,$('commsSection'),$('workforceSection'));
 
 const commTestNotification=document.createElement('button');commTestNotification.type='button';commTestNotification.textContent='Send test notification';$('commDeviceStatus').before(commTestNotification);
 commTestNotification.onclick=async()=>{try{
@@ -4414,7 +4728,11 @@ function workJobAssignmentBind(form,data){
  function enter(access,startup=false){
   if(app==='office'||!access){close();return true;}
   state=access;
-  if(access.allowed){close();return true;}
+  if(access.allowed){
+   close();
+   if(startup&&access.changes?.length)window.reviewCardChanges(access.changes,false,false);
+   return true;
+  }
   needsBoot=needsBoot||startup;show(access);return false;
  }
  async function resume(access){
@@ -4442,7 +4760,8 @@ function workJobAssignmentBind(form,data){
     const data={action:'in'};
     if(state.require_location){status.textContent='Checking your location…';data.position=await position();}
     if(user!==person)return;
-    await api('workforce/punch',data);
+    const recorded=await api('workforce/punch',data);
+    if(recorded.changes?.length&&user===person)await window.reviewCardChanges(recorded.changes);
    }
    await resume(await api('account/work-access'));
   }catch(error){
@@ -4457,26 +4776,157 @@ function workJobAssignmentBind(form,data){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
 })();
 
+// Show the full change after the punch has been recorded, including on shared PIN clocks.
+window.reviewCardChanges=async function(changes,quick=false,clocked=true){
+ if(!changes?.length||document.querySelector('dialog.employeeReview[open]'))return;
+ const person=user;
+ for(const [index,item] of changes.entries()){
+  if(person!==user)return;
+  const decision=await new Promise(resolve=>{
+   const d=document.createElement('dialog');
+   d.className='workAccessDialog employeeReview';
+   d.setAttribute('aria-labelledby','employeeReviewTitle');
+   const kind=!item.before?'added':!item.after?'removed':'edited';
+   d.innerHTML=`<strong>${clocked?'Clock-in recorded · ':''}Change ${index+1} of ${changes.length}</strong>
+   <h2 id="employeeReviewTitle">Time card ${kind}</h2>
+   <p data-summary></p><p data-reason></p><div data-times></div>
+   <p>Do you agree with this change? Reject it if you have questions. Your response goes to accounting and leaves the recorded times unchanged.</p>
+   <label>Note for accounting (optional)<textarea rows="2" maxlength="500"></textarea></label>
+   <p role="alert"></p><div class="workAccessActions"><button type="button" data-answer="accepted" class="primary">Accept</button><button type="button" data-answer="rejected">Reject</button></div>`;
+   d.querySelector('[data-summary]').textContent=item.employee+' · '+item.actor+' · '+item.at.slice(0,16).replace('T',' ');
+   d.querySelector('[data-reason]').textContent='Reason: '+item.reason;
+   const stamp=value=>{
+    if(!value)return 'Open';
+    const [day,clock]=value.split('T'),[h,m,sec]=clock.split(':');
+    return day.slice(5).replace('-','/')+'/'+day.slice(0,4)+' · '+(Number(h)%12||12)+':'+m+(sec&&sec!=='00'?':'+sec:'')+(Number(h)<12?' AM':' PM');
+   };
+   for(const [label,card] of [['Before',item.before],['After',item.after]]){
+    const part=document.createElement('section'),title=document.createElement('strong');
+    title.textContent=label;part.append(title);
+    const lines=card?['In: '+stamp(card.start),'Out: '+stamp(card.end),...card.breaks.flatMap(b=>['Break: '+stamp(b.start),'Return: '+stamp(b.end)])]:['No time card'];
+    for(const line of lines){const div=document.createElement('div');div.textContent=line;part.append(div);}
+    d.querySelector('[data-times]').append(part);
+   }
+   let busy=false;
+   const timer=setInterval(()=>{if(person!==user||!d.open)d.close();},500);
+   const expiry=quick?setTimeout(()=>d.close(),175000):null;
+   d.onclose=()=>{clearInterval(timer);clearTimeout(expiry);d.remove();resolve(d.returnValue==='saved');};
+   d.setAttribute('closedby','none');
+   d.oncancel=e=>e.preventDefault();
+   d.onclick=async e=>{
+    const b=e.target.closest('[data-answer]');if(!b||busy)return;
+    if(!b.dataset.answer||user!==person){d.close();return;}
+    busy=true;for(const btn of d.querySelectorAll('button'))btn.disabled=true;
+    try{
+     await api('workforce/'+(quick?'quick/':'')+'answer-card-change',{audit:item.id,response:b.dataset.answer,note:d.querySelector('textarea').value});
+     d.close('saved');
+    }catch(err){
+     if(err.status===409){d.close('saved');return;}
+     d.querySelector('[role=alert]').textContent=err.message;
+     busy=false;for(const btn of d.querySelectorAll('button'))btn.disabled=false;
+    }
+   };
+   document.body.append(d);d.showModal();const heading=d.querySelector('h2');heading.tabIndex=-1;heading.focus();
+  });
+  if(!decision)return;
+ }
+};
+
 // END WORK ACCESS
 // BEGIN PIN KEYPAD
 // PIN sign-in uses our keypad, not the phone's software keyboard.
 (()=>{
- const modes=new WeakMap();
+
  const inputs=()=>[...document.querySelectorAll('#deskPinForm [name=pin],#opsStaffPin,#quickClockForm [name=pin]')];
  const isTouch=()=>document.documentElement.dataset.mobileView==='mobile'||matchMedia('(pointer:coarse)').matches||matchMedia('(max-width:740px)').matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+ function addPinSetup(input,replace=false){
+  const start=document.createElement('button');
+  start.type='button';start.className='staffPinLegacy';start.textContent=replace?'Change six-digit PIN':'No PIN? Text me a temporary PIN';
+  if(replace)input.closest("label").after(start);else input.form.append(start);
+  start.onclick=()=>{
+   const dialog=document.createElement('dialog');
+   dialog.setAttribute('aria-label','Set up a staff PIN');
+   dialog.style.cssText='width:min(410px,94vw);max-height:94dvh;overflow:auto;box-sizing:border-box';
+   dialog.innerHTML=`<form style="display:grid;gap:12px" autocomplete="off">
+    <h2>Set up a staff PIN</h2>
+    <p role="status">For employees without a PIN. Enter your username and the mobile number saved in OFFICE.</p>
+    <div data-fields style="display:grid;gap:10px">
+     <label>Username<input name="username" required maxlength="80" autocomplete="off"></label>
+     <label>Mobile number<input name="phone" type="tel" required maxlength="30" autocomplete="off"></label>
+    </div>
+    <p role="alert" hidden></p>
+    <button class="primary" type="submit">Text me a temporary PIN</button>
+    <button type="button" data-close>Cancel</button></form>`;
+   document.body.append(dialog);
+   const form=dialog.querySelector('form'),fields=form.querySelector('[data-fields]'),submit=form.querySelector('[type=submit]'),notice=form.querySelector('[role=status]'),error=form.querySelector('[role=alert]');
+   function pinFields(spec){
+      fields.innerHTML=spec.map(([label,name,size])=>`<label>${label}<input name="${name}" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{${size}}" maxlength="${size}" required></label>`).join('');
+      if(isTouch()){
+       const pad=document.createElement('div');pad.className='staffPinKeys';fields.append(pad);
+       const inputs=[...fields.querySelectorAll('input')];let current=inputs[0];
+       for(const el of inputs){el.readOnly=true;el.inputMode='none';el.onfocus=()=>current=el;}
+       for(const key of ['1','2','3','4','5','6','7','8','9','Clear','0','⌫']){
+        const button=document.createElement('button');button.type='button';button.textContent=key;
+        button.onclick=()=>{current.value=key==='Clear'?'':key==='⌫'?current.value.slice(0,-1):(current.value+key).slice(0,current.maxLength);
+         if(current.value.length===current.maxLength)current=inputs[inputs.indexOf(current)+1]||current;current.focus();
+         if(current.name==='oldPin'&&current.value.length===6)form.requestSubmit();};
+        pad.append(button);
+       }
+      }
+      fields.querySelector('input').focus();
+   }
+   if(replace){
+    input.value='';
+    dialog.setAttribute('aria-label','Change six-digit PIN');
+    form.querySelector('h2').textContent='Change six-digit PIN';
+    notice.textContent='A four-digit PIN is now required. Verify your old PIN to choose a four-digit PIN for Time Clock, DESK and STORE OPS.';
+    submit.textContent='Verify PIN';
+    pinFields([['Current six-digit PIN','oldPin',6]]);
+    fields.addEventListener('input',e=>{if(e.target.name==='oldPin'&&e.target.value.length===6)form.requestSubmit();});
+   }
+   let challenge='',busy=false;
+   dialog.onclose=()=>{form.reset();dialog.remove();};
+   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+   dialog.oncancel=e=>{if(busy)e.preventDefault();};
+   form.onsubmit=async e=>{
+    e.preventDefault();if(busy)return;
+    error.hidden=true;
+    const values=Object.fromEntries(new FormData(form));
+    if(replace&&!challenge&&!/^[0-9]{6}$/.test(values.oldPin)){error.textContent='Enter your old six-digit PIN.';error.hidden=false;return;}
+    if(challenge&&((!replace&&!/^[0-9]{6}$/.test(values.code))||!/^[0-9]{4}$/.test(values.newPin))){error.textContent=replace?'Choose four digits.':'Enter the six-digit code and a new four-digit PIN.';error.hidden=false;return;}
+    if(challenge&&values.newPin!==values.repeatPin){error.textContent='The new PINs must match.';error.hidden=false;return;}
+    busy=true;submit.disabled=true;dialog.querySelector('[data-close]').disabled=true;
+    try{
+     if(!challenge){
+      const reply=await api('staff-pin-setup',replace?{action:'verify_old',pin:values.oldPin}:{action:'request',...values});
+      challenge=reply.challenge;
+      notice.textContent=replace?'Choose a new four-digit PIN and enter it twice within three minutes.':'If your details match an eligible profile, a six-digit temporary PIN will arrive by text. It expires in 10 minutes. If no text arrives, ask a manager to check your profile.';
+      const spec=[['New four-digit PIN','newPin',4],['Confirm new PIN','repeatPin',4]];
+      if(!replace)spec.unshift(['Temporary PIN','code',6]);
+      pinFields(spec);
+      submit.textContent='Save PIN and sign in';
+     }else{
+      await api('staff-pin-setup',{action:replace?'replace_old':'set',challenge,code:values.code,pin:values.newPin});
+      dialog.close();input.value=values.newPin;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+     }
+    }catch(err){if(replace&&!challenge){form.reset();form.elements.oldPin.focus();}error.textContent=err.message;error.hidden=false;}
+    finally{busy=false;submit.disabled=false;dialog.querySelector('[data-close]').disabled=false;}
+   };
+   dialog.showModal();
+  };
+ }
  function configure(input){
   if(input.dataset.pinDigits)return;
-  const toggle=document.createElement('button');toggle.type='button';toggle.className='staffPinLegacy';
-  function mode(digits){
-   input.minLength=0;input.maxLength=digits;input.minLength=digits;input.pattern='[0-9]{'+digits+'}';input.value='';input.dataset.pinDigits=String(digits);
-   toggle.textContent=digits===4?'Use existing six-digit PIN':'Use four-digit PIN';toggle.setAttribute('aria-pressed',String(digits===6));
-   if(input.id==='opsStaffPin')document.querySelector('#opsPinHelp').textContent='Enter your '+digits+'-digit staff PIN. Sign-in starts automatically.';
-  }
-  toggle.onclick=()=>{mode(input.dataset.pinDigits==='4'?6:4);input.focus();};input.closest('label').after(toggle);modes.set(input,mode);mode(4);
+  input.dataset.pinDigits='4';
+  input.minLength=input.maxLength=4;
+  input.pattern='[0-9]{4}';
+  addPinSetup(input,true);
+  addPinSetup(input);
  }
  function sync(){for(const input of inputs()){configure(input);input.inputMode='none';input.readOnly=isTouch();input.setAttribute('virtualkeyboardpolicy','manual');}}
  const length=input=>Number(input.dataset.pinDigits||4);
- window.PinKeypad={isTouch,sync,length,reset(input){configure(input);modes.get(input)?.(4);}};
+ window.PinKeypad={isTouch,sync,length,reset(input){configure(input);input.value='';}};
  document.addEventListener('input',event=>{
   const input=event.target;if(!inputs().includes(input)||input.disabled)return;sync();
   input.value=input.value.replace(/[^0-9]/g,'').slice(0,length(input));
@@ -4762,7 +5212,7 @@ onlineBlockoutDialog.addEventListener('click',async event=>{
  if(!['/','/mobile','/mobile/'].includes(location.pathname))return;
  const passwordForm=$('login'),auth=$('auth');
  const pinForm=document.createElement('form');pinForm.id='opsPinLogin';pinForm.autocomplete='off';
- pinForm.innerHTML='<h2>Welcome back</h2><label for="opsStaffPin">Staff PIN<input id="opsStaffPin" name="pin" type="password" inputmode="none" readonly pattern="(?:[0-9]{4}|[0-9]{6})" maxlength="6" required autocomplete="off" aria-describedby="opsPinHelp"></label><p id="opsPinHelp">Enter your 4- or 6-digit staff PIN.</p><div class="opsPinKeys" aria-label="PIN keypad"></div><button type="submit" class="primary">Sign in</button><p id="opsPinError" role="alert"></p>';
+ pinForm.innerHTML='<h2>Welcome back</h2><label for="opsStaffPin">Staff PIN<input id="opsStaffPin" name="pin" type="password" inputmode="none" readonly pattern="[0-9]{4}" maxlength="4" required autocomplete="off" aria-describedby="opsPinHelp"></label><p id="opsPinHelp">Enter your 4-digit staff PIN.</p><div class="opsPinKeys" aria-label="PIN keypad"></div><button type="submit" class="primary">Sign in</button><p id="opsPinError" role="alert"></p>';
  const switcher=document.createElement('button');switcher.id='opsLoginSwitch';switcher.type='button';
  passwordForm.before(pinForm,switcher);
  // Keep quick Time Clock available with either sign-in method.
@@ -4781,7 +5231,7 @@ onlineBlockoutDialog.addEventListener('click',async event=>{
   button.onclick=()=>{const field=pinForm.elements.pin;if(key==='Clear')field.value='';else if(key==='⌫')field.value=field.value.slice(0,-1);else if(field.value.length<(window.PinKeypad?.length(field)||4))field.value+=key;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();};pinForm.querySelector('.opsPinKeys').append(button);
  }
  pinForm.onsubmit=async event=>{
-  event.preventDefault();if(submitting)return;if(!/^(?:[0-9]{4}|[0-9]{6})$/.test(pinForm.elements.pin.value)){$('opsPinError').textContent='Enter your 4- or 6-digit staff PIN.';return;}submitting=true;$('opsPinError').textContent='';
+  event.preventDefault();if(submitting)return;if(!/^[0-9]{4}$/.test(pinForm.elements.pin.value)){$('opsPinError').textContent='Enter your 4-digit staff PIN.';return;}submitting=true;$('opsPinError').textContent='';
   const pin=pinForm.elements.pin.value;for(const control of pinForm.elements)control.disabled=true;switcher.disabled=true;
   try{await api('ops-pin-login',{pin});pinForm.reset();await boot();}
   catch(error){pinForm.reset();$('opsPinError').textContent=error.message;}
@@ -5005,11 +5455,14 @@ async function dispatchTextMessage(jobId,pickMessage=false,messageEvent=''){
 const dispatchOriginalJobCard=jobCard;
 jobCard=function(job){
  const messages=state.dispatchTexts?.[job.id]||{};
+ const counts={accepted:0,delivered:0};
  const details=Object.entries(messages).map(([event,entry])=>{
   const updated=new Date(entry.updated_at*1000);
   const timestamp=entry.updated_at>0&&Number.isFinite(updated.getTime())?` · <time datetime="${updated.toISOString()}">${esc(updated.toLocaleString())}</time>`:'';
   const issue=['failed','unknown'].includes(entry.status)&&entry.detail?`<br>${esc(entry.detail)}`:'';
-  return `<p class="dispatchTextSummary">${event==='scheduled'?'Confirmation text':event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='canceled'?'Cancellation text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
+  const success=entry.status==='accepted'||entry.status==='delivered';
+  if(success)counts[entry.status]++;
+  return `<p class="dispatchTextSummary"${success?' data-text-success':''}>${event==='scheduled'?'Confirmation text':event==='on_way'?'On-our-way text':event==='completed'?'Thank-you text':event==='canceled'?'Cancellation text':event==='custom'?'Custom text':'Preset text'}: <strong>${esc({queued:'Waiting to send',sending:'Sending',accepted:'Accepted by texting service',delivered:'Delivered',unknown:'Sending not confirmed',failed:'Not sent'}[entry.status]||entry.status)}</strong>${timestamp}${issue}</p>`;
  }).join('');
  let card=dispatchOriginalJobCard(job);
  if(job.status==='Canceled'){
@@ -5019,9 +5472,17 @@ jobCard=function(job){
  if(job.phone&&!job.request&&['Scheduled','Confirmed'].includes(job.status)&&can('view_schedule')&&(can('create_appointments')||can('review_requests'))){
   card=card.replace('<div class="contactActions">','<div class="contactActions"><button class="dispatchResendConfirmation" type="button">Resend confirmation</button>');
  }
- return card.replace('</article>',details+'</article>');
+ const summary=Object.entries(counts).filter(([,n])=>n).map(([status,n])=>n+' '+status).join(', ');
+ const toggle=summary?`<button type="button" class="dispatchTextToggle" aria-expanded="false">Texts &middot; ${summary}</button>`:'';
+ return card.replace('</article>',toggle+details+'</article>');
 };
 document.addEventListener('click',event=>{
+ const toggle=event.target.closest('.dispatchTextToggle');
+ if(toggle){
+  event.stopPropagation();
+  toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));
+  return;
+ }
  const link=event.target.closest('.textCustomer,.dispatchChooseText,.dispatchResendConfirmation,.dispatchResendCancellation');if(!link)return;
  const jobId=link.closest('[data-appointment]')?.dataset.appointment;if(!jobId)return;
  event.preventDefault();event.stopPropagation();dispatchTextMessage(jobId,link.classList.contains('dispatchChooseText'),link.classList.contains('dispatchResendConfirmation')?'scheduled':link.classList.contains('dispatchResendCancellation')?'canceled':'');

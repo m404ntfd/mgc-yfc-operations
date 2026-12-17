@@ -39,10 +39,13 @@ def run():
    p.on('request',lambda request:attempts.append(request.post_data) if request.url.endswith('/api/ops-pin-login') else None)
    p.goto(origin+'/mobile');expect(p.locator('#opsStaffPin')).to_be_visible();expect(p.locator('#mobileIntro')).to_be_hidden();expect(p.locator('#replayIntro')).to_be_hidden();assert not media
    assert p.locator('#opsStaffPin').evaluate('(e)=>e.readOnly&&e.inputMode==="none"')
-   p.locator('#opsPinLogin .staffPinLegacy').click();expect(p.locator('#opsStaffPin')).to_have_attribute('maxlength','6')
-   p.locator('#opsPinLogin .staffPinLegacy').click();expect(p.locator('#opsStaffPin')).to_have_attribute('maxlength','4')
-   p.locator('#opsPinLogin .staffPinLegacy').click();digits(p,'.opsPinKeys','0123');assert attempts==[]
-   digits(p,'.opsPinKeys','99');expect(p.locator('#workforce')).to_be_visible();assert len(attempts)==1
+   p.locator('#opsPinLogin').get_by_text('Change six-digit PIN').click()
+   pad='dialog[aria-label="Change six-digit PIN"] .staffPinKeys'
+   digits(p,pad,'0123');assert attempts==[]
+   digits(p,pad,'99')
+   expect(p.locator('[name=newPin]')).to_be_visible()
+   digits(p,pad,'01870187')
+   p.get_by_text('Save PIN and sign in').click();expect(p.locator('#workforce')).to_be_visible();assert len(attempts)==1
    expect(p.locator('#signedInUser')).to_contain_text('Second')
    p.locator('#opsBottomSignOut').click();expect(p.locator('#opsPinLogin')).to_be_visible()
    # The reload used by sign-out returns to the default four-digit mode.
@@ -63,7 +66,8 @@ def run():
    office=ctx.new_page();office.set_viewport_size({'width':1366,'height':900});office.goto(origin+'/office');expect(office.locator('#officeTiles')).to_be_visible()
    office_setting(office,'ops-mobile').click();form=office.locator('#officeMobileSettings');toggle=form.locator('[name=intro_enabled]');expect(toggle).not_to_be_checked()
    toggle.check();form.locator('[data-ops-save]').click();expect(form.locator('[data-ops-status]')).to_contain_text('Mobile settings saved')
-   p.locator('#opsBottomSignOut').click();p.emulate_media(reduced_motion='no-preference');p.reload()
+   p.locator('#opsBottomSignOut').click();p.emulate_media(reduced_motion='no-preference')
+   with p.expect_request(lambda r:'mobile-intro.' in r.url):p.reload()
    expect(p.locator('#mobileVideo')).to_have_attribute('src',__import__('re').compile('mobile-intro'))
    assert media
    version=f.call('mobile-settings')[1]['revision'];assert f.call('mobile-settings',dict(revision=version,intro_enabled=False))[0]==200
@@ -78,7 +82,7 @@ def run():
    p.locator('#opsMobilePages [data-signout]').click();expect(p.locator('#opsPinLogin')).to_be_visible()
    ctx.close();assert not errors,errors;browser.close()
  finally:f.close()
- print('PASS automatic four-digit login, incorrect PIN, explicit legacy six-digit login, mobile keyboard suppression, dismissible profile reminder, all-page dock and OFFICE splash policy')
+ print('PASS automatic four-digit login, incorrect PIN, required six-digit PIN replacement, mobile keyboard suppression, dismissible profile reminder, all-page dock and OFFICE splash policy')
 
 
 if __name__=='__main__':run()

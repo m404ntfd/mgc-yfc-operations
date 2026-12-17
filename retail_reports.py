@@ -27,7 +27,7 @@ def retail_reports(c,u,q):
             return {'title':'Employee schedule','columns':['Employee','Start','End','Job','Location','Notes'],'rows':[[r['name'],work_local(r['start']),work_local(r['end']),r['job'],r['location'],r['notes']] for r in rows]}
         if not labor:raise Problem('Time card or payroll permission required.',403)
         if kind=='time-entries':
-            rows=[dict(r) for r in c.execute('SELECT w.*,p.name FROM work_periods w LEFT JOIN receipt_profiles p ON p.profile_id=w.account WHERE w.start<? AND (w.end IS NULL OR w.end>?) ORDER BY w.start',(end,start))]
+            rows=[dict(r) for r in c.execute('SELECT w.*,p.name FROM work_live_periods w LEFT JOIN receipt_profiles p ON p.profile_id=w.account WHERE w.start<? AND (w.end IS NULL OR w.end>?) ORDER BY w.start',(end,start))]
             return {'title':'Time entries','columns':['Employee','Clock in','Clock out','Break minutes in range','Status'],'rows':[[r['name'],work_local(r['start']),work_local(r['end']) if r['end'] else '',round(sum(max(0,min(end,time.time(),b['end'] or time.time())-max(start,b['start'])) for b in c.execute('SELECT * FROM work_breaks WHERE period=?',(r['id'],)))/60,2),'Open' if r['end'] is None else 'Closed'] for r in rows]}
         rows=[]
         for r in c.execute('SELECT profile_id,name FROM receipt_profiles ORDER BY name'):
@@ -75,7 +75,7 @@ def retail_reports(c,u,q):
             for l in r['lines']:add(items,l['name'],-l['subtotal']);add(categories,l.get('reporting',{}).get('sub_department',l['category']),-l['subtotal'])
         gross=sum(l.get('tag_original',l)['subtotal'] for s in sales for l in (s.get('reward_original') or s.get('original_lines') or s['lines']) if not l.get('donation') and not l.get('gift_certificate'))
         net=sum(merchandise(s) for s in sales)-sum(r['subtotal'] for r in refunds)
-        working=[r[0] for r in c.execute('SELECT p.name FROM work_periods w LEFT JOIN receipt_profiles p ON p.profile_id=w.account WHERE w.end IS NULL')] if labor else None
+        working=[r[0] for r in c.execute('SELECT p.name FROM work_live_periods w LEFT JOIN receipt_profiles p ON p.profile_id=w.account WHERE w.end IS NULL')] if labor else None
         previous=dict(q,start=[dt.datetime.fromtimestamp(start-(end-start)).astimezone().isoformat()],end=[dt.datetime.fromtimestamp(start).astimezone().isoformat()])
         prev=retail_workflow_get(c,u,'sale-report',previous)
         prior_net=sum(merchandise(s) for s in prev['sales'])-sum(r['subtotal'] for r in prev['refunds'])
