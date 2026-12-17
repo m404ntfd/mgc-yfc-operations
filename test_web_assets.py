@@ -65,11 +65,11 @@ class WebAssetTests(unittest.TestCase):
    packed_source=release_bytes(root,'server.py')
    packed_module=ast.parse(packed_source)
    packed_pos=next(node for node in packed_module.body if isinstance(node,ast.Assign) and any(isinstance(target,ast.Name) and target.id=='POS_ASSETS' for target in node.targets))
-   import gzip,json
-   decoded=eval(compile(ast.Expression(packed_pos.value),'<packaged assets>','eval'),{'json':json,'base64':base64,'_web_asset_gzip':gzip})
+   import gzip,json,lzma
+   decoded=eval(compile(ast.Expression(packed_pos.value),'<packaged assets>','eval'),{'json':json,'base64':base64,'_web_asset_lzma':lzma})
    self.assertEqual(decoded,ast.literal_eval(pos.value))
    packed_web=next(node for node in packed_module.body if isinstance(node,ast.Assign) and any(isinstance(target,ast.Name) and target.id=='WEB_ASSETS' for target in node.targets))
-   decoded_web=eval(compile(ast.Expression(packed_web.value),'<packaged web assets>','eval'),{'json':json,'base64':base64,'_web_asset_gzip':gzip})
+   decoded_web=eval(compile(ast.Expression(packed_web.value),'<packaged web assets>','eval'),{'json':json,'base64':base64,'_web_asset_lzma':lzma})
    self.assertEqual(decoded_web,{k:v for k,v in assets.items() if not k.startswith('receipt-pdf/')})
    self.assertIn('receipt-pdf/pdf.worker.mjs',assets)
    self.assertIn('assets\\receipt-pdf.json',(source/'installer/setup.iss').read_text())

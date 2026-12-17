@@ -1,4 +1,4 @@
-# CoastYouth Retail Staff, Dispatch and Print Shop — v0.87.0
+# CoastYouth Retail Staff, Dispatch and Print Shop — v0.87.1
 
 Update the Operations server first, then update the Windows applications and reopen mobile STORE OPS. Microsoft Artifact Signing is pending. This version is authorized for unsigned distribution. Windows may block unsigned installers. Keep Windows protection enabled.
 
@@ -19,7 +19,10 @@ Update the Operations server first, then update the Windows applications and reo
 
 - OFFICE adds shirt colors, sizes, print placement prices and optional online listings with photos. Confirm Print Shop taxes before selling.
 - DESK can ring up shirts with Thrift Mart items on one receipt. Register cash stays together while merchandise and tax are attributed to each store. STORE OPS adds a permission-controlled order board with progress, elapsed time, returns and optional sound.
-- Website checkout is still a preview. Online alerts require a connected checkout backend. This release does not enable online payments or Clover card processing.
+- The Print Shop website can submit local pickup requests for staff review. Open STORE OPS → Print Shop orders with Print Shop order access. The board checks every five seconds. Choose a chime, use Test sound, and enable sound when opening the display.
+- Open Order details for customer contact and artwork. Confirm the design and price with the customer before approving. Declined orders can be reopened from Completed.
+- Web requests do not post sales or collect payment. Take payment separately in DESK at pickup. Match the resulting register ticket to the web request so staff do not print the same shirts twice. Mark the web request picked up after collecting payment. Shipping and Clover card payments remain disabled.
+- The core update uses lossless LZMA packing for embedded web assets to stay within the existing updater size limit.
 
 ## Data preservation
 

@@ -540,20 +540,39 @@ $('jobs').addEventListener('keydown',e=>{const header=e.target.closest('[data-to
 
 function mountPrintBoard(root,request,active){
  const labels=['New','Printing','Ready','Completed'];
- root.innerHTML='<div class="pb-head"><div><small>YFC OPS &nbsp; / &nbsp; THE PRINT SHOP</small><h1>Order board</h1></div><div class="pb-controls"><button data-tone>Sound off</button><button data-history>Completed</button><button data-full>Full screen</button></div></div><div role="status"></div><div class="pb-grid"></div>';
+ root.innerHTML='<div class="pb-head"><div><small>YFC OPS &nbsp; / &nbsp; THE PRINT SHOP</small><h1>Order board</h1></div><div class="pb-controls"><select aria-label="New order sound" data-chime><option value="bell">Single chime</option><option value="double">Double bell</option><option value="rise">Rising notes</option><option value="low">Low chime</option></select><button data-test>Test sound</button><button data-tone aria-pressed="false">Sound off</button><button data-history>Completed</button><button data-full>Full screen</button></div></div><div role="status"></div><div class="pb-grid"></div>';
  const get=s=>root.querySelector(s),grid=get('.pb-grid'),status=get('[role=status]');
  let audio,history=false,previous=null,busy=false,epoch=0,live=false,notice='',last='';
- function ding(){
-  if(!audio)return;
-  const tone=audio.createOscillator(),volume=audio.createGain();
-  tone.frequency.value=740;volume.gain.setValueAtTime(.18,audio.currentTime);
-  volume.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.6);
-  tone.connect(volume).connect(audio.destination);tone.start();tone.stop(audio.currentTime+.62);
+ const sounds={bell:[740],double:[880,880],rise:[523,659,784],low:[392]};
+ const selector=get('[data-chime]'),toggle=get('[data-tone]');
+ const soundKey='yfc-print-board-chime';
+ try{const value=localStorage.getItem(soundKey);if(Object.hasOwn(sounds,value))selector.value=value}catch{}
+ selector.onchange=()=>{try{localStorage.setItem(soundKey,selector.value)}catch{}};
+ let enabled=false;
+ function displaySound(on){
+  enabled=on;toggle.textContent=on?'Sound on':'Sound off';toggle.setAttribute('aria-pressed',String(on));
  }
- get('[data-tone]').onclick=async e=>{
-  if(audio){audio.close();audio=null;e.target.textContent='Sound off';return}
-  try{audio=new AudioContext();await audio.resume();ding();get('[data-tone]').textContent='Sound on'}catch{audio=null;get('[data-tone]').textContent='Audio unavailable'}
- };
+ function ding(){
+  if(!enabled||!audio)return;
+  if(audio.state!=='running'){displaySound(false);return}
+  playChime();
+ }
+ function playChime(){
+  sounds[selector.value].forEach((hz,i)=>{
+   const tone=audio.createOscillator(),volume=audio.createGain(),start=audio.currentTime+i*.22;
+   tone.frequency.value=hz;volume.gain.setValueAtTime(.18,start);
+   volume.gain.exponentialRampToValueAtTime(.001,start+.6);
+   tone.connect(volume).connect(audio.destination);tone.start(start);tone.stop(start+.62);
+  });
+ }
+ async function listen(turnOn){
+  try{
+   audio??=new AudioContext();await audio.resume();
+   playChime();if(turnOn)displaySound(true);
+  }catch{displaySound(false);status.textContent='Audio unavailable. Check your browser sound settings.'}
+ }
+ toggle.onclick=()=>enabled?displaySound(false):listen(true);
+ get('[data-test]').onclick=()=>listen(false);
  const full=get('[data-full]');
  full.hidden=!document.fullscreenEnabled;
  full.onclick=()=>document.fullscreenElement?document.exitFullscreen():root.requestFullscreen();
@@ -569,6 +588,12 @@ function mountPrintBoard(root,request,active){
   const elapsed=age>=60?Math.floor(age/60)+'h '+age%60+'m':age+'m';
   const lines=o.items.map(i=>'<p><strong>'+i.quantity+' ×</strong> '+safe(i.name)+(i.returned?'<b class="pb-alert">'+i.returned+' returned</b>':'')+'</p>').join('');
   const action=(step,name)=>'<button data-id="'+o.id+'" data-step="'+step+'">'+name+'</button>';
+  if(o.web){
+   const label=o.declined?'Declined':o.stage===3?'Picked up':o.stage?'Pay at pickup':'Unpaid · Review required';
+   return '<article><div class="pb-caption"><strong>#'+safe(o.id)+'</strong><span>Online · '+elapsed+'</span></div><b class="pb-alert">'+label+'</b>'+lines+'<div class="pb-actions"><button data-review="'+o.web+'">Order details</button>'+
+    (o.declined?action(0,'Reopen'):o.stage===0?'':action(o.stage-1,o.stage===3?'Reopen':'Back')+(o.stage===1?action(2,'Mark ready'):o.stage===2?action(3,'Picked up'):''))
+    +'</div></article>';
+  }
   return '<article><div class="pb-caption"><strong>#'+o.id+'</strong><span>'+safe(o.source)+' · '+elapsed+'</span></div>'+lines+
    (canceled?'<b class="pb-alert">Fully refunded · Do not print</b>':'')+'<div class="pb-actions">'+
    (canceled?(o.stage===3?'':action(3,'Dismiss refund')):((o.stage?action(o.stage-1,o.stage===3?'Reopen':'Back'):'')+(o.stage<3?action(o.stage+1,['Start printing','Mark ready','Complete'][o.stage]):'')))+'</div></article>';
@@ -583,14 +608,57 @@ function mountPrintBoard(root,request,active){
    return '<div class="pb-lane" data-stage="'+n+'"><h2>'+labels[n]+' <span>'+group.length+'</span></h2>'+(group.map(card).join('')||'<p>No orders</p>')+'</div>';
   }).join('');
  }
+ const review=document.createElement('dialog');root.append(review);
+ review.setAttribute('aria-label','Online pickup order');
+ review.onclose=()=>review.replaceChildren();
+ async function showOrder(o){
+  const current=epoch;
+  try{
+   const data=await request('print-orders/detail',{request:o.web});
+   if(!active()||current!==epoch||review.open)return;
+   review.innerHTML='<button data-close>Close</button><h2>Pickup #'+safe(o.id)+'</h2><p>'+safe(data.name)+' · '+safe(data.phone)+'</p><p>'+safe(data.notes)+'</p>'+
+    o.items.map(i=>'<p>'+i.quantity+' × '+safe(i.name)+'</p>').join('')+
+    '<strong>Subtotal $'+(o.items.reduce((sum,i)=>sum+i.cents,0)/100).toFixed(2)+' before tax</strong><p>Payment is handled separately at the register. Confirm the design and price with the customer before printing.</p><div class="pb-actions" data-files></div>';
+   review.querySelector('[data-close]').onclick=()=>review.close();
+   for(const file of data.files){
+    const btn=document.createElement('button');
+    btn.textContent='Design '+file.design+' · File '+file.id+' ↓';
+    btn.onclick=async()=>{
+     btn.disabled=true;
+     try{
+      const art=await request('print-orders/detail',{request:o.web,art:file.id});
+      if(!active()||!review.open||current!==epoch||!btn.isConnected)return;
+      const link=document.createElement('a');
+      link.href='data:image/'+art.format+';base64,'+art.content;
+      link.download=o.id+'-design-'+file.design+'-'+file.id+'.'+art.format;link.click();
+     }catch{btn.textContent='Download failed · Try again'}finally{btn.disabled=false}
+    };
+    review.querySelector('[data-files]').append(btn);
+   }
+   if(!o.stage){
+    const row=document.createElement('div');row.className='pb-actions';
+    for(const [step,label] of [[4,'Decline'],[1,'Approve & start printing']]){
+     const btn=document.createElement('button');btn.textContent=label;
+     btn.onclick=()=>{if(busy||!live)return;if(step===4&&!confirm('Decline this pickup request?'))return;review.close();refresh({request:o.web,revision:o.revision,stage:step})};
+     row.append(btn);
+    }
+    review.append(row);
+   }
+   review.showModal();
+  }catch{status.textContent='Could not open this order. Check your connection and try again.'}
+ }
  grid.onclick=e=>{
-  const b=e.target.closest('[data-step]');if(!b||busy||!live)return;
-  const o=orders.find(o=>o.id===Number(b.dataset.id));
-  refresh({id:o.id,stage:Number(b.dataset.step),revision:o.revision,returns:o.returns});
+  const b=e.target.closest('button');if(!b||busy||!live)return;
+  if(b.dataset.review)return showOrder(orders.find(o=>o.web===Number(b.dataset.review)));
+  const o=orders.find(o=>String(o.id)===b.dataset.id);
+  if(!o)return;
+  const stage=Number(b.dataset.step);
+  if(o.web&&stage===3&&!confirm('Confirm payment was collected at the register and the order was picked up. This only closes the ticket.'))return;
+  refresh(o.web?{request:o.web,stage,revision:o.revision}:{id:o.id,stage,revision:o.revision,returns:o.returns});
  };
  async function refresh(change){
   if(!active()){
-   if(!root.hidden){epoch++;root.hidden=true;grid.replaceChildren();last='';previous=null;orders=[];notice='';status.textContent='';history=false;get('[data-history]').textContent='Completed';if(document.fullscreenElement===root)document.exitFullscreen()}
+   if(!root.hidden){review.close();epoch++;root.hidden=true;grid.replaceChildren();last='';previous=null;orders=[];notice='';status.textContent='';history=false;get('[data-history]').textContent='Completed';if(document.fullscreenElement===root)document.exitFullscreen()}
    return;
   }
   root.hidden=false;
@@ -610,7 +678,7 @@ function mountPrintBoard(root,request,active){
    if(notice.startsWith('New order')&&!arrivals.length)notice='';status.textContent=(notice?notice+'   •   ':'')+pending.length+' open   •   Updated '+new Date().toLocaleTimeString();
   }catch(err){
    live=false;grid.inert=true;status.className='pb-alert';
-   if([401,403].includes(err.status)){grid.replaceChildren();last=''}
+   if([401,403].includes(err.status)){review.close();grid.replaceChildren();last=''}
    status.textContent='Updates paused · '+err.message+' · Retrying…';
   }finally{busy=false;get('[data-history]').disabled=false}
  }

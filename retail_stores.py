@@ -5,6 +5,9 @@ Currency is integer cents and entered pounds are integer thousandths.
 """
 def stores_init(c):
     c.executescript('''
+CREATE TABLE IF NOT EXISTS web_print_requests(id INTEGER PRIMARY KEY,request_key TEXT UNIQUE NOT NULL,digest TEXT NOT NULL,created TEXT NOT NULL,items TEXT NOT NULL,contact TEXT NOT NULL,stage INTEGER NOT NULL DEFAULT 0,revision INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS web_print_art(id INTEGER PRIMARY KEY,request INTEGER NOT NULL REFERENCES web_print_requests(id),design INTEGER NOT NULL,format TEXT NOT NULL,content BLOB NOT NULL);
+CREATE INDEX IF NOT EXISTS web_print_art_request ON web_print_art(request);
 CREATE TABLE IF NOT EXISTS print_tickets(sale INTEGER PRIMARY KEY REFERENCES pos_sales(id),created TEXT NOT NULL,items TEXT NOT NULL,stage INTEGER NOT NULL DEFAULT 0,revision INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS print_ticket_stage ON print_tickets(stage,sale);
 CREATE TABLE IF NOT EXISTS retail_stores(id TEXT PRIMARY KEY,revision INTEGER NOT NULL,body TEXT NOT NULL);
@@ -348,6 +351,115 @@ def stores_sale_prepare(c,cart,path):
         if not row:raise Problem('Open this register’s cash drawer before completing sales.')
         cart['drawer_id']=row[0]
 
+PRINT_PICKUP_PATH='/api/print-shop/pickup'
+PRINT_ORIGIN='https://yfcprintshop.coastyfc.com'
+print_pickup_slots=threading.BoundedSemaphore(2)
+print_pickup_rates={}
+
+def receive_print_pickup(handler):
+    if handler.headers.get('Origin')!=PRINT_ORIGIN:raise Problem('Invalid store origin.',403)
+    if handler.command=='OPTIONS':return handler.send({})
+    n=int(handler.headers.get('Content-Length','0'))
+    if not 1<=n<=11500000 or handler.headers.get_content_type()!='application/json':
+        raise Problem('Use PNG or JPG artwork totaling at most 8 MB.',413)
+    if not print_pickup_slots.acquire(False):raise Problem('Please try again shortly.',429)
+    try:
+        now=time.monotonic()
+        peer=handler.client_address[0]
+        if peer in ('127.0.0.1','::1'):peer=handler.headers.get('CF-Connecting-IP',peer)
+        with LOCK:
+            for ip in list(print_pickup_rates):
+                if now-print_pickup_rates[ip][-1]>600:del print_pickup_rates[ip]
+            recent=[t for t in print_pickup_rates.get(peer,[]) if now-t<600]
+            if len(recent)>=12 or sum(map(len,print_pickup_rates.values()))>=120:
+                raise Problem('Too many requests. Please try again later.',429)
+            print_pickup_rates[peer]=recent+[now]
+        handler.connection.settimeout(45)
+        raw=handler.rfile.read(n)
+        data=json.loads(raw)
+        if not isinstance(data,dict):raise Problem('Invalid request.')
+        key=data.get('key')
+        if not isinstance(key,str) or not re.fullmatch('[a-f0-9-]{36}',key):raise Problem('Invalid request key.')
+        digest=hashlib.sha256(raw).hexdigest()
+        cart=data.get('cart')
+        if not isinstance(cart,list) or not 1<=len(cart)<=10:raise Problem('Submit up to ten designs.')
+        name=pos_text(data.get('name'),'your name',100)
+        phone=pos_text(data.get('phone'),'a phone number',30)
+        if not re.fullmatch(r'[0-9 ().+-]+',phone) or len(re.sub(r'\D','',phone)) not in (10,11):raise Problem('Enter a valid phone number.')
+        notes=str(data.get('notes','')).strip()
+        if len(notes)>800:raise Problem('Use at most 800 characters for instructions.')
+        import io
+        from PIL import Image
+        images=[]
+        size=0
+        for group,entry in enumerate(cart,1):
+            if not isinstance(entry,dict) or not isinstance(entry.get('art'),list) or not entry['art']:raise Problem('Each design needs artwork.')
+            for encoded in entry.pop('art'):
+                try:
+                    blob=base64.b64decode(encoded,validate=True)
+                    size+=len(blob)
+                    if size>8388608 or len(images)>=5:raise Problem('Use up to five files totaling 8 MB.')
+                    with Image.open(io.BytesIO(blob),formats=['PNG','JPEG']) as pic:
+                        if pic.width*pic.height>24000000 or getattr(pic,'is_animated',False):raise ValueError()
+                        pic.load()
+                        images.append((group,pic.format.lower(),blob))
+                except (ValueError,OSError,TypeError,Image.DecompressionBombError) as exc:
+                    raise Problem('Use valid PNG or JPG files up to 24 megapixels.') from exc
+        with LOCK,connect() as c:
+            if RESTART or STOPPING or MAINTENANCE_APPLYING:raise Problem('Please try again shortly.',503)
+            c.execute('BEGIN IMMEDIATE')
+            old=c.execute('SELECT id,digest FROM web_print_requests WHERE request_key=?',(key,)).fetchone()
+            if old:
+                if digest!=old['digest']:raise Problem('Order changed. Check your previous request before resubmitting.',409)
+                ident=old['id']
+            else:
+                catalog={p['id']:p for p in print_shop_catalog(c)['products'] if p['category']=='Custom'}
+                items=[]
+                for group,entry in enumerate(cart,1):
+                    p=catalog.get(pos_text(entry.get('id'),'shirt'))
+                    side=entry.get('side')
+                    if not p or side not in ('front','back','both') or p['color']!=entry.get('color'):
+                        raise Problem('Shirt options changed. Refresh the store before ordering.',409)
+                    if not isinstance(entry.get('lines'),list) or not 1<=len(entry['lines'])<=40:raise Problem('Check shirt sizes.')
+                    for line in entry['lines']:
+                        if not isinstance(line,dict) or line.get('size') not in p['sizes']:raise Problem('Check the shirt size.')
+                        qty=pos_int(line.get('qty'),'quantity',1,999)
+                        cents=p['print_prices'][side]*qty
+                        if cents!=line.get('cents'):raise Problem('Pricing changed. Please reload the store.',409)
+                        placement={'front':'Front only','back':'Back only','both':'Front and back'}[side]
+                        items.append(dict(name=f"Design {group} · {p['name']} · {p['color']} · {line['size']} · {placement}",quantity=qty,cents=cents))
+                if c.execute('SELECT count(*) FROM web_print_requests WHERE stage=0').fetchone()[0]>=150:raise Problem('Please call the shop to order.',503)
+                ident=c.execute('INSERT INTO web_print_requests(request_key,digest,created,items,contact) VALUES(?,?,?,?,?)',
+                    (key,digest,dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),json.dumps(items),json.dumps(dict(name=name,phone=phone,notes=notes)))).lastrowid
+                c.executemany('INSERT INTO web_print_art(request,design,format,content) VALUES(?,?,?,?)',[(ident,*a) for a in images])
+                c.commit()
+        return handler.send(dict(reference='W'+str(ident)))
+    finally:print_pickup_slots.release()
+
+def print_web_detail(c,u,d):
+    if not print_ticket_access(u):raise Problem('Print Shop order access required.',403)
+    ident=pos_int(d.get('request'),'request',1)
+    row=c.execute('SELECT contact FROM web_print_requests WHERE id=?',(ident,)).fetchone()
+    if not row:raise Problem('Order not found.',404)
+    if 'art' in d:
+        art=c.execute('SELECT format,content FROM web_print_art WHERE id=? AND request=?',(pos_int(d['art'],'file',1),ident)).fetchone()
+        if not art:raise Problem('Artwork not found.',404)
+        return dict(format=art['format'],content=base64.b64encode(art['content']).decode())
+    return dict(**json.loads(row['contact']),files=[dict(a) for a in c.execute('SELECT id,design,format FROM web_print_art WHERE request=?',(ident,))])
+
+def change_print_web(c,u,d):
+    ident=pos_int(d.get('request'),'request',1)
+    stage=pos_int(d.get('stage'),'order stage',0,4)
+    revision=pos_int(d.get('revision'),'revision')
+    if not c.in_transaction:c.execute('BEGIN IMMEDIATE')
+    row=c.execute('SELECT stage,revision FROM web_print_requests WHERE id=?',(ident,)).fetchone()
+    if not row or revision!=row['revision']:raise Problem('Order changed. Refresh before continuing.',409)
+    if (row['stage'],stage) not in ((0,1),(1,0),(1,2),(2,1),(2,3),(3,2),(0,4),(4,0)):raise Problem('Invalid review step.')
+    c.execute('UPDATE web_print_requests SET stage=?,revision=revision+1 WHERE id=?',(stage,ident))
+    c.execute('INSERT INTO audit VALUES(?,?,?,?)',(dt.datetime.now().isoformat(timespec='seconds'),u['name'],'Print Shop web request W'+str(ident)+' moved to '+('Review','Printing','Ready','Completed','Declined')[stage],''))
+    c.commit()
+    return dict(saved=True)
+
 def print_ticket_save(c,sale,ident):
     if sale.get('training'):return
     items=[dict(index=i,name=line['name'],quantity=line['quantity']) for i,line in enumerate(sale['lines']) if line.get('shirt')]
@@ -371,10 +483,15 @@ def print_board(c,u,history=False,desk=False):
             item['returned']=sum(l['quantity'] for r in returns for l in r['lines'] if l['index']==item['index'])
             item['quantity']-=item['returned']
         orders.append(dict(id=row['sale'],created=row['created'],source='In store',stage=row['stage'],revision=row['revision'],returns=len(returns),items=items))
+    if not desk:
+        query='SELECT id,created,items,stage,revision FROM web_print_requests WHERE '+('stage>=3 ORDER BY id DESC LIMIT 100' if history else 'stage<3 ORDER BY id')
+        for row in c.execute(query):
+            orders.append(dict(id='W'+str(row['id']),web=row['id'],created=row['created'],source='Online · Pickup',stage=min(3,row['stage']),declined=row['stage']==4,revision=row['revision'],items=json.loads(row['items'])))
     return dict(orders=orders)
 
 def print_ticket_change(c,u,d):
     if not print_ticket_access(u):raise Problem('Print Shop order access required.',403)
+    if 'request' in d:return change_print_web(c,u,d)
     ident=pos_int(d.get('id'),'ticket',1)
     stage=pos_int(d.get('stage'),'order stage',0,3)
     revision=pos_int(d.get('revision'),'revision')

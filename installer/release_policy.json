@@ -1,5 +1,5 @@
 {
-  "unsigned_version": "0.87.0",
+  "unsigned_version": "0.87.1",
   "authorized_on": "2026-12-17",
-  "reason": "Owner approved publication of the staff, dispatch and Print Shop updates on December 17, 2026 and explicitly authorized this version to publish without Microsoft signing while Artifact Signing is pending, limited to v0.87.0. Preserve all operational data and keep Clover card payments disabled."
+  "reason": "Owner authorized this specific unsigned release on December 17, 2026 for Print Shop order alerts and pickup requests while Microsoft signing is pending. No online payments."
 }

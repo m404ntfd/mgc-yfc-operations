@@ -1,5 +1,5 @@
 """The actual update payload routes every OFFICE security entry to themed editors."""
-import ast,base64,gzip,json,os,time
+import ast,base64,gzip,lzma,json,os,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 from release_payload import release_bytes
@@ -12,7 +12,7 @@ def run():
  root=Path(__file__).resolve().parent
  module=ast.parse(release_bytes(root,'server.py'))
  assignment=next(n for n in module.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='POS_ASSETS' for t in n.targets))
- assets=eval(compile(ast.Expression(assignment.value),'<packaged OFFICE assets>','eval'),{'json':json,'base64':base64,'_web_asset_gzip':gzip})
+ assets=eval(compile(ast.Expression(assignment.value),'<packaged OFFICE assets>','eval'),{'json':json,'base64':base64,'_web_asset_lzma':lzma})
  assert '/office-security#retail-' not in assets['pos.js'],'The update must not recreate the embedded security page'
  original=server.POS_ASSETS;server.POS_ASSETS=assets
  f=CoordinatorFixture();out=root/'output/preview/native-office-security';out.mkdir(parents=True,exist_ok=True)

@@ -1,15 +1,16 @@
-# Pending changes since v0.87.0
+# Pending changes since v0.86.0
 
-See RELEASE-NOTES.md for the v0.87.0 changes.
+The v0.87.0 changes from main are included in v0.87.1. See RELEASE-NOTES.md for the combined release.
 
 ## STORE OPS
 
-## DESK
+- Print Shop order board with four alert sounds, per-browser selection, test button, unpaid pickup review, staff-only artwork downloads and manual pickup completion.
+- Additive request and artwork tables. No automatic sale on submission. Checked mixed checkout, permissions, pricing, repeated requests, artwork, transitions, packaging and populated v0.86.0 upgrade, backup, restart and rollback.
 
-## OFFICE
+## DESK and OFFICE
 
-## STORE OPS, DESK and Time Clock
+- Carries forward separate Print Shop revenue and tax, mixed receipts, shirt configuration and staff updates. No change to payment processing.
 
 ## Release review
 
-Hold publication until requested.
+Owner authorized unsigned v0.87.1. Publish only after automated checks pass.

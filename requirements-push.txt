@@ -7,3 +7,4 @@ pypdfium2==5.15.2
 tzdata==2026.2
 
 fonttools==4.68.0
+Pillow>=12.0
