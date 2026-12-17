@@ -48,10 +48,16 @@ with sqlite3.connect(database) as c:
     c.execute("INSERT INTO pos_sales VALUES(?,?,?,?)",(801,'fixture-cart','stable-employee-id',json.dumps(dict(total=1284,subtotal=1200,tax=84,tender=2000,change=716,lines=[dict(product='fixture-product',quantity=1,price=1200)]))))
     # Exercise recoverable checkout state as well as completed sales.
     partial=dict(id='fixture-payment',method='cash',amount=500,tender=500,change=0,cash_rounding=0)
-    for cart_id,held,payments in [('fixture-active',False,[]),('fixture-held',True,[]),('fixture-split',False,[partial])]:
+    # Split payments and the payment ledger were introduced together in v0.86.0.
+    supports_split=tuple(map(int,baseline_version.split('.'))) >= (0,86,0)
+    open_carts=[('fixture-active',False,[]),('fixture-held',True,[])]
+    if supports_split:
+        open_carts.append(('fixture-split',False,[partial]))
+    for cart_id,held,payments in open_carts:
         cart=dict(lines=[dict(product='fixture-product',quantity=1,price=1200)],subtotal=1200,tax=84,total=1284,held=held,payments=payments)
         c.execute("INSERT INTO pos_carts VALUES(?,?,?,?,?,?)",(cart_id,'stable-employee-id',2,'open',json.dumps(cart),1700000001))
-    c.execute("INSERT INTO retail_checkout_payments VALUES(?,?,?,?)",(partial['id'],'fixture-split',None,json.dumps(partial)))
+    if supports_split:
+        c.execute("INSERT INTO retail_checkout_payments VALUES(?,?,?,?)",(partial['id'],'fixture-split',None,json.dumps(partial)))
     c.execute("INSERT INTO pos_credit_accounts VALUES(?,?,?,?,?,?)",(901,'Fixture customer','customer',None,'fixture contact',1))
     c.execute("INSERT INTO pos_credit_ledger VALUES(?,?,?,?,?,?,?,?)",(902,901,2500,2500,'2026-11-01','Manager','Fixture credit',None))
     c.execute("INSERT INTO retail_terminals VALUES('fixture-terminal','Original checkout','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',NULL,1,7,'Original PC')")
