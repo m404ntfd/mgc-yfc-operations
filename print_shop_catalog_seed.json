@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "status": "draft",
+  "tagline": "Printing With a Purpose",
+  "categories": [
+    {
+      "id": "category-1",
+      "name": "Custom T-Shirts",
+      "sort_order": 0,
+      "visible": false,
+      "image": null
+    },
+    {
+      "id": "category-2",
+      "name": "Hoodies & Sweatshirts",
+      "sort_order": 1,
+      "visible": false,
+      "image": null
+    },
+    {
+      "id": "category-3",
+      "name": "Business & Contractor Apparel",
+      "sort_order": 2,
+      "visible": false,
+      "image": null
+    },
+    {
+      "id": "category-4",
+      "name": "Custom Printing Packages",
+      "sort_order": 3,
+      "visible": false,
+      "image": null
+    },
+    {
+      "id": "category-5",
+      "name": "Bring Your Own Apparel",
+      "sort_order": 4,
+      "visible": false,
+      "image": null
+    },
+    {
+      "id": "category-6",
+      "name": "Church & Ministry Apparel",
+      "sort_order": 5,
+      "visible": false,
+      "image": null
+    },
+    {
+      "id": "category-7",
+      "name": "School & Team Apparel",
+      "sort_order": 6,
+      "visible": false,
+      "image": null
+    },
+    {
+      "id": "category-8",
+      "name": "Seasonal Apparel",
+      "sort_order": 7,
+      "visible": false,
+      "image": null
+    },
+    {
+      "id": "category-9",
+      "name": "Youth for Christ Merchandise",
+      "sort_order": 8,
+      "visible": false,
+      "image": null
+    }
+  ],
+  "packages": [
+    {
+      "name": "Starter Package",
+      "quantity": 48,
+      "proposed_price_cents": 76800,
+      "components": [],
+      "status": "draft",
+      "verification_required": true
+    },
+    {
+      "name": "Crew Package",
+      "quantity": 84,
+      "proposed_price_cents": 134400,
+      "components": [],
+      "status": "draft",
+      "verification_required": true
+    },
+    {
+      "name": "Contractor Package",
+      "quantity": 140,
+      "proposed_price_cents": 224000,
+      "components": [],
+      "status": "draft",
+      "verification_required": true
+    }
+  ],
+  "services": [
+    {
+      "name": "Bring Your Own Apparel",
+      "price_per_print_cents": 1000,
+      "minimum_order_cents": 2000,
+      "status": "draft"
+    }
+  ],
+  "modifier_groups": [
+    {
+      "name": "Print Location",
+      "options": [
+        "Front",
+        "Back",
+        "Both",
+        "Left Chest",
+        "Sleeve"
+      ]
+    },
+    {
+      "name": "Printing Method",
+      "options": [
+        "DTF",
+        "Screen Printing"
+      ]
+    },
+    {
+      "name": "Artwork",
+      "options": [
+        "Upload Design",
+        "Design Assistance",
+        "Existing Design"
+      ]
+    }
+  ],
+  "merchandise": [
+    {
+      "name": "The YFC Original",
+      "color": "Black",
+      "status": "draft",
+      "price_cents": null,
+      "image": null
+    },
+    {
+      "name": "Gulf Coast YFC",
+      "color": "White",
+      "status": "draft",
+      "price_cents": null,
+      "image": null
+    },
+    {
+      "name": "Coastal Edition",
+      "color": "Natural",
+      "status": "draft",
+      "price_cents": null,
+      "image": null
+    },
+    {
+      "name": "Every Story Matters",
+      "color": "Heather Gray",
+      "status": "draft",
+      "price_cents": null,
+      "image": null
+    },
+    {
+      "name": "Hope Has a Name. Jesus.",
+      "color": "Black",
+      "status": "draft",
+      "price_cents": null,
+      "image": null
+    },
+    {
+      "name": "Reaching the Next Generation",
+      "color": "Military Green",
+      "status": "draft",
+      "price_cents": null,
+      "image": null
+    }
+  ]
+}
