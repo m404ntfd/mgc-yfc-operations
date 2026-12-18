@@ -21,6 +21,7 @@ See RELEASE-NOTES.md for the published alerts, order station, employee schedulin
 - Products → Print Shop website adds catalog editing, duplication, archive/restore, visibility and ordering, reusable choices, price tiers, package contents and substitutions, pictures, color mockups, private production files, draft preview, verification and ZIP interchange. Customer requests can be reviewed and annotated separately from production.
 - Initial hidden drafts include nine categories, six YFC merchandise concepts, three unverified contractor packages and the proposed bring-your-own service. The custom tee picker uses unverified sample pricing from the original website.
 
+- Products still opens Items & pricing first. Print Shop website is the adjacent tab. Verified full OFFICE navigation and connected preview after restoring the default.
 - OFFICE catalog shortcuts open a new product, the Starter package or custom shirt pricing. Preview item opens the saved customer view and returns to the editor. Tested product creation, package edits and private preview against an isolated server.
 
 ## Print Shop website
