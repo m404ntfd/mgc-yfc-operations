@@ -20,6 +20,7 @@ const officeNavigationGroups=[
  {section:'ops-settings',id:'ops-dispatch',title:'Dispatch',description:'Pickup and delivery vehicles and customer notifications.',actions:['ops-vehicles','ops-notifications']},
  {section:'accounting',id:'receipts',title:'Receipts & Accounting',description:'Use the shared Operations receipt records and accounting tools.',actions:['receipt-all','receipt-accounting']},
  {section:"giving",id:"giving",title:"Donor management",description:"Keep ministry giving separate from store sales.",actions:["giving-workspace"]},
+ {section:'products',id:'print-studio',title:'Print Shop website',description:'Manage the storefront, merchandise, packages and customer quotes.',actions:['print-studio']},
  {section:'products',id:'items',title:'Items & pricing',description:'Create products, manage prices and receive donated stock.',actions:['catalog','bundles','availability','bulk-catalog','thrift-intake']},
  {section:'system',id:'organization',title:'Shared product organization',description:'Revenue Centers → Departments → Sub Departments, shared across the catalog.',actions:['revenue-centers','departments','sub-departments']},
  {section:'system',id:'policies',title:'Shared payment rules',description:'Cash rounding, discount limits, surcharges and payment settings across stores.',actions:['cash-rules','discount-rules','surcharge-settings','card-future-settings']},
@@ -61,6 +62,7 @@ function officeMenuCards(){
  return [...officeAvailableCards().filter(c=>!officeNavigationAliases[c.action]),{action:'office-appearance',title:'Appearance & themes',description:'Choose your color theme or the store default.',section:'system',icon:'◐',keywords:'color colour liquid glass aero dark light gray grey'}];
 }
 if(officeMode){
+ officeCards.push({section:'products',action:'print-studio',title:'Print Shop website',description:'Catalog, pictures, pricing, artwork, ZIP imports and quotes.',icon:'▤',permission:'manage_pos',keywords:'apparel shirts printing price match packages'});
  const opsCards=[
   ['mobile','Mobile experience','Mobile splash video and sign-in presentation.',['admin']],
   ['page-colors','Page colors','Header and background colors for Operations pages.',['admin']],
@@ -164,6 +166,7 @@ if(officeMode){
   officeOpenedAction=action;officeRender();
   if(action==='office-appearance')retailAppearanceButton.click();
   else if(action==='connection-settings')await officeConnectionSettings();
+  else if(action==='print-studio')await openPrintStudio();
   else if(action==='website-activity')await officeWebsiteActivityOpen();
   else if(action==='customer-surveys')await officeSurveyResultsOpen();
   else await openExisting(action);

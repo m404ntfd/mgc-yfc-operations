@@ -10,8 +10,8 @@ def release_bytes(root,name):
         lines=source.splitlines(keepends=True)
         found=set()
         for node in reversed(ast.parse(source).body):
-            if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id in ('POS_ASSETS','WEB_ASSETS') for t in node.targets):
-                name=next(t.id for t in node.targets if isinstance(t,ast.Name) and t.id in ('POS_ASSETS','WEB_ASSETS'))
+            if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id in ('POS_ASSETS','WEB_ASSETS','STUDIO_WEB') for t in node.targets):
+                name=next(t.id for t in node.targets if isinstance(t,ast.Name) and t.id in ('POS_ASSETS','WEB_ASSETS','STUDIO_WEB'))
                 found.add(name)
                 assets=ast.literal_eval(node.value)
                 # The optional PDF renderer is delivered by the full server installer.
@@ -22,6 +22,6 @@ def release_bytes(root,name):
                 payload=base64.b85encode(lzma.compress(json.dumps(assets,ensure_ascii=False).encode('utf-8'),preset=6)).decode('ascii')
                 replacement="import lzma as _web_asset_lzma\n"+name+"=json.loads(_web_asset_lzma.decompress(base64.b85decode("+repr(payload)+"))) # lossless packaged web assets\n"
                 lines[node.lineno-1:node.end_lineno]=[replacement]
-        if found!={'POS_ASSETS','WEB_ASSETS'}:raise ValueError('Embedded web assets were not found for packaging.')
+        if not {'POS_ASSETS','WEB_ASSETS'}<=found:raise ValueError('Embedded web assets were not found for packaging.')
         return ''.join(lines).encode('utf-8')
     return gzip.compress(raw,compresslevel=9,mtime=0) if name.startswith('static/') and not raw.startswith(b'\x1f\x8b') else raw

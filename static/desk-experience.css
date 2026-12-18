@@ -23,6 +23,8 @@
  .deskTouch #connection:is([data-connection-state=delayed],[data-connection-state=disconnected],[data-connection-state=checking]){color:inherit}
  dialog:has(#deskConnectionSettings){width:min(760px,94vw)}
  #deskConnectionSettings{display:grid;gap:12px}#deskConnectionSettings label{display:grid;gap:6px}#deskConnectionSettings p{margin:0}
+ /* Glass effects create stacking contexts on the header and checkout panels. */
+ .deskTouch .workspace>header:has(#deskSettings[open]){position:relative;z-index:100;overflow:visible}
  .deskSettingsMenu{position:absolute;right:0;top:100%;z-index:90;min-width:220px;background:var(--panel,#fff);padding:10px;border:1px solid #71899e;border-radius:10px;box-shadow:0 8px 24px #0005}.deskSettingsMenu button{display:block;width:100%;margin:4px 0}
  .deskTouch #retailEnroll{display:none!important}.deskTouch #posCategories,.deskTouch #posCatalog,.deskTouch .receiptLines{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.deskTouch #posCatalog button,.deskTouch #posCategories button{touch-action:pan-y}
  .checkoutCancelReasons{display:grid;grid-template-columns:1fr 1fr;gap:12px}.checkoutCancelReasons button{min-height:70px;font-size:18px}

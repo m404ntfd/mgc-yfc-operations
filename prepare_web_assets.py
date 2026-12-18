@@ -86,6 +86,15 @@ def prepare(root=None):
  for filename,module,begin,end in [('pos.js','website-activity.js','// BEGIN WEBSITE ACTIVITY','// END WEBSITE ACTIVITY'),('pos.css','website-activity.css','/* BEGIN WEBSITE ACTIVITY */','/* END WEBSITE ACTIVITY */'),('pos.js','survey-results.js','// BEGIN SURVEY RESULTS','// END SURVEY RESULTS'),('pos.css','survey-results.css','/* BEGIN SURVEY RESULTS */','/* END SURVEY RESULTS */')]:
   target=root/'static'/filename;content=re.sub(r'\n*'+re.escape(begin)+'.*?'+re.escape(end)+r'\n*','\n',target.read_text(encoding='utf-8'),flags=re.S)
   target.write_text(content.rstrip()+'\n'+begin+'\n'+(root/'static'/module).read_text(encoding='utf-8')+'\n'+end+'\n',encoding='utf-8')
+ studio=root if (root/'print_studio.py').exists() else Path(__file__).parent
+ web={key:(mime,(studio/'static'/filename).read_text(encoding='utf8')) for key,mime,filename in [
+  ('/print-shop','text/html; charset=utf-8','print-shop.html'),('/print-shop.js','text/javascript; charset=utf-8','print-shop.js'),('/print-shop.css','text/css; charset=utf-8','print-shop.css')]}
+ block='STUDIO_WEB='+repr(web)+'\nSTUDIO_SEED='+repr(json.loads((studio/'print_shop_catalog_seed.json').read_text(encoding='utf8')))+'\n'+(studio/'print_studio.py').read_text(encoding='utf8')
+ source=re.sub(r'# BEGIN PRINT STUDIO.*?# END PRINT STUDIO',lambda _: '# BEGIN PRINT STUDIO\n'+block+'\n# END PRINT STUDIO',source,flags=re.S)
+ for ext in ('js','css'):
+  target=root/'static'/('pos.'+ext)
+  text=re.sub(r'\n*/\* BEGIN PRINT STUDIO \*/.*?/\* END PRINT STUDIO \*/\n*','\n',target.read_text(encoding='utf8'),flags=re.S)
+  target.write_text(text.rstrip()+'\n/* BEGIN PRINT STUDIO */\n'+(studio/'static'/('print-studio.'+ext)).read_text(encoding='utf8')+'\n/* END PRINT STUDIO */\n',encoding='utf8')
  pos={name:(root/'static'/name).read_text(encoding='utf-8') for name in ('pos.html','pos.js','pos.css','customer-display.html','customer-display.js','customer-display.css','hr.html','hr.js','hr.css')}
  source,count=re.subn(r'^POS_ASSETS=.* # prepared POS application assets$',lambda _: 'POS_ASSETS='+repr(pos)+' # prepared POS application assets',source,flags=re.M)
  if count!=1:raise ValueError('POS asset marker missing')

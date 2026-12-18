@@ -1,0 +1,30 @@
+#printStudio{box-sizing:border-box;width:min(1160px,96vw);max-width:96vw;height:91dvh;max-height:96dvh;padding:0;overflow:hidden;background:var(--panel,#f8fbff);color:inherit}
+#printStudio[open]{display:flex;flex-direction:column}
+#printStudio header,#printStudio .studioHead,#printStudio article,#printStudio .studioRow{position:static;display:flex;gap:10px;align-items:center;flex-wrap:wrap;height:auto}
+#printStudio header{padding:16px 22px;background:inherit;color:inherit}
+#printStudio :is(header>div,.studioHead h3,article div,.studioRow label){flex:1 1 125px;min-width:0}
+#printStudio h2,#printStudio h3{margin:0}
+#printStudio small{display:block;color:inherit;opacity:.94;margin:4px 0;overflow-wrap:anywhere}
+#printStudio [role=status]{margin:0;padding:10px 22px;background:#97162c!important;color:white!important}
+#printStudio .studioGrid{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:0;flex:1}
+#printStudio nav,#printStudio section{overflow:auto;padding:18px;display:block;background:transparent}
+#printStudio nav{border-right:1px solid #8899aa66}
+#printStudio nav button{width:100%;text-align:left;border:0;margin:2px 0}
+#printStudio nav button[aria-pressed=true]{background:#9e1328!important;color:#fff!important}
+#printStudio :is(article,details){padding:14px 2px;border-bottom:1px solid #8194a955;overflow-wrap:anywhere}
+#printStudio :is(fieldset,label,.studioRow,details p){margin:10px 0;min-width:0}
+#printStudio fieldset{border:1px solid #8194a977;border-radius:10px;padding:12px}
+#printStudio form{display:block}
+#printStudio label{display:grid;gap:5px}
+#printStudio input:not([type=checkbox]),#printStudio textarea,#printStudio select{width:100%;max-width:100%;min-width:0}
+#printStudio input[type=search]{max-width:240px}
+#printStudio input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
+#printStudio label.studioChoice{display:inline-flex;margin:6px 16px 6px 0;align-items:center}
+#printStudio .studioHead{position:sticky;top:-18px;z-index:1;padding:12px;background:var(--panel,#f8fbff);border-bottom:1px solid #8194a977}
+#printStudio iframe{width:100%;height:100%;border:none}
+#printStudio summary{cursor:pointer;font-weight:bold}
+@media(max-width:760px){#printStudio .studioGrid{display:flex;flex-direction:column}#printStudio nav{display:flex;flex:none;padding:5px}#printStudio nav button{white-space:nowrap;width:auto}#printStudio section{flex:1}#printStudio header{padding:8px}#printStudio .studioHead{position:static}}
+#printStudio .studioShortcuts{display:flex;gap:8px;flex-wrap:wrap}
+#printStudio button[data-act=item-preview]{white-space:nowrap}
+#printStudio button[data-act=quick]+iframe{display:block;margin-top:8px;height:calc(100% - 60px)}
+@media(max-width:760px){#printStudio .studioShortcuts{display:none}}

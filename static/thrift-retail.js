@@ -19,8 +19,7 @@ function thriftProductTagsMarkup(offer){
  if(!offer?.enabled)return '';
  const square=tag=>{
   const color=/^#[0-9a-f]{6}$/i.test(tag.color)?tag.color:'#777777';
-  const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
-  const ink=rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.179?'#000000':'#ffffff';
+  const ink=retailButtonInk(color);
   return `<button type="button" class="productTagButton" data-color-tag="${esc(tag.name)}" aria-pressed="false" data-tag-color="${color}" data-tag-ink="${ink}"><span>${esc(tag.name)}</span><strong>${tag.bps?esc((tag.bps/100).toLocaleString(undefined,{maximumFractionDigits:2}))+'% off':'0% off'}</strong></button>`;
  };
  return `<fieldset class="productTagPicker" data-tag-revision="${esc(offer.revision)}" data-selected-tag=""><legend>Color tag</legend><p>Choose the item's tag. Discounts shown apply to this item today.</p><div class="productTagOptions" role="group" aria-label="Item color tag"><button type="button" class="productTagButton productTagNone" data-color-tag="" aria-pressed="true"><span>No color tag</span><strong>Full price</strong></button>${offer.tags.map(square).join('')}</div><p class="productTagSelection" role="status">No color tag selected · Full price</p>${offer.tags.length?'':'<p>No colors are configured yet. Add them in OFFICE under Color tags, donations & loyalty.</p>'}</fieldset>`;

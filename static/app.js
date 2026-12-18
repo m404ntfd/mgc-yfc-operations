@@ -626,7 +626,7 @@ function mountPrintBoard(root,request,active,onPending){
    if(!active()||!canManage||current!==epoch||review.open)return;
    review.innerHTML='<button data-close>Close</button><h2>Pickup #'+safe(o.id)+'</h2><p>'+safe(data.name)+' · '+safe(data.phone)+'</p><p>'+safe(data.notes)+'</p>'+
     o.items.map(i=>'<p>'+i.quantity+' × '+safe(i.name)+'</p>').join('')+
-    '<strong>Subtotal $'+(o.items.reduce((sum,i)=>sum+i.cents,0)/100).toFixed(2)+' before tax</strong><p>Payment is handled separately at the register. Confirm the design and price with the customer before printing.</p><div class="pb-actions" data-files></div>';
+    '<strong>'+(o.items.some(i=>i.quote_only)?'Quote required':'Subtotal $'+(o.items.reduce((sum,i)=>sum+i.cents,0)/100).toFixed(2)+' before tax')+'</strong><p>Payment is handled separately at the register. Confirm the design and price with the customer before printing.</p><div class="pb-actions" data-files></div>';
    review.querySelector('[data-close]').onclick=()=>review.close();
    for(const file of data.files){
     const btn=document.createElement('button');

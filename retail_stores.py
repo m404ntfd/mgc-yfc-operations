@@ -5,6 +5,9 @@ Currency is integer cents and entered pounds are integer thousandths.
 """
 def stores_init(c):
     c.executescript('''
+CREATE TABLE IF NOT EXISTS studio_catalog(id INTEGER PRIMARY KEY,revision INTEGER NOT NULL,body TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS studio_assets(path TEXT PRIMARY KEY,body BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS studio_requests(id INTEGER PRIMARY KEY REFERENCES web_print_requests(id),intent TEXT,email TEXT,status TEXT DEFAULT 'New',note TEXT DEFAULT '',revision INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS web_print_requests(id INTEGER PRIMARY KEY,request_key TEXT UNIQUE NOT NULL,digest TEXT NOT NULL,created TEXT NOT NULL,items TEXT NOT NULL,contact TEXT NOT NULL,stage INTEGER NOT NULL DEFAULT 0,revision INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS web_print_art(id INTEGER PRIMARY KEY,request INTEGER NOT NULL REFERENCES web_print_requests(id),design INTEGER NOT NULL,format TEXT NOT NULL,content BLOB NOT NULL);
 CREATE INDEX IF NOT EXISTS web_print_art_request ON web_print_art(request);
@@ -357,7 +360,7 @@ print_pickup_slots=threading.BoundedSemaphore(2)
 print_pickup_rates={}
 
 def receive_print_pickup(handler):
-    if handler.headers.get('Origin')!=PRINT_ORIGIN:raise Problem('Invalid store origin.',403)
+    if handler.headers.get('Origin') not in (PRINT_ORIGIN,handler.external_scheme()+'://'+handler.headers.get('Host','')):raise Problem('Invalid store origin.',403)
     if handler.command=='OPTIONS':return handler.send({})
     n=int(handler.headers.get('Content-Length','0'))
     if not 1<=n<=11500000 or handler.headers.get_content_type()!='application/json':
@@ -390,10 +393,12 @@ def receive_print_pickup(handler):
         if len(notes)>800:raise Problem('Use at most 800 characters for instructions.')
         import io
         from PIL import Image
+        studio=data.get('storefront') is True
         images=[]
         size=0
         for group,entry in enumerate(cart,1):
-            if not isinstance(entry,dict) or not isinstance(entry.get('art'),list) or not entry['art']:raise Problem('Each design needs artwork.')
+            if not isinstance(entry,dict) or not isinstance(entry.get('art'),list) or (not studio and not entry['art']):raise Problem('Each design needs artwork.')
+            if studio:entry['_attached']=bool(entry['art'])
             for encoded in entry.pop('art'):
                 try:
                     blob=base64.b64decode(encoded,validate=True)
@@ -413,25 +418,30 @@ def receive_print_pickup(handler):
                 if digest!=old['digest']:raise Problem('Order changed. Check your previous request before resubmitting.',409)
                 ident=old['id']
             else:
-                catalog={p['id']:p for p in print_shop_catalog(c)['products'] if p['category']=='Custom'}
-                items=[]
-                for group,entry in enumerate(cart,1):
-                    p=catalog.get(pos_text(entry.get('id'),'shirt'))
-                    side=entry.get('side')
-                    if not p or side not in ('front','back','both') or p['color']!=entry.get('color'):
-                        raise Problem('Shirt options changed. Refresh the store before ordering.',409)
-                    if not isinstance(entry.get('lines'),list) or not 1<=len(entry['lines'])<=40:raise Problem('Check shirt sizes.')
-                    for line in entry['lines']:
-                        if not isinstance(line,dict) or line.get('size') not in p['sizes']:raise Problem('Check the shirt size.')
-                        qty=pos_int(line.get('qty'),'quantity',1,999)
-                        cents=p['print_prices'][side]*qty
-                        if cents!=line.get('cents'):raise Problem('Pricing changed. Please reload the store.',409)
-                        placement={'front':'Front only','back':'Back only','both':'Front and back'}[side]
-                        items.append(dict(name=f"Design {group} · {p['name']} · {p['color']} · {line['size']} · {placement}",quantity=qty,cents=cents))
+                if studio:
+                    items,intent,email=studio_order(c,data,cart,notes)
+                    notes=intent+' · '+email+'\n'+notes
+                else:
+                    catalog={p['id']:p for p in print_shop_catalog(c)['products'] if p['category']=='Custom'}
+                    items=[]
+                    for group,entry in enumerate(cart,1):
+                        p=catalog.get(pos_text(entry.get('id'),'shirt'))
+                        side=entry.get('side')
+                        if not p or side not in ('front','back','both') or p['color']!=entry.get('color'):
+                            raise Problem('Shirt options changed. Refresh the store before ordering.',409)
+                        if not isinstance(entry.get('lines'),list) or not 1<=len(entry['lines'])<=40:raise Problem('Check shirt sizes.')
+                        for line in entry['lines']:
+                            if not isinstance(line,dict) or line.get('size') not in p['sizes']:raise Problem('Check the shirt size.')
+                            qty=pos_int(line.get('qty'),'quantity',1,999)
+                            cents=p['print_prices'][side]*qty
+                            if cents!=line.get('cents'):raise Problem('Pricing changed. Please reload the store.',409)
+                            placement={'front':'Front only','back':'Back only','both':'Front and back'}[side]
+                            items.append(dict(name=f"Design {group} · {p['name']} · {p['color']} · {line['size']} · {placement}",quantity=qty,cents=cents))
                 if c.execute('SELECT count(*) FROM web_print_requests WHERE stage=0').fetchone()[0]>=150:raise Problem('Please call the shop to order.',503)
                 ident=c.execute('INSERT INTO web_print_requests(request_key,digest,created,items,contact) VALUES(?,?,?,?,?)',
                     (key,digest,dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),json.dumps(items),json.dumps(dict(name=name,phone=phone,notes=notes)))).lastrowid
                 c.executemany('INSERT INTO web_print_art(request,design,format,content) VALUES(?,?,?,?)',[(ident,*a) for a in images])
+                if studio:c.execute('INSERT INTO studio_requests(id,intent,email) VALUES(?,?,?)',(ident,intent,email))
                 staff_alert_enqueue(c,'website','pickup:'+str(ident))
                 c.commit()
         return handler.send(dict(reference='W'+str(ident)))
