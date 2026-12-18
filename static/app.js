@@ -338,8 +338,16 @@ $('accountButton').onclick=async()=>{try{const pref=await api('account/landing')
 $('accountClose').onclick=()=>$('accountDialog').close();
 $('accountForm').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('button.primary');button.disabled=true;try{await api('account/password',Object.fromEntries(new FormData(e.target)));$('accountDialog').close();e.target.reset();await boot();toast('Login updated. Sign in with your new password or passcode.');}catch(err){$('accountError').textContent=err.message;}finally{button.disabled=false;}};
 
+function pendingTab(id,pending,description){
+ const tab=$(id+'Section');
+ tab.classList.toggle('opsPending',pending);
+ if(pending)tab.setAttribute('aria-description',description);
+ else tab.removeAttribute('aria-description');
+}
 function renderRequests(){
- const requests=(state.requests||[]).filter(j=>j.status!=='Canceled');$('requestsButton').hidden=!can('see_requests')||!requests.length;$('requestsButton').textContent=`Requests (${requests.length})`;
+ const requests=(state.requests||[]).filter(j=>j.status!=='Canceled');$('requestsButton').hidden=!can('see_requests')||!requests.length;
+ pendingTab('dispatch',!$('requestsButton').hidden&&requests.some(j=>j.type==='Pickup'),'Pending pickup requests');
+ $('requestsButton').textContent=`Requests (${requests.length})`;
  if(!can('see_requests'))$('requestsList').hidden=true;
  $('requestsList').innerHTML=requests.map(j=>`<div class="panel"><strong>${esc(j.type)} request: ${esc(j.customer)}</strong><p>${j.start?esc(j.start):'Requested date/time not specified'} · ${esc(j.address)} · ${esc(j.items)}</p><p>Submitted by ${esc(j.requestedBy)}</p>${photoLinks(j)}${user.can_create?`<button data-review="${esc(j.id)}">Review request</button>`:`<button data-request-status="${esc(j.id)}">Status Update</button>`}</div>`).join('');
  document.querySelectorAll('#jobs .editIcon').forEach(b=>b.hidden=!user.can_create);
@@ -538,7 +546,7 @@ $('photoPreviewDialog').addEventListener('close',()=>{$('largePhoto').removeAttr
 
 $('jobs').addEventListener('keydown',e=>{const header=e.target.closest('[data-toggle-appointment]');if(header&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const id=header.dataset.toggleAppointment;header.click();document.querySelector(`[data-toggle-appointment="${id}"]`)?.focus();}});
 
-function mountPrintBoard(root,request,active){
+function mountPrintBoard(root,request,active,onPending){
  const labels=['New','Printing','Ready','Completed'];
  root.innerHTML='<div class="pb-head"><div><small>YFC OPS &nbsp; / &nbsp; THE PRINT SHOP</small><h1>Order board</h1></div><div class="pb-controls"><select aria-label="New order sound" data-chime><option value="bell">Single chime</option><option value="double">Double bell</option><option value="rise">Rising notes</option><option value="low">Low chime</option></select><button data-test>Test sound</button><button data-tone aria-pressed="false">Sound off</button><button data-history>Completed</button><button data-full>Full screen</button></div></div><div role="status"></div><div class="pb-grid"></div>';
  const get=s=>root.querySelector(s),grid=get('.pb-grid'),status=get('[role=status]');
@@ -673,6 +681,7 @@ function mountPrintBoard(root,request,active){
    const result=history?await request('print-orders?history=1'):current;
    const data=result.orders;
    if(!active()||version!==epoch)return;
+   onPending?.(pending);
    canManage=result.can_manage===true;
    if(!canManage)review.close();
    const arrivals=pending.filter(o=>o.stage===0&&!previous?.has(o.id));
@@ -682,7 +691,7 @@ function mountPrintBoard(root,request,active){
    if(notice.startsWith('New order')&&!arrivals.length)notice='';status.textContent=(canManage?'':'View only · ')+(notice?notice+'   •   ':'')+pending.length+' open   •   Updated '+new Date().toLocaleTimeString();
   }catch(err){
    live=false;grid.inert=true;status.className='pb-alert';
-   if([401,403].includes(err.status)){review.close();grid.replaceChildren();last=''}
+   if([401,403].includes(err.status)){onPending?.([]);review.close();grid.replaceChildren();last=''}
    status.textContent='Updates paused · '+err.message+' · Retrying…';
   }finally{delete root.dataset.refreshing;busy=false;get('[data-history]').disabled=false}
  }
@@ -752,7 +761,27 @@ function startPrintManager(){
 // End shared Print Shop display
 const orderScreen=document.createElement('section');
 orderScreen.id='printBoard';orderScreen.hidden=true;$('app').before(orderScreen);
-mountPrintBoard(orderScreen,api,()=>document.body.dataset.section==='printorders'&&(can('manage_print_orders')||can('view_print_orders')));
+function showPendingPrintOrders(orders){
+ pendingTab('printorders',orders.some(o=>o.stage===0&&o.items.some(item=>item.quantity>0)),'New Print Shop orders');
+}
+const viewingPrintOrders=()=>document.body.dataset.section==='printorders';
+mountPrintBoard(orderScreen,api,()=>viewingPrintOrders()&&(can('manage_print_orders')||can('view_print_orders')),showPendingPrintOrders);
+// The board polls only while open. Keep the tab current elsewhere without playing sounds.
+let checkingPrintTab=false;
+async function checkPrintTab(){
+ if(!user||$('printordersSection').hidden||!(can('manage_print_orders')||can('view_print_orders'))){
+  showPendingPrintOrders([]);return;
+ }
+ if(viewingPrintOrders()||checkingPrintTab||window.posUpdateInstalling)return;
+ const account=user;
+ checkingPrintTab=true;
+ try{
+  const result=await api('print-orders');
+  if(account===user&&!viewingPrintOrders()&&!$('printordersSection').hidden)showPendingPrintOrders(result.orders);
+ }catch(error){
+  if(account===user&&[401,403].includes(error.status))showPendingPrintOrders([]);
+ }finally{checkingPrintTab=false}
+}
 $('printordersSection').onclick=()=>storeSection('printorders');
 const printPage=document.createElement('section');printPage.id='printPurpose';printPage.hidden=true;printPage.className='panel';printPage.innerHTML='<h1>Dashboard</h1><p>This page is being designed. Check back soon.</p>';$('app').before(printPage);
 const printMenu=document.createElement('button');printMenu.id='printSection';printMenu.type='button';printMenu.textContent='Dashboard';printMenu.onclick=()=>storeSection('print');menuDivider.before(printMenu);
@@ -5590,7 +5619,9 @@ onlineBlockoutDialog.addEventListener('click',async event=>{
  // Settings has its own access check; it must not depend on access to Dispatch.
  $('appearanceMenu').onclick=()=>storeSection('settings');
  function navigation(){
-  for(const id of ['dispatch','paging','receipts','print','workforce','comms'])$(id+'Section').hidden=!available(id);
+  for(const id of ['dispatch','paging','receipts','print','printorders','workforce','comms'])$(id+'Section').hidden=!available(id);
+  if(!available('dispatch')||!can('see_requests'))pendingTab('dispatch',false);
+  if(!available('printorders'))pendingTab('printorders',false);
   $('appearanceMenu').hidden=$('settingsTab').hidden=!available('settings');
   $('chooseStartSection').hidden=!user||options?.allow_choice===false||!options?.options.length;
   footer.hidden=!user||!auth.hidden;footer.querySelector('[data-ops-signed-in]').textContent=user?'Signed in as '+user.name:'';
@@ -5599,7 +5630,8 @@ onlineBlockoutDialog.addEventListener('click',async event=>{
  const beforePermissions=applyPermissions;applyPermissions=function(...args){const result=beforePermissions(...args);navigation();return result;};
  const beforeSignedIn=updateSignedInUser;updateSignedInUser=function(...args){const result=beforeSignedIn(...args);navigation();return result;};
  const noPages=document.createElement('section');noPages.id='opsNoPages';noPages.className='panel';noPages.hidden=true;noPages.innerHTML='<h2>No STORE OPS pages are assigned</h2><p>Ask an administrator to enable pages for your role in OFFICE. You can sign out below.</p>';$('app').after(noPages);
- function acceptPreference(preference){options=preference;populateDailySections(preference);navigation();}
+ setInterval(checkPrintTab,10000);
+ function acceptPreference(preference){options=preference;populateDailySections(preference);navigation();checkPrintTab();}
  window.opsRefreshPageAccess=preference=>{
   if(!user)return;options=preference;navigation();
   const current=document.body.dataset.section;

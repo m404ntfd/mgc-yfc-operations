@@ -2,6 +2,10 @@
 
 Update the Operations Server first, then update the computers that run the apps. This Windows release is unsigned with owner approval. Windows may block unsigned installers. Keep Windows protection enabled.
 
+## STORE OPS alerts
+
+- A yellow line pulses under Thrift Mart Dispatch for pending pickups and Print Shop orders for new shirts, even while viewing another page. The line stays solid when reduced motion is enabled.
+
 ## Print Shop Order Manager
 
 - Choose Print Shop Order Manager in Computer Setup for a full-screen order station. Selecting it alongside STORE OPS shares one installation and registration. The dedicated shortcut returns to the order board after an update.

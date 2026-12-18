@@ -17,9 +17,16 @@ def run():
   assert f.call('admin/receipt-categories',{'categories':['Thrift Mart','YFC Office','Campus Life']})[0]==200
   original=f.call('pos/catalog-config')[1]
   with sync_playwright() as pw:
-   browser=pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'));page=browser.new_page(viewport={'width':1920,'height':1080},reduced_motion='reduce');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+   browser=pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM'));errors=[]
+   def fresh_page():
+    page=browser.new_page(viewport={'width':1920,'height':1080},reduced_motion='reduce');page.on('pageerror',lambda e:errors.append(str(e)))
+    return page
+   page=fresh_page()
    def login(name='Admin'):
-    page.goto(f'http://127.0.0.1:{f.port}/office');page.locator('#login [name=name]').fill(name);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();expect(page.locator('#officeTiles')).to_be_visible()
+    with page.expect_response(lambda r:r.url.endswith('/api/session')) as session:
+     page.goto(f'http://127.0.0.1:{f.port}/office')
+    session.value.finished()
+    page.locator('#login [name=name]').fill(name);page.locator('#login [name=password]').fill('testpassword');page.locator('#login button').click();expect(page.locator('#officeTiles')).to_be_visible()
    def open_setting(key):
     office_setting(page,'ops-'+key).click();expect(page.locator('#officeOpsSettings .opsSettingsContent')).to_have_attribute('aria-busy','false');expect(page.locator('#officeOpsSettingsFrame')).to_have_count(0)
    def back():page.locator('#officeBack').click();expect(page.locator('#officeOpsSettings')).to_have_count(0)
@@ -52,7 +59,8 @@ def run():
    page.locator('#officeOpsRepoForm [name=repository]').fill('example/isolated-release');page.locator('#officeOpsRepoForm [type=submit]').click();expect(page.locator('#officeOpsUpdateStatus')).to_contain_text('Update source saved');assert f.call('updates')[1]['repository']=='example/isolated-release'
    page.locator('#officeOpsCheckUpdate').click();expect(page.locator('#officeOpsInstall')).to_be_visible();page.once('dialog',lambda d:d.accept());page.locator('#officeOpsInstall').click();expect(page.locator('#updateDialog')).to_be_visible();f.wait(lambda:server.UPDATE_FLOW and server.UPDATE_FLOW['phase']=='waiting');page.evaluate('pollFlow()');expect(page.locator('#officeOpsCancelUpdate')).to_be_visible();assert not f.done.is_set();page.locator('#officeOpsCancelUpdate').click();expect(page.locator('#updateTitle')).to_have_text('Update canceled');page.locator('#updateDone').click();assert not f.done.is_set();assert f.call('pos/catalog-config')[1]==original
    # A user with only vehicle management can enter OFFICE without dispatch access.
-   page.context.clear_cookies()
+   # A fresh browser context keeps the previous role's background requests out of the next login.
+   page.close();page=fresh_page()
    grants={key:key=='manage_vehicles' for key in server.PERMISSIONS}
    assert f.call('admin/permissions',{'name':'Employee','grants':grants,'can_create':False,'see_requests':False})[0]==200
    login('Employee');open_setting('vehicles');expect(page.locator('#officeOpsVehicleList')).to_contain_text('Truck 2')
@@ -64,7 +72,7 @@ def run():
    assert f.call('admin/backup-settings',{'journal_days':25},restricted)[0]==403
    assert page.evaluate("officeMenuCards().filter(c=>c.action.startsWith('ops-')).map(c=>c.action)")==['ops-vehicles']
    # Backup creation permission can view recovery settings but cannot change them.
-   page.context.clear_cookies();grants={key:key=='create_backups' for key in server.PERMISSIONS};assert f.call('admin/permissions',{'name':'Employee','grants':grants,'can_create':False,'see_requests':False})[0]==200
+   page.close();page=fresh_page();grants={key:key=='create_backups' for key in server.PERMISSIONS};assert f.call('admin/permissions',{'name':'Employee','grants':grants,'can_create':False,'see_requests':False})[0]==200
    login('Employee');open_setting('backups');expect(page.locator('#officeOpsBackupNow')).to_be_visible();expect(page.locator('#officeOpsBackupForm [name=journal_days]')).to_be_disabled();expect(page.locator('[data-ops-save]')).to_have_count(0)
    page.context.clear_cookies();page.reload();expect(page.locator('#auth')).to_be_visible();expect(page.locator('#officeOpsSettings')).to_have_count(0)
    assert not errors,errors;browser.close()

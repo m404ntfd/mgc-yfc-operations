@@ -10,6 +10,8 @@ See RELEASE-NOTES.md for the released Print Shop, staff and dispatch changes, in
 
 ## STORE OPS
 
+- The Dispatch and Print Shop navigation underlines pulse yellow for pending pickups and new shirt orders, including while another page is open. Reduced motion uses steady yellow. Checked independent clearing, cancellations, refunds, order stages, permission checks and web asset packaging.
+
 - Shared PIN clock, Time & Schedule and the sign-in clock now offer Request code or Cancel for early or unscheduled clock-ins when enabled. Location checks still apply. Shared clocks can require PIN re-entry while waiting. Unexpired codes still work after PIN re-entry.
 
 - Added **Print Shop Order Manager** as a Print Shop order station option in Computer Setup, with its own desktop and Start menu shortcuts and a stacked red rings and shirt icon. It shares STORE OPS program files and connection settings. The station opens only the full-screen order board, with sound controls, incoming web and register orders, artwork, completed history and Exit.

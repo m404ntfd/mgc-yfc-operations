@@ -62,7 +62,9 @@
  // Settings has its own access check; it must not depend on access to Dispatch.
  $('appearanceMenu').onclick=()=>storeSection('settings');
  function navigation(){
-  for(const id of ['dispatch','paging','receipts','print','workforce','comms'])$(id+'Section').hidden=!available(id);
+  for(const id of ['dispatch','paging','receipts','print','printorders','workforce','comms'])$(id+'Section').hidden=!available(id);
+  if(!available('dispatch')||!can('see_requests'))pendingTab('dispatch',false);
+  if(!available('printorders'))pendingTab('printorders',false);
   $('appearanceMenu').hidden=$('settingsTab').hidden=!available('settings');
   $('chooseStartSection').hidden=!user||options?.allow_choice===false||!options?.options.length;
   footer.hidden=!user||!auth.hidden;footer.querySelector('[data-ops-signed-in]').textContent=user?'Signed in as '+user.name:'';
@@ -71,7 +73,8 @@
  const beforePermissions=applyPermissions;applyPermissions=function(...args){const result=beforePermissions(...args);navigation();return result;};
  const beforeSignedIn=updateSignedInUser;updateSignedInUser=function(...args){const result=beforeSignedIn(...args);navigation();return result;};
  const noPages=document.createElement('section');noPages.id='opsNoPages';noPages.className='panel';noPages.hidden=true;noPages.innerHTML='<h2>No STORE OPS pages are assigned</h2><p>Ask an administrator to enable pages for your role in OFFICE. You can sign out below.</p>';$('app').after(noPages);
- function acceptPreference(preference){options=preference;populateDailySections(preference);navigation();}
+ setInterval(checkPrintTab,10000);
+ function acceptPreference(preference){options=preference;populateDailySections(preference);navigation();checkPrintTab();}
  window.opsRefreshPageAccess=preference=>{
   if(!user)return;options=preference;navigation();
   const current=document.body.dataset.section;
