@@ -34,6 +34,8 @@ def fill_shift_datetime(form,name,value):
  """Enter an exact scheduled time through the date/hour/minute controls."""
  date,clock=value.split('T');hour,minute=map(int,clock[:5].split(':'))
  field=form.locator('[data-shift-time="'+name+'"]')
+ if field.locator('[data-time-mode]').count() and not field.locator('[data-time-hour]').is_visible():
+  field.locator('[data-time-mode]').click()
  field.locator('[data-time-hour]').fill(str(hour%12 or 12))
  field.locator('[data-time-minute]').fill(str(minute))
  field.locator('[data-time-period]').select_option('PM' if hour>=12 else 'AM')

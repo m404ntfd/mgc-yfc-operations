@@ -16,6 +16,30 @@ class EmployeeReviews(unittest.TestCase):
   self.assertEqual(f.call('workforce/add-time-card',self.add)[0],200)
  def view(self):
   return self.f.call('workforce/time-cards?week=2026-01-04')[1]
+ def test_own_approval(self):
+  call=self.f.call
+  own='workforce/my-time-cards?week=2026-01-04'
+  decide='workforce/approve-time-card'
+  role=call('roles',dict(name='Self review',grants={'approve_own_time_cards':True,'use_ops_without_clocking_in':True}))[1]['id']
+  for name in ('Employee','Second'):
+   self.assertEqual(call('admin/user-role',dict(name=name,role_id=role))[0],200)
+  mine=call(own,client=self.staff)[1]
+  self.assertTrue(mine['can_approve_own'])
+  self.assertEqual(call(own,client=self.other)[1]['cards'],[])
+  self.assertEqual(call('workforce/time-cards?week=2026-01-04',client=self.staff)[0],403)
+  data=dict(mine['cards'][0],action='approve')
+  self.assertEqual(call(decide,data,self.other)[0],403)
+  self.assertEqual(call(decide,data,self.staff)[0],200)
+  self.assertEqual(call(decide,data,self.staff)[0],409)
+  approved=call(own,client=self.staff)[1]['cards'][0]
+  self.assertEqual(approved['approved_by'],'Employee')
+  self.assertEqual(call(decide,dict(approved,action='reopen'),self.staff)[0],403)
+  self.assertEqual(call(decide,dict(approved,action='reopen'))[0],200)
+  self.assertTrue(call(own)[1]['can_approve_own'])
+  self.assertEqual(call('roles',dict(id=role,name='Self review',grants={'use_ops_without_clocking_in':True}))[0],200)
+  current=call(own,client=self.staff)[1]
+  self.assertFalse(current['can_approve_own'])
+  self.assertEqual(call(decide,dict(current['cards'][0],action='approve'),self.staff)[0],403)
  def test_review(self):
   call=self.f.call
   original=self.view()['cards'][0]

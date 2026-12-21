@@ -11,19 +11,37 @@
    <label>Hour<input type="number" min="1" max="12" step="1" inputmode="numeric" data-time-hour aria-label="${title} hour" required></label>
    <label>Minutes<input type="number" min="0" max="59" step="1" inputmode="numeric" data-time-minute aria-label="${title} minutes" required></label>
    <label>AM / PM<select data-time-period aria-label="${title} AM or PM"><option>AM</option><option>PM</option></select></label>
-  </div><details class="workTimeChoices"><summary>Choose time <span>15-minute choices</span></summary>
+  </div><div class="workTimeChoices">
    <div class="workTimeColumns"><div><strong>Hour</strong><div class="workTimeWheel" data-hour-choices role="group" aria-label="${title} hour choices"></div></div>
    <div><strong>Minutes</strong><div class="workTimeWheel" data-minute-choices role="group" aria-label="${title} minute choices"></div></div>
    <div><strong>AM / PM</strong><div class="workTimeWheel" data-period-choices role="group" aria-label="${title} AM or PM choices"></div></div></div>
-  </details><small class="workTypedMinutes" data-typed-minutes hidden></small>`;
+  </div><small class="workTypedMinutes" data-typed-minutes hidden></small>`;
   if(appointment){
    const index=originalFields.indexOf(oldLabel);if(index>=0)originalFields[index]=field;
    if(name==='start'){field.querySelector('legend').replaceChildren(oldLabel.querySelector('#startLabel'));}
    else field.querySelector('legend').textContent='End *';
   }
   oldLabel.replaceWith(field);source.hidden=true;source.required=false;source.step='any';field.append(source);
-  const date=field.querySelector('[data-time-date]'),hour=field.querySelector('[data-time-hour]'),minute=field.querySelector('[data-time-minute]'),period=field.querySelector('[data-time-period]'),choices=field.querySelector('details');
+  const date=field.querySelector('[data-time-date]'),hour=field.querySelector('[data-time-hour]'),minute=field.querySelector('[data-time-minute]'),period=field.querySelector('[data-time-period]'),choices=field.querySelector('.workTimeChoices');
   const wheels=[];
+  function setTyping(typing){
+   field.classList.toggle('typingTime',typing);
+   choices.hidden=typing;
+   mode.textContent=typing?'Choose time':'Type time';
+   mode.setAttribute('aria-label',mode.textContent+' for '+name);
+   reflect();
+  }
+  const bar=document.createElement('div');bar.className='workTimeBar';
+  const current=document.createElement('strong');current.setAttribute('aria-live','polite');
+  const mode=document.createElement('button');mode.type='button';mode.dataset.timeMode='';
+  bar.append(current,mode);field.querySelector('.workDateTimeInputs').after(bar);
+  mode.onclick=()=>{
+   if(choices.hidden){
+    for(const input of [hour,minute])if(!input.reportValidity())return;
+    setTyping(false);
+   }else{setTyping(true);hour.focus();hour.select();}
+  };
+  new ResizeObserver(scrollSelected).observe(choices);
   function reflect(){
    for(const [input,buttons]of wheels){
     const selected=buttons.find(button=>input.value!==''&&(input.type==='number'?Number(input.value)===Number(button.dataset.timeValue):input.value===button.dataset.timeValue));
@@ -31,7 +49,8 @@
    }
    const exact=minute.value!==''&&minute.validity.valid&&Number(minute.value)%15!==0;
    const hint=field.querySelector('[data-typed-minutes]');hint.hidden=!exact;hint.textContent=exact?'Typed minutes: '+pad(minute.value)+' — kept exactly as entered.':'';
-   if(choices.open)scrollSelected();
+   current.textContent=[hour,minute].every(i=>i.value!==''&&i.validity.valid)?pad(hour.value)+':'+pad(minute.value)+' '+period.value:'Enter a valid time';
+   if(!choices.hidden)scrollSelected();
   }
   function scrollSelected(){for(const group of field.querySelectorAll('.workTimeWheel')){const selected=group.querySelector('[aria-pressed=true]');if(selected)group.scrollTop=selected.offsetTop-(group.clientHeight-selected.offsetHeight)/2;}}
   function compose(){
@@ -61,16 +80,11 @@
    for(const input of [date,hour,minute,period]){input.disabled=source.disabled;input.required=required&&!source.disabled;}
    source.required=false;
    const match=source.value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/),hours=match?Number(match[2]):name==='start'?9:17;
-   date.value=match?.[1]||'';hour.value=pad(hours%12||12);minute.value=match?.[3]||'00';period.value=hours>=12?'PM':'AM';choices.open=false;reflect();
+   date.value=match?.[1]||'';hour.value=pad(hours%12||12);minute.value=match?.[3]||'00';period.value=hours>=12?'PM':'AM';setTyping(false);
   }
-  choices.addEventListener('toggle',()=>{
-   if(!choices.open)return;
-   for(const other of widgets)if(other.choices!==choices)other.choices.open=false;
-   scrollSelected();
-  });
-  source.addEventListener('input',sync);source.addEventListener('change',sync);widgets.push({sync,choices});sync();
+  source.addEventListener('input',sync);source.addEventListener('change',sync);widgets.push(sync);sync();
  }
- const controller={sync:()=>widgets.forEach(widget=>widget.sync())};
+ const controller={sync:()=>widgets.forEach(sync=>sync())};
  form.addEventListener('reset',()=>queueMicrotask(()=>controller.sync()));
  return controller;
  }

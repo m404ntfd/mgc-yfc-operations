@@ -55,6 +55,15 @@ def run():
                 context = browser.new_context(viewport={'width': 390 if mobile else 1440, 'height': 844 if mobile else 1000}, is_mobile=mobile, has_touch=mobile)
                 page = context.new_page()
                 errors = []
+                photo_headers = []
+                def require_app_identity(route):
+                    headers = route.request.headers
+                    photo_headers.append(headers)
+                    if headers.get('x-dispatch-application') != 'ops' or not headers.get('x-dispatch-connection'):
+                        route.fulfill(status=403, content_type='application/json', body='{}')
+                    else:
+                        route.continue_()
+                page.route('**/api/photo/**', require_app_identity)
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(base+'/')
                 password_login_page(page).locator('#login [name=name]').fill('Admin')
@@ -77,6 +86,8 @@ def run():
                 view(page.locator('#requestsList .photoLink').nth(0), 0)
                 view(page.locator('#requestsList .photoLink').nth(1), 1)
                 page.locator('[data-review]').click()
+                page.wait_for_function("() => document.querySelectorAll('#reviewPhotos img').length===2 && [...document.querySelectorAll('#reviewPhotos img')].every(img=>img.naturalWidth===240)")
+                assert len(photo_headers)>=4
                 page.locator('#jobForm [name=notes]').fill('Unsaved note must survive photo viewing')
                 view(page.locator('#reviewPhotos [data-preview-photo]').nth(1), 1)
                 expect(page.locator('#editor')).to_be_visible()
@@ -87,12 +98,22 @@ def run():
                 page.locator(f'[data-expand="{appointment["id"]}"]').click()
                 view(page.locator('#jobs .photoLink').nth(0), 0)
                 # A missing attachment stays in the app and reports a recoverable error.
-                page.route('**'+photo_path, lambda route: route.fulfill(status=404, content_type='application/json', body='{"error":"Not found"}'))
-                page.locator('#requestsList .photoLink').nth(0).click()
-                expect(page.locator('#photoPreviewError')).to_contain_text('Unable to load this photo')
-                page.locator('#closePhotoPreview').click()
-                page.unroute('**'+photo_path)
-                view(page.locator('#requestsList .photoLink').nth(0), 0)
+                for status,reason in [(404,'find the attachment'),(401,'Sign in again'),(403,'does not have access'),(200,'could not display')]:
+                    def fail(route):
+                        if status==200:
+                            route.fulfill(status=200,content_type='image/jpeg',body='invalid image')
+                        else:
+                            route.fulfill(status=status,content_type='application/json',body='{}')
+                    page.route('**'+photo_path,fail)
+                    page.locator('#requestsList .photoLink').nth(0).click()
+                    expect(page.locator('#photoPreviewError')).to_contain_text(reason)
+                    expect(page.locator('#largePhoto')).to_be_hidden()
+                    page.unroute('**'+photo_path,fail)
+                    page.get_by_role('button',name='Retry photo').click()
+                    expect(page.locator('#largePhoto')).to_be_visible()
+                    expect(page.locator('#photoPreviewError')).to_be_empty()
+                    page.locator('#closePhotoPreview').click()
+                    page.wait_for_function('() => !document.querySelector("#largePhoto").hasAttribute("src")')
                 assert not errors, errors
                 context.close()
             browser.close()

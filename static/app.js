@@ -314,7 +314,6 @@ $('jobVehicle').addEventListener('change',()=>{$('jobVehicle').blur();});
 document.addEventListener('pointerdown',event=>{
  if(!$('employeeDropdown').contains(event.target))$('employeeDropdown').open=false;
  if(!$('jobVehicle').contains(event.target)&&document.activeElement===$('jobVehicle'))$('jobVehicle').blur();
- for(const choices of $('jobForm').querySelectorAll('.workTimeChoices[open]'))if(!choices.contains(event.target))choices.open=false;
 });
 
 let statusEditing=null;
@@ -521,18 +520,76 @@ $('emailReportDialog').addEventListener('close',()=>{if(emailReportUrl)URL.revok
 $('printReport').onclick=()=>{if(!$('reportOutput').textContent){toast('Refresh the report first.');return;}window.print();};
 
 const reviewPhotos=document.createElement('section');reviewPhotos.id='reviewPhotos';$('jobForm').querySelector('.dialogTop').after(reviewPhotos);
+// Image tags alone cannot supply the signed-in app and connection headers.
+let reviewLoad,previewLoad;
+const photoRetry=document.createElement('button');
+photoRetry.type='button';photoRetry.textContent='Retry photo';photoRetry.hidden=true;
+$('photoPreviewError').after(photoRetry);
+async function loadDispatchPhoto(img,id,index,signal){
+ const timeout=new AbortController();
+ const cancel=()=>timeout.abort();
+ signal.addEventListener('abort',cancel,{once:true});
+ const timer=setTimeout(cancel,20000);
+ let blob;
+ try{
+  const response=await window.ConnectionStatus.request('photo/'+encodeURIComponent(id)+'/'+index,{
+   headers:{'X-Dispatch-Connection':connectionId,'X-Dispatch-Application':'ops'},
+   credentials:'same-origin',cache:'no-store',signal:timeout.signal
+  });
+  if(!response.ok){
+   const info=await response.json().catch(()=>null);
+   if(response.status===401)throw Error('Sign in again to view the photo.');
+   if(response.status===403)throw Error(info?.clock_required?'Clock in to view the photo.':'Your account does not have access to this photo.');
+   if(response.status===404)throw Error('The server could not find the attachment. Refresh the request list.');
+   throw Error('The server returned an error ('+response.status+'). Try again.');
+  }
+  blob=await response.blob();
+ }catch(error){
+  if(timeout.signal.aborted)throw Error('The photo took too long to load. Try again.');
+  if(error instanceof TypeError)throw Error('Check the connection to the Operations server and try again.');
+  throw error;
+ }finally{
+  clearTimeout(timer);signal.removeEventListener('abort',cancel);
+ }
+ if(signal.aborted)return;
+ if(!blob.size||!blob.type.startsWith('image/'))throw Error('The server did not return an image. Refresh the request list.');
+ const url=URL.createObjectURL(blob);
+ const clear=()=>{if(img.getAttribute('src')===url){img.hidden=true;img.removeAttribute('src')}URL.revokeObjectURL(url)};
+ signal.addEventListener('abort',clear,{once:true});
+ img.src=url;
+ try{await img.decode()}catch{clear();throw Error('This device could not display the image. Try again or check another device.')}
+ if(!signal.aborted)img.hidden=false;
+}
+function clearReviewPhotos(){reviewLoad?.abort();reviewLoad=null}
+$('editor').addEventListener('close',clearReviewPhotos);
 function renderReviewPhotos(){
+ clearReviewPhotos();
  reviewPhotos.hidden=!editing;
- reviewPhotos.innerHTML=editing?`<h3>Photos</h3>${editing.photoCount?'<p>Select a photo to open a larger preview.</p><div class="reviewPhotoGrid">'+Array.from({length:editing.photoCount},(_,i)=>`<button type="button" data-preview-photo="${i}" aria-label="Preview photo ${i+1}"><img src="/api/photo/${encodeURIComponent(editing.id)}/${i}" alt="Request photo ${i+1}"><span>View photo ${i+1}</span></button>`).join('')+'</div>':'<p>No photos attached.</p>'}<hr>`:'';
+ reviewPhotos.innerHTML=editing?`<h3>Photos</h3>${editing.photoCount?'<p>Select a photo to open a larger preview.</p><div class="reviewPhotoGrid">'+Array.from({length:editing.photoCount},(_,i)=>`<button type="button" data-preview-photo="${i}" aria-label="Preview photo ${i+1}"><img hidden alt="Request photo ${i+1}"><span>View photo ${i+1}</span></button>`).join('')+'</div>':'<p>No photos attached.</p>'}<hr>`:'';
+ if(!editing||!editing.photoCount)return;
+ reviewLoad=new AbortController();
+ for(const button of reviewPhotos.querySelectorAll('[data-preview-photo]')){
+  // A missing thumbnail should leave the View button available for a full retry.
+  loadDispatchPhoto(button.querySelector('img'),editing.id,button.dataset.previewPhoto,reviewLoad.signal).catch(()=>{});
+ }
 }
 function openRequestPhoto(job,index){
  if(!job||!Number.isInteger(index)||index<0||index>=(job.photoCount||0)||!requireSignIn())return;
- $('photoPreviewTitle').textContent=`${job.customer} — Photo ${index+1}`;
- $('photoPreviewError').textContent='';
- // Keep protected photos in the current session. Desktop external-browser links
- // use a separate cookie store and cannot inherit the employee's sign-in.
- $('largePhoto').src=`/api/photo/${encodeURIComponent(job.id)}/${index}`;
- $('photoPreviewDialog').showModal();
+ const dialog=$('photoPreviewDialog'),image=$('largePhoto'),message=$('photoPreviewError');
+ previewLoad?.abort();
+ previewLoad=new AbortController();
+ const {signal}=previewLoad;
+ $('photoPreviewTitle').textContent=job.customer+' — Photo '+(index+1);
+ image.hidden=true;photoRetry.hidden=true;message.textContent='Loading photo…';
+ if(!dialog.open)dialog.showModal();
+ photoRetry.onclick=()=>openRequestPhoto(job,index);
+ loadDispatchPhoto(image,job.id,index,signal).then(()=>{
+  if(!signal.aborted)message.textContent='';
+ }).catch(error=>{
+  if(signal.aborted)return;
+  message.textContent='Unable to load this photo. '+error.message;
+  photoRetry.hidden=false;
+ });
 }
 document.addEventListener('click',e=>{
  const button=e.target.closest('button[data-photo-job]');if(!button)return;
@@ -540,9 +597,11 @@ document.addEventListener('click',e=>{
  openRequestPhoto(job,Number(button.dataset.photoIndex));
 });
 reviewPhotos.onclick=e=>{const button=e.target.closest('[data-preview-photo]');if(button)openRequestPhoto(editing,Number(button.dataset.previewPhoto));};
-$('largePhoto').onerror=()=>$('photoPreviewError').textContent='Unable to load this photo. Check your connection and try again.';
-$('closePhotoPreview').onclick=()=>{$('largePhoto').removeAttribute('src');$('photoPreviewDialog').close();};
-$('photoPreviewDialog').addEventListener('close',()=>{$('largePhoto').removeAttribute('src');});
+$('closePhotoPreview').onclick=()=>$('photoPreviewDialog').close();
+$('photoPreviewDialog').addEventListener('close',()=>{
+ if($('photoPreviewDialog').open)return;
+ previewLoad?.abort();previewLoad=null;photoRetry.onclick=null;
+});
 
 $('jobs').addEventListener('keydown',e=>{const header=e.target.closest('[data-toggle-appointment]');if(header&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const id=header.dataset.toggleAppointment;header.click();document.querySelector(`[data-toggle-appointment="${id}"]`)?.focus();}});
 
@@ -1878,6 +1937,10 @@ workPanel.innerHTML = `
    <label>Employee<select name="account" required></select></label>
    <label>Start<input type="datetime-local" name="start" required></label>
    <label>End<input type="datetime-local" name="end" required></label>
+   <fieldset id="shiftDays" hidden><legend>Apply shift to</legend>
+    <div id="shiftDayChoices"></div>
+    <small id="shiftDayHint"></small>
+   </fieldset>
    <label>Job<input name="job" list="workShiftJobs" maxlength="80"></label><datalist id="workShiftJobs"></datalist>
    <label>Location<input name="location" list="workShiftSites" maxlength="100"></label><datalist id="workShiftSites"></datalist>
    <label>Planned break (minutes)<input name="break_minutes" type="number" min="0" max="240" step="1" required value="30"></label>
@@ -2105,7 +2168,16 @@ async function workLoad(version = workVersion) {
   if(workView==='my-cards'){
    const result=await workApi('my-time-cards'+query);
    if(version!==workVersion||request!==workFetch||user!==signedIn)return;
-   $('workOwnCards').innerHTML=result.cards.map(card=>`<article class="workRow"><div><strong>${esc(card.start.replace('T',' '))} – ${card.end?esc(card.end.replace('T',' ')):'Still clocked in'}</strong><p>${card.breaks.length?card.breaks.map(b=>'Break: '+esc(b.start.replace('T',' '))+' – '+(b.end?esc(b.end.replace('T',' ')):'In progress')).join('<br>'):'No breaks recorded'}</p></div></article>`).join('')||'<p>No timecards this week.</p>';
+   const own=$('workOwnCards');
+   own.innerHTML=result.cards.map(card=>`<article class="workRow"><div><strong>${esc(card.start.replace('T',' '))} – ${card.end?esc(card.end.replace('T',' ')):'Still clocked in'}</strong><p>${card.breaks.length?card.breaks.map(b=>'Break: '+esc(b.start.replace('T',' '))+' – '+(b.end?esc(b.end.replace('T',' ')):'In progress')).join('<br>'):'No breaks recorded'}</p>
+    ${card.approved_by?`<strong>Approved by ${esc(card.approved_by)} · ${esc(card.approved_at.replace('T',' '))}</strong>`:card.issue?esc(card.issue):''}</div>
+    ${result.can_approve_own&&card.end&&!card.issue&&!card.approved_by?`<button type="button" class="primary" data-approve-own="${card.id}">Approve my time card</button>`:''}</article>`).join('')||'<p>No timecards this week.</p>';
+   own.onclick=e=>{
+    const button=e.target.closest('[data-approve-own]');
+    if(!button||user!==signedIn||workVersion!==version)return;
+    const card=result.cards.find(row=>row.id===Number(button.dataset.approveOwn));
+    if(card)workDecideCard(button,card);
+   };
   }
   if(workView==='time-card-audit')await workLoadAudit();
   if (['home','requests','availability','review'].includes(workView)&&!workQuick) {
@@ -3647,13 +3719,17 @@ $('workTimeCards').addEventListener('click',async e=>{
   $('removeCardDialog').showModal();return;
  }
  if(!b.dataset.decide)return;
- const c=workTimeCards.find(v=>v.id===Number(b.dataset.decide)),version=workVersion;
+ const c=workTimeCards.find(v=>v.id===Number(b.dataset.decide));
+ if(c)await workDecideCard(b,c);
+});
+async function workDecideCard(b,c){
+ const version=workVersion;
  b.disabled=true;
  try{
   await workApi('approve-time-card',{id:c.id,revision:c.revision,decision:c.decision,action:c.approved_by?'reopen':'approve'});
   if(workVersion===version){workStatus(c.approved_by?'Time card reopened.':'Time card approved.');await workLoad();}
  }catch(err){if(workVersion===version){workStatus(err.message);b.disabled=false;}}
-});
+}
 $('workTimeCards').onclick=e=>{
  const button=e.target.closest('[data-edit-card]');
  if(!button)return;
@@ -4008,7 +4084,7 @@ api=async function(path,data){
 };
 function hasUnfinishedWork(){
  for(const form of [...changedForms.keys()]){if(!form.isConnected){changedForms.delete(form);continue;}const dialog=form.closest('dialog');if((!dialog||dialog.open)&&!form.closest('[hidden]'))return true;}
- return writesInFlight>0||shiftAutoBusy||shiftAutoDirty||!!shiftAutoAttempt||!!receiptBusy||!!workBusy||workMoveBusy;
+ return writesInFlight>0||finishingShift||shiftAutoBusy||shiftAutoDirty||!!shiftAutoAttempt||!!receiptBusy||!!workBusy||workMoveBusy;
 }
 const updatePendingBadge=document.createElement('button');updatePendingBadge.id='updatePendingBadge';updatePendingBadge.type='button';updatePendingBadge.hidden=true;updatePendingBadge.textContent='Update pending';document.querySelector('body>header').append(updatePendingBadge);
 const updateFlowDialog=document.createElement('dialog');updateFlowDialog.id='updateFlowDialog';updateFlowDialog.setAttribute('aria-labelledby','updateFlowTitle');
@@ -4079,9 +4155,36 @@ window.addEventListener('beforeunload',event=>{if(hasUnfinishedWork()){event.pre
 let shiftAutoDirty=false,shiftAutoBusy=false,shiftAutoAttempt=null,shiftAutoTimer=null,shiftAutoLast='';
 const shiftForm=$('workShiftForm');
 const shiftSaveStatus=document.createElement('p');shiftSaveStatus.id='shiftSaveStatus';shiftSaveStatus.setAttribute('role','status');shiftForm.prepend(shiftSaveStatus);
+const shiftDays=$('shiftDays'),dayChoices=$('shiftDayChoices');
+function additionalShiftDays(){
+ return [...dayChoices.querySelectorAll('button[aria-pressed="true"]:enabled')].map(button=>button.dataset.day);
+}
+function updateShiftHint(){
+ const count=additionalShiftDays().length;
+ $('shiftDayHint').textContent='The start day saves automatically. '+(count?'Save & close or Done adds '+count+' more shift'+(count===1?'':'s')+'.':'Select additional days this week to copy the shift.');
+}
+function renderShiftDays(){
+ const day=shiftForm.querySelector('[data-shift-time=start] [data-time-date]')?.value||shiftForm.elements.start.value.slice(0,10);
+ if(day===shiftDays.dataset.start)return;
+ shiftDays.dataset.start=day;
+ dayChoices.replaceChildren();
+ shiftDays.hidden=!day;
+ if(!day)return;
+ const first=-new Date(day+'T12:00:00Z').getUTCDay();
+ for(const [index,label] of ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].entries()){
+  const date=workDateOffset(day,first+index),button=document.createElement('button');
+  button.type='button';button.dataset.day=date;button.disabled=date===day;
+  button.setAttribute('aria-pressed',String(date===day));
+  button.title=workFriendlyDate(date);
+  button.append(label,document.createElement('br'),Number(date.slice(5,7))+'/'+Number(date.slice(8)));
+  button.onclick=()=>{button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed')!=='true'));updateShiftHint();};
+  dayChoices.append(button);
+ }
+ updateShiftHint();
+}
 const originalEditShift=workEditShift;
-workEditShift=function(...args){if(shiftAutoBusy||shiftAutoDirty||shiftAutoAttempt){toast('Finish saving the open shift first.');return;}originalEditShift(...args);shiftAutoLast=formSnapshot(shiftForm);shiftSaveStatus.textContent='Changes save automatically. Invalid or incomplete fields stay here until corrected.';};
-function queueShiftSave(){shiftAutoDirty=formSnapshot(shiftForm)!==shiftAutoLast;clearTimeout(shiftAutoTimer);shiftSaveStatus.textContent='Unsaved changes…';shiftAutoTimer=setTimeout(saveShiftAutomatically,650);}
+workEditShift=function(...args){if(shiftAutoBusy||shiftAutoDirty||shiftAutoAttempt){toast('Finish saving the open shift first.');return;}originalEditShift(...args);delete shiftDays.dataset.start;renderShiftDays();shiftAutoLast=formSnapshot(shiftForm);shiftSaveStatus.textContent='Changes save automatically. Invalid or incomplete fields stay here until corrected.';};
+function queueShiftSave(){renderShiftDays();shiftAutoDirty=formSnapshot(shiftForm)!==shiftAutoLast;clearTimeout(shiftAutoTimer);shiftSaveStatus.textContent='Unsaved changes…';shiftAutoTimer=setTimeout(()=>{shiftSaveInFlight=saveShiftAutomatically();},650);}
 shiftForm.addEventListener('input',queueShiftSave);shiftForm.addEventListener('change',queueShiftSave);
 async function saveShiftAutomatically(){
  clearTimeout(shiftAutoTimer);if(shiftAutoBusy)return false;
@@ -4118,11 +4221,48 @@ async function saveShiftAutomatically(){
  }catch(error){if(error.status>=400&&error.status<500)shiftAutoAttempt=null;shiftSaveStatus.textContent='Not saved — your edits are still in this form.';$('workShiftError').textContent=error.message+' Use Save & close to retry.';return false;}
  finally{shiftAutoBusy=false;}
 }
-async function finishShiftEditing(){if(await saveShiftAutomatically()){changedForms.delete(shiftForm);$('workShiftDialog').close();await workLoad();}}
+let finishingShift=false,shiftSaveInFlight=null;
+async function finishShiftEditing(){
+ if(finishingShift)return;
+ const copy_days=additionalShiftDays(),actor=user;
+ if(copy_days.length&&!workEditingShift)shiftAutoDirty=true;
+ finishingShift=true;shiftForm.inert=true;
+ try{
+  if(shiftAutoBusy&&!(await shiftSaveInFlight))return;
+  if(actor!==user||!await saveShiftAutomatically()||actor!==user)return;
+  if(copy_days.length){
+   const data={id:workEditingShift.id,revision:workEditingShift.revision,copy_days,
+    save_request:Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')};
+   shiftSaveStatus.textContent='Saving additional days...';
+   while(true){
+    try{await workApi('shift',data);break;}
+    catch(error){
+     shiftSaveStatus.textContent='Original shift saved. Check the additional days.';
+     if(error.details?.code!=='approved_request_conflict')throw error;
+     const choice=await workAskConflict(error,{copy:true});
+     if(user!==actor)return;
+     if(choice==='delete'){delete shiftDays.dataset.start;renderShiftDays();}
+     if(choice!=='continue')return;
+     data.conflict_confirmation=error.details.confirmation;
+    }
+   }
+  }
+  changedForms.delete(shiftForm);$('workShiftDialog').close();await workLoad();
+ }catch(error){$('workShiftError').textContent=error.message;}
+ finally{shiftForm.inert=false;finishingShift=false;}
+}
 shiftForm.querySelector('[type=submit]').textContent='Save & close';
 shiftForm.onsubmit=event=>{event.preventDefault();if(!workEditingShift&&!shiftAutoDirty)shiftAutoDirty=true;finishShiftEditing();};
 $('workCancelShift').textContent='Done';$('workCancelShift').onclick=finishShiftEditing;
-$('workShiftDialog').addEventListener('cancel',event=>{event.preventDefault();finishShiftEditing();});
+$('workShiftDialog').addEventListener('cancel',event=>{
+ event.preventDefault();
+ if(finishingShift)return;
+ if(additionalShiftDays().length){
+  if(!confirm('Close without adding the extra days? The original shift keeps its saved changes.'))return;
+  delete shiftDays.dataset.start;renderShiftDays();
+ }
+ finishShiftEditing();
+});
 $('workDeleteShift').onclick=async event=>{if(shiftAutoBusy){toast('Wait for the current save to finish.');return;}if(shiftAutoAttempt){toast('Resolve the uncertain save before deleting this shift.');return;}const shift=workEditingShift;if(shift&&confirm('Remove this scheduled shift?')){shiftAutoDirty=false;changedForms.delete(shiftForm);clearTimeout(shiftAutoTimer);await workSave('shift',{id:shift.id,revision:shift.revision,remove:true},event.currentTarget,shiftForm);}};
 
 const discardShiftDraft=document.createElement('button');discardShiftDraft.type='button';discardShiftDraft.textContent='Discard unsaved edits';$('workCancelShift').after(discardShiftDraft);
@@ -5314,19 +5454,37 @@ window.clockPunchApproval=async function(send,data,current,locate){
    <label>Hour<input type="number" min="1" max="12" step="1" inputmode="numeric" data-time-hour aria-label="${title} hour" required></label>
    <label>Minutes<input type="number" min="0" max="59" step="1" inputmode="numeric" data-time-minute aria-label="${title} minutes" required></label>
    <label>AM / PM<select data-time-period aria-label="${title} AM or PM"><option>AM</option><option>PM</option></select></label>
-  </div><details class="workTimeChoices"><summary>Choose time <span>15-minute choices</span></summary>
+  </div><div class="workTimeChoices">
    <div class="workTimeColumns"><div><strong>Hour</strong><div class="workTimeWheel" data-hour-choices role="group" aria-label="${title} hour choices"></div></div>
    <div><strong>Minutes</strong><div class="workTimeWheel" data-minute-choices role="group" aria-label="${title} minute choices"></div></div>
    <div><strong>AM / PM</strong><div class="workTimeWheel" data-period-choices role="group" aria-label="${title} AM or PM choices"></div></div></div>
-  </details><small class="workTypedMinutes" data-typed-minutes hidden></small>`;
+  </div><small class="workTypedMinutes" data-typed-minutes hidden></small>`;
   if(appointment){
    const index=originalFields.indexOf(oldLabel);if(index>=0)originalFields[index]=field;
    if(name==='start'){field.querySelector('legend').replaceChildren(oldLabel.querySelector('#startLabel'));}
    else field.querySelector('legend').textContent='End *';
   }
   oldLabel.replaceWith(field);source.hidden=true;source.required=false;source.step='any';field.append(source);
-  const date=field.querySelector('[data-time-date]'),hour=field.querySelector('[data-time-hour]'),minute=field.querySelector('[data-time-minute]'),period=field.querySelector('[data-time-period]'),choices=field.querySelector('details');
+  const date=field.querySelector('[data-time-date]'),hour=field.querySelector('[data-time-hour]'),minute=field.querySelector('[data-time-minute]'),period=field.querySelector('[data-time-period]'),choices=field.querySelector('.workTimeChoices');
   const wheels=[];
+  function setTyping(typing){
+   field.classList.toggle('typingTime',typing);
+   choices.hidden=typing;
+   mode.textContent=typing?'Choose time':'Type time';
+   mode.setAttribute('aria-label',mode.textContent+' for '+name);
+   reflect();
+  }
+  const bar=document.createElement('div');bar.className='workTimeBar';
+  const current=document.createElement('strong');current.setAttribute('aria-live','polite');
+  const mode=document.createElement('button');mode.type='button';mode.dataset.timeMode='';
+  bar.append(current,mode);field.querySelector('.workDateTimeInputs').after(bar);
+  mode.onclick=()=>{
+   if(choices.hidden){
+    for(const input of [hour,minute])if(!input.reportValidity())return;
+    setTyping(false);
+   }else{setTyping(true);hour.focus();hour.select();}
+  };
+  new ResizeObserver(scrollSelected).observe(choices);
   function reflect(){
    for(const [input,buttons]of wheels){
     const selected=buttons.find(button=>input.value!==''&&(input.type==='number'?Number(input.value)===Number(button.dataset.timeValue):input.value===button.dataset.timeValue));
@@ -5334,7 +5492,8 @@ window.clockPunchApproval=async function(send,data,current,locate){
    }
    const exact=minute.value!==''&&minute.validity.valid&&Number(minute.value)%15!==0;
    const hint=field.querySelector('[data-typed-minutes]');hint.hidden=!exact;hint.textContent=exact?'Typed minutes: '+pad(minute.value)+' — kept exactly as entered.':'';
-   if(choices.open)scrollSelected();
+   current.textContent=[hour,minute].every(i=>i.value!==''&&i.validity.valid)?pad(hour.value)+':'+pad(minute.value)+' '+period.value:'Enter a valid time';
+   if(!choices.hidden)scrollSelected();
   }
   function scrollSelected(){for(const group of field.querySelectorAll('.workTimeWheel')){const selected=group.querySelector('[aria-pressed=true]');if(selected)group.scrollTop=selected.offsetTop-(group.clientHeight-selected.offsetHeight)/2;}}
   function compose(){
@@ -5364,16 +5523,11 @@ window.clockPunchApproval=async function(send,data,current,locate){
    for(const input of [date,hour,minute,period]){input.disabled=source.disabled;input.required=required&&!source.disabled;}
    source.required=false;
    const match=source.value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/),hours=match?Number(match[2]):name==='start'?9:17;
-   date.value=match?.[1]||'';hour.value=pad(hours%12||12);minute.value=match?.[3]||'00';period.value=hours>=12?'PM':'AM';choices.open=false;reflect();
+   date.value=match?.[1]||'';hour.value=pad(hours%12||12);minute.value=match?.[3]||'00';period.value=hours>=12?'PM':'AM';setTyping(false);
   }
-  choices.addEventListener('toggle',()=>{
-   if(!choices.open)return;
-   for(const other of widgets)if(other.choices!==choices)other.choices.open=false;
-   scrollSelected();
-  });
-  source.addEventListener('input',sync);source.addEventListener('change',sync);widgets.push({sync,choices});sync();
+  source.addEventListener('input',sync);source.addEventListener('change',sync);widgets.push(sync);sync();
  }
- const controller={sync:()=>widgets.forEach(widget=>widget.sync())};
+ const controller={sync:()=>widgets.forEach(sync=>sync())};
  form.addEventListener('reset',()=>queueMicrotask(()=>controller.sync()));
  return controller;
  }

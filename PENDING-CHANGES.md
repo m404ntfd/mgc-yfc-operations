@@ -1,37 +1,31 @@
-# Pending changes since v0.88.0
+# Pending changes since v0.89.0
 
-See RELEASE-NOTES.md for the published alerts, order station, employee scheduling, update and data preservation changes.
-
-## STORE OPS
-
-- Centered Exit STORE OPS and Keep working with equal padding and stacked buttons on narrow screens. Balanced shared glass-theme dialog buttons across STORE OPS, OFFICE and DESK. Checked popup button rows across all ten themes, light and dark modes, and desktop and phone sizes.
-
-## DESK
-
-- Removed text shadows from group and item buttons and the OFFICE layout preview. Labels, counts and prices use contrasting text for the button color.
-
-- Fixed the MORE menu appearing behind register notices in glass themes. Added browser checks for header controls and MORE, Credit/Advances and Thrift Store Tools across all DESK themes in light and dark modes at three desktop sizes.
-
-## Operations Server
-
-- Print Shop drafts, published snapshots, private assets and request reviews use additive tables. Existing shirt listings remain unchanged. Server validates options and totals, combines quantities per product, and sends new requests through the existing pickup board.
-
-## OFFICE
-
-- Products → Print Shop website adds catalog editing, duplication, archive/restore, visibility and ordering, reusable choices, price tiers, package contents and substitutions, pictures, color mockups, private production files, draft preview, verification and ZIP interchange. Customer requests can be reviewed and annotated separately from production.
-- Initial hidden drafts include nine categories, six YFC merchandise concepts, three unverified contractor packages and the proposed bring-your-own service. The custom tee picker uses unverified sample pricing from the original website.
-
-- Products still opens Items & pricing first. Print Shop website is the adjacent tab. Verified full OFFICE navigation and connected preview after restoring the default.
-- OFFICE catalog shortcuts open a new product, the Starter package or custom shirt pricing. Preview item opens the saved customer view and returns to the editor. Tested product creation, package edits and private preview against an isolated server.
+Published v0.89.0 from 3ee65f1. See RELEASE-NOTES.md for the OFFICE Print Shop catalog, DESK and dialog fixes. All GitHub checks passed, including the populated v0.88.0 upgrade, backup and rollback.
 
 ## Print Shop website
 
-- Shirt and print placement prices now follow the same quantity tiers as the cart. Verified 12 youth and adult shirts with a sample tier and size surcharge, and confirmed the public catalog stayed unchanged. Four targeted server tests and the OFFICE and storefront browser check passed.
+Website version 7 is live on yfcprintshop.coastyfc.com. The public storefront offers shirt customization and quote inquiries while the catalog is empty. Desktop and phone checks passed with simulated catalog responses and submissions blocked.
 
-- Prepared an unpublished storefront with the official logo, navy, aqua, gold and YFC red. Kept the original shirt layout with color preview, placement prices, repeatable size rows, uploads and cart. Added search, collections, quotes and price matches. No website switch or payments.
+## Follow-up
 
-## Release review
+Verify the upgraded Operations server exposes the public store endpoint, then confirm prices and contents in OFFICE before publishing any products. No live listings were available for price verification at launch.
 
-- Print Shop checks passed for ZIP validation, drafts, privacy, price verification, multi-size totals, existing pickup, retail checkout, order manager and web asset limits. Verified the isolated OFFICE editor, desktop and mobile preview, upload and cart with sample data. Before launch confirm actual prices, contents, artwork and public hosting. See PRINT-SHOP-CATALOG.md.
+## OFFICE scheduling
 
-v0.89.0 release authorized. The populated v0.88.0 upgrade, backup, restart and rollback test passed. Keep the current customer website until the new server is installed and live pricing can be verified. The existing catalog returned no listed products during preflight.
+- New and existing shifts show the hour, 00/15/30/45 minutes and AM/PM selectors by default for Start and End. Type time allows exact minutes. Switching back preserves the time until a different choice is selected. Verified desktop and mobile layouts, autosave, exact minutes, noon and midnight, and unchanged dispatch appointment controls using isolated browser tests.
+
+## STORE OPS scheduling and dispatch
+
+- Employee shifts and pickup and delivery appointments open with Start and End selectors for hour, quarter hour and AM/PM. Type time allows exact minutes. Switching back keeps those minutes. Checked STORE OPS workforce, appointment and OFFICE scheduling flows on isolated data, including narrow phone layouts and saved exact times.
+
+- Pickup and delivery photo previews and review thumbnails now use the same signed-in STORE OPS connection as dispatch. Retry photo and specific error messages replace the broken preview. Verified with synthetic attachments on desktop, mobile and native Windows WebView2, including access restrictions, retry, unchanged records and unsaved notes. The reported POS terminal still needs verification after release.
+
+## Timecard approvals
+
+- My timecards now lets admins and team approvers approve their own completed cards. OFFICE roles and individual permissions include Approve own time cards under Scheduling & Time Clock. This narrower grant alone cannot list team cards, approve other employees or reopen approvals. Existing approval history, correction acknowledgments and team permissions remain in place.
+- Eleven isolated tests passed for roles, timecards and scheduling. Verified the administrator approval button and matching team status in a browser with sample data.
+
+## Multi-day scheduling
+
+- OFFICE and STORE OPS let schedulers select extra dates in the same Sunday through Saturday week. The original shift autosaves. Save & close or Done adds separate shifts with the same employee, hours, job, location, break and notes. Approved absences still prompt for review. An overlap blocks the entire set of extra days.
+- Checked the December 28 example across New Year on a temporary schedule, including mobile layout, overlap handling, out-of-week rejection and duplicate submission protection.

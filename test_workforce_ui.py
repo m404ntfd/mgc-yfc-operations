@@ -110,6 +110,11 @@ def run():
             week=manager.locator('#workWeekDate').input_value()
             manager.locator('#workAddShift').click()
             form=manager.locator('#workShiftForm')
+            for name in ('start','end'):
+                field=form.locator(f'[data-shift-time={name}]')
+                expect(field.locator('[data-time-minute]')).to_be_hidden()
+                expect(field.locator('[data-minute-choices]')).to_be_visible()
+                expect(field.locator('[data-minute-choices] button')).to_have_text(['00','15','30','45'])
             form.locator('[name=account]').select_option(label='Staff')
             fill_shift_datetime(form,'start',week+'T08:00')
             fill_shift_datetime(form,'end',week+'T16:00')

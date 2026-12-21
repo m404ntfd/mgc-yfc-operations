@@ -44,13 +44,25 @@ def run():
             expect(page.locator('#addPickup')).to_be_visible()
             page.wait_for_function("()=>document.body.dataset.section==='dispatch' && state.vehicles.includes('Test truck')")
             page.locator('#date').fill(day);page.locator('#date').dispatch_event('change')
-            page.locator(f'[data-edit="{ident}"]').click();form=page.locator('#jobForm')
+            form=page.locator('#jobForm')
+            for action in ('#addPickup','#addDelivery'):
+                page.locator(action).click()
+                for name in ('start','end'):
+                    field=form.locator(f'[data-shift-time={name}]')
+                    expect(field.locator('[data-minute-choices] button')).to_have_text(['00','15','30','45'])
+                    expect(field.locator('[data-time-minute]')).to_be_hidden()
+                    field.locator('[data-time-mode]').click()
+                    field.locator('[data-time-minute]').fill('13')
+                    field.locator('[data-time-mode]').click()
+                    expect(field.locator('.workTimeBar strong')).to_contain_text(':13')
+                page.locator('#close').click()
+            page.locator(f'[data-edit="{ident}"]').click()
             start=form.locator('[data-shift-time=start]');end=form.locator('[data-shift-time=end]')
             expect(start.locator('[data-time-minute]')).to_have_value('07')
             expect(end.locator('[data-time-minute]')).to_have_value('53')
             assert job()==before
             for field in (start,end):
-                field.locator('summary').click()
+                expect(field.locator('[data-minute-choices]')).to_be_visible()
                 assert field.locator('[data-minute-choices] button').all_text_contents()==['00','15','30','45']
             end.locator('[data-minute-choices] [data-time-value="45"]').click()
             for theme in ['harbor-blue','classic-gray','coastal-teal','midnight','coastyouth-red']+['glass-'+color for color in ['blue','teal','violet','rose','graphite']]:
@@ -58,7 +70,7 @@ def run():
                     page.evaluate('([theme,mode])=>{document.body.dataset.retailTheme=theme;document.documentElement.dataset.theme=mode}',[theme,mode])
                     issues=page.evaluate(AUDIT,'#jobForm [data-shift-time=end]');assert not issues,(theme,mode,issues)
             page.evaluate("()=>{document.body.dataset.retailTheme='classic-gray';document.documentElement.dataset.theme='light'}")
-            form.locator('[name=notes]').click();expect(end.locator('details')).not_to_have_attribute('open','')
+            form.locator('[name=notes]').click();expect(end.locator('[data-minute-choices]')).to_be_visible()
             dropdown=page.locator('#employeeDropdown')
             dropdown.locator('summary').click();page.locator('#employeeOptions input[value=Second]').check()
             expect(dropdown).not_to_have_attribute('open','')
@@ -77,12 +89,10 @@ def run():
             page.locator(f'[data-edit="{ident}"]').click();expect(start.locator('[data-time-minute]')).to_have_value('07')
             for width,height in [(1920,1080),(390,844),(320,740)]:
                 page.set_viewport_size(dict(width=width,height=height))
-                start.locator('summary').click()
                 start.locator('[data-minute-choices] [data-time-value="15"]').click()
                 expect(start.locator('[data-time-minute]')).to_have_value('15')
                 assert page.locator('#editor').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
                 if width==390:page.screenshot(path=str(out/'Appointment-Time-Mobile.png'))
-                start.locator('summary').click()
             page.set_viewport_size(dict(width=1440,height=1080))
             page.screenshot(path=str(out/'Appointment-Time-Desktop.png'))
             form.locator('[name=status]').select_option('Canceled');page.locator('#save').click()

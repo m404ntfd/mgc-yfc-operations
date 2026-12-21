@@ -29,7 +29,11 @@ def run():
    start=form.locator('[data-shift-time=start]');end=form.locator('[data-shift-time=end]')
    expect(start.locator('[data-time-minute]')).to_have_value('07');expect(end.locator('[data-time-minute]')).to_have_value('53')
    assert rows()==before,'Opening the picker must not round existing shifts'
-   start.locator('summary').click()
+   for field in [start,end]:
+    expect(field.locator('[data-time-hour]')).to_be_hidden()
+    expect(field.locator('[data-minute-choices]')).to_be_visible()
+    expect(field.locator('[data-time-mode]')).to_have_text('Type time')
+   expect(start.locator('.workTimeBar strong')).to_have_text('09:07 AM')
    expect(start.locator('[data-hour-choices] [data-time-value="9"]')).to_be_in_viewport(ratio=1)
    expect(start.locator('[data-minute-choices] button')).to_have_text(['00','15','30','45'])
    expect(start.locator('[data-minute-choices] [aria-pressed=true]')).to_have_count(0)
@@ -41,18 +45,19 @@ def run():
    expect(page.locator('#shiftSaveStatus')).to_have_text('All changes saved.')
    assert rows()[0]['start']==day+'T09:30' and rows()[0]['end']==day+'T17:53'
    # Exact typed minutes remain allowed; invalid values must not replace the last saved time.
-   start.locator('[data-time-minute]').fill('60');assert not form.evaluate('(f)=>f.checkValidity()')
+   start.locator('[data-time-mode]').click();start.locator('[data-time-minute]').fill('60');assert not form.evaluate('(f)=>f.checkValidity()')
    page.evaluate('()=>saveShiftAutomatically()');assert rows()[0]['start']==day+'T09:30'
    fill_shift_datetime(form,'start',day+'T08:11');expect(page.locator('#shiftSaveStatus')).to_have_text('All changes saved.')
    assert rows()[0]['start']==day+'T08:11'
    expect(start.locator('[data-minute-choices] [aria-pressed=true]')).to_have_count(0)
    # Noon and midnight are converted correctly without changing the date.
    fill_shift_datetime(form,'start',day+'T00:15');expect(form.locator('[name=start]')).to_have_value(day+'T00:15')
+   start.locator('[data-time-mode]').click()
    start.locator('[data-period-choices] [data-time-value=PM]').click();expect(form.locator('[name=start]')).to_have_value(day+'T12:15')
    expect(start.locator('[data-period-choices] [data-time-value=PM]')).to_have_attribute('aria-pressed','true')
    expect(start.locator('[data-period-choices] [data-time-value=AM]')).to_have_attribute('aria-pressed','false')
-   fill_shift_datetime(form,'start',day+'T09:15');end.locator('summary').click()
-   expect(start.locator('details')).not_to_have_attribute('open','')
+   fill_shift_datetime(form,'start',day+'T09:15')
+   expect(end.locator('[data-minute-choices]')).to_be_visible()
    end.locator('[data-minute-choices] [data-time-value="45"]').click()
    expect(page.locator('#shiftSaveStatus')).to_have_text('All changes saved.');assert rows()[0]['end']==day+'T17:45'
    page.evaluate("document.documentElement.dataset.theme='dark'")
@@ -60,16 +65,43 @@ def run():
    # A fresh shift is empty, and manual date/hour/minute edits create only one shift.
    form.locator('[type=submit]').click();expect(page.locator('#workShiftDialog')).to_be_hidden()
    page.locator('#workAddShift').click();expect(form.locator('[name=start]')).to_have_value('');expect(start.locator('[data-time-date]')).to_have_value('')
+   for field in [start,end]:expect(field.locator('[data-minute-choices]')).to_be_visible()
    form.locator('[name=account]').select_option(person)
    fill_shift_datetime(form,'start','2027-01-13T10:17');fill_shift_datetime(form,'end','2027-01-13T18:42')
    expect(page.locator('#shiftSaveStatus')).to_have_text('All changes saved.')
    assert len(rows())==2
    assert any(r['start']=='2027-01-13T10:17' and r['end']=='2027-01-13T18:42' for r in rows())
-   page.set_viewport_size({'width':390,'height':844});start.locator('summary').click()
+   page.set_viewport_size({'width':390,'height':844});start.locator('[data-time-mode]').click()
    assert page.locator('#workShiftDialog').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
    expect(start.locator('[data-minute-choices] button')).to_have_count(4)
-   start.locator('summary').scroll_into_view_if_needed();page.screenshot(path=str(out/'Scheduling-Time-Mobile.png'))
+   start.locator('[data-time-mode]').scroll_into_view_if_needed();page.screenshot(path=str(out/'Scheduling-Time-Mobile.png'))
    form.locator('[type=submit]').click();expect(page.locator('#workShiftDialog')).to_be_hidden()
+   page.locator('#workAddShift').click()
+   form.locator('[name=account]').select_option(person)
+   fill_shift_datetime(form,'start','2026-12-28T09:00')
+   fill_shift_datetime(form,'end','2026-12-28T17:00')
+   form.locator('[name=notes]').fill('Sample work week')
+   form.locator('[name=break_minutes]').fill('45')
+   expect(page.locator('#shiftSaveStatus')).to_have_text('All changes saved.')
+   def schedule():return f.call('workforce/team?week=2026-12-27')[1]['shifts']
+   def tile(date):return form.locator(f'#shiftDayChoices [data-day="{date}"]')
+   expect(tile('2026-12-28')).to_be_disabled()
+   days=['2026-12-28','2026-12-29','2026-12-30','2027-01-01']
+   for date in days[1:]:tile(date).click()
+   assert len(schedule())==1
+   assert page.locator('#workShiftDialog').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
+   form.locator('[type=submit]').click();expect(page.locator('#workShiftDialog')).to_be_hidden()
+   saved=schedule()
+   assert sorted(r['start'] for r in saved)==[date+'T09:00' for date in days],saved
+   assert all(r['end']==r['start'][:10]+'T17:00' and r['notes']=='Sample work week' and r['break_minutes']==45 for r in saved)
+   source=next(r for r in saved if r['start'].startswith(days[0]))
+   batch=dict(id=source['id'],revision=source['revision'],copy_days=['2026-12-31','2027-01-01'],save_request='a'*32)
+   assert f.call('workforce/shift',batch)[0]==409 and schedule()==saved
+   batch['copy_days']=['2027-01-03']
+   assert f.call('workforce/shift',batch)[0]==400 and schedule()==saved
+   batch['copy_days']=['2027-01-02']
+   for _ in range(2):assert f.call('workforce/shift',batch)[0]==200
+   assert len(schedule())==5
    assert not errors,errors;browser.close()
  finally:f.close()
  print('PASS quarter-hour choices, exact date/hour/minute typing, invalid input, noon/midnight, autosave, old-shift retention, mobile layout')
