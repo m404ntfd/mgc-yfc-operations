@@ -94,13 +94,18 @@ def run():
     p.set_viewport_size({'width':width,'height':900});p.wait_for_timeout(80)
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
     if width<=760:
+     menu=p.locator('#mobileAppDock button[aria-controls=officeNav]')
+     menu.click()
+     expect(p.locator('#officeNav')).to_be_visible()
+     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
      for scope,footer in [('officeStoreScope','officeActiveStore'),('officeGlobalScope','officeGlobalFooter')]:
       gap=p.evaluate('([s,f])=>document.getElementById(s).getBoundingClientRect().bottom-document.getElementById(f).getBoundingClientRect().bottom',[scope,footer])
       assert 0<=gap<=20,(width,scope,gap)
     for section in ['products','sales','store','accounts','accounting','staff','reports','websites','ops-settings','system']:
+     if width<=760 and not p.locator('#officeNav').is_visible():menu.click()
      p.locator('#officeNav [data-office-section='+section+']').click()
      expect(p.locator('#officeNav [data-office-section='+section+']')).to_have_attribute('aria-current','page')
-   p.locator('#officeNav [data-office-section=home]').click()
+   p.locator('#mobileAppDock').get_by_role('button',name='Home').click()
    p.evaluate("posMessage('');document.body.dataset.retailTheme='classic-gray';document.documentElement.dataset.theme='light'")
    p.set_viewport_size({'width':1920,'height':1080});p.wait_for_timeout(100)
    p.screenshot(path=str(out/'OFFICE-Store-Global-Desktop.png'))

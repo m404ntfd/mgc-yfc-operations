@@ -1,6 +1,6 @@
-# Pending changes since v0.89.0
+# Pending changes since v0.90.0
 
-Published v0.89.0 from 3ee65f1. See RELEASE-NOTES.md for the OFFICE Print Shop catalog, DESK and dialog fixes. All GitHub checks passed, including the populated v0.88.0 upgrade, backup and rollback.
+Published v0.90.0 from 320bbde. See RELEASE-NOTES.md. All release checks passed including the populated v0.89.0 upgrade, backup and rollback.
 
 ## Print Shop website
 
@@ -10,22 +10,23 @@ Website version 7 is live on yfcprintshop.coastyfc.com. The public storefront of
 
 Verify the upgraded Operations server exposes the public store endpoint, then confirm prices and contents in OFFICE before publishing any products. No live listings were available for price verification at launch.
 
-## OFFICE scheduling
+## STORE OPS mobile sign-in (unpublished)
 
-- New and existing shifts show the hour, 00/15/30/45 minutes and AM/PM selectors by default for Start and End. Type time allows exact minutes. Switching back preserves the time until a different choice is selected. Verified desktop and mobile layouts, autosave, exact minutes, noon and midnight, and unchanged dispatch appointment controls using isolated browser tests.
+- Added a fallback for browsers missing AbortSignal.timeout. A simulated mobile browser reproduced the offline screen before sending a health check. With the fallback it reached sign-in and still enforced timeouts. Connection tests passed for STORE OPS, OFFICE and DESK. Confirm on the affected iPhone after deployment.
 
-## STORE OPS scheduling and dispatch
+## OFFICE and STORE OPS scheduling
 
-- Employee shifts and pickup and delivery appointments open with Start and End selectors for hour, quarter hour and AM/PM. Type time allows exact minutes. Switching back keeps those minutes. Checked STORE OPS workforce, appointment and OFFICE scheduling flows on isolated data, including narrow phone layouts and saved exact times.
+- Managers can open the original shift from its other-job listing. Published weeks explain draft saves and show Publish changes when edits are pending. Employee schedules continue to use the last published version.
+- Verified editing and republishing on sample schedules in OFFICE and STORE OPS, including reopening an updated start time and editing through a second job row. Eight scheduling tests passed.
+- STORE OPS team scheduling now includes a separate Edit shift button below weekly cards and a visible edit label on phone cards. Verified published shifts in the week, day and touch agenda views, including returning through the menus, and checked drag reassignment, conflicts and multi-day saves.
 
-- Pickup and delivery photo previews and review thumbnails now use the same signed-in STORE OPS connection as dispatch. Retry photo and specific error messages replace the broken preview. Verified with synthetic attachments on desktop, mobile and native Windows WebView2, including access restrictions, retry, unchanged records and unsaved notes. The reported POS terminal still needs verification after release.
+## Mobile web apps for OFFICE, DESK and Print Shop Order Manager
 
-## Timecard approvals
+- Separate launch paths at /office/, /pos/ and /print-order-manager/ have distinct home-screen names, icons, installation guides and standalone windows. Original links remain available. Each app requires Operations for live work. Offline navigation offers retry without caching private records or replaying payments.
+- OFFICE keeps the active store and connection visible with a collapsible menu. DESK adds shortcuts to items, receipts and payment controls. Print Shop links directly to the New, Printing and Ready queues. Desktop views retain their existing controls.
+- Tested mobile sign-in screens, app identity and icons, authenticated sample workspaces, touch navigation, reconnects, and desktop resizing. OFFICE navigation and DESK checkout regression checks passed. Verified print permissions and the legacy updater size limit. Test installation on physical iOS and Android devices and verify checkout hardware before rollout.
 
-- My timecards now lets admins and team approvers approve their own completed cards. OFFICE roles and individual permissions include Approve own time cards under Scheduling & Time Clock. This narrower grant alone cannot list team cards, approve other employees or reopen approvals. Existing approval history, correction acknowledgments and team permissions remain in place.
-- Eleven isolated tests passed for roles, timecards and scheduling. Verified the administrator approval button and matching team status in a browser with sample data.
+### DESK mobile checkout
 
-## Multi-day scheduling
-
-- OFFICE and STORE OPS let schedulers select extra dates in the same Sunday through Saturday week. The original shift autosaves. Save & close or Done adds separate shifts with the same employee, hours, job, location, break and notes. Approved absences still prompt for review. An overlap blocks the entire set of extra days.
-- Checked the December 28 example across New Year on a temporary schedule, including mobile layout, overlap handling, out-of-week rejection and duplicate submission protection.
+- Adapted the phone layout to the supplied recording with a top search field, keypad, category browsing, two-column product tiles, fixed View Cart total and bottom navigation. Open-price entries require a configured item and use the existing price confirmation and sale rules. Transactions opens receipt history.
+- Tested a mixed cart on isolated data, search, navigation, price confirmation, retry and cancellation handling, desktop touch controls and update size compatibility. Physical checkout hardware and phone installation remain unverified.

@@ -12,6 +12,9 @@ def prepare(root=None):
  inventory.write_text(content,encoding='utf-8')
  assets=json.loads((root/'assets/home-icons.json').read_text(encoding='ascii'))
  assets.update({'receipt-pdf/'+name:value for name,value in json.loads((root/'assets/receipt-pdf.json').read_text(encoding='utf-8'))['files'].items()})
+ assets.update(json.loads((root/'assets/mobile-icons.json').read_text(encoding='ascii')))
+ for filename in ('mobile-apps.css','mobile-apps.js','mobile-worker.js'):
+  assets[filename]=base64.b64encode((root/'static'/filename).read_bytes()).decode('ascii')
  assets['gif']=''.join(part.read_text(encoding='ascii') for part in sorted((root/'assets').glob('plug-*.b64')))
  if not base64.b64decode(assets['gif'],validate=True).startswith((b'GIF87a',b'GIF89a')):raise ValueError('Invalid supplied offline GIF')
  path=root/'server.py';source=path.read_text(encoding='utf-8')

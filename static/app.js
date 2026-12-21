@@ -2,6 +2,15 @@
 // BEGIN CONNECTION STATUS
 // Connection checks only. Never retry a sale, payment, or sign-in submission.
 (()=>{
+ // Some mobile browsers provide AbortController but lack the timeout helper.
+ // Without it the first health check throws before sending a request.
+ if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout!=='function'&&typeof AbortController==='function'){
+  Object.defineProperty(AbortSignal,'timeout',{configurable:true,writable:true,value(milliseconds){
+   const controller=new AbortController();
+   setTimeout(()=>controller.abort(new DOMException('Request timed out','TimeoutError')),milliseconds);
+   return controller.signal;
+  }});
+ }
  const app=location.pathname.startsWith('/office')?'office':location.pathname.startsWith('/pos')?'pos':'ops';
  const key='coastyouth-connection-'+app,logoutKey=key+'-logout';
  const read=()=>{try{return JSON.parse(localStorage.getItem(key)||'{}');}catch{return {};}};
@@ -2435,7 +2444,15 @@ workPanel.addEventListener('click',e=>{
  if(button.hasAttribute('data-work-operations')){window.scrollTo({top:0,behavior:'instant'});$('storeMenuButton').click();return;}
  if(button.hasAttribute('data-work-logout')){$('logout').click();return;}
  if(punch){workPunch(punch);return;}
- if(editShift)workEditShift(workTeam.shifts.find(s=>s.id===Number(editShift)));
+ if(editShift||button.dataset.openShift){
+  const shift=workTeam.shifts.find(item=>item.id===Number(editShift||button.dataset.openShift));
+  if(!shift){
+   workStatus('This shift is no longer available. Refresh the schedule and try again.');
+   return;
+  }
+  workEditShift(shift);
+  return;
+ }
  if(removeShift&&confirm('Remove this scheduled shift?')){
   const shift=workTeam.shifts.find(s=>s.id===Number(removeShift));
   if(shift)workSave('shift',{id:shift.id,revision:shift.revision,remove:true},button);
@@ -3036,7 +3053,9 @@ function workRenderGrid(team,week){
  const pendingCount=shownShifts.filter(s=>(team.pending_absences||[]).some(b=>workShiftOverlapsAbsence(s,b))).length;
  $('workTeamSummary').innerHTML=`<div><span>Shown shifts</span><strong>${shownShifts.length}</strong></div><div><span>Scheduled hours shown</span><strong>${workScheduleHours(shownShifts,'week_seconds')}</strong></div><div><span>Hours after break</span><strong>${workScheduleHours(shownShifts,'week_net_seconds')}</strong></div><div><span>Shifts conflicting with approved requests</span><strong>${conflictCount}</strong></div><div><span>Shifts affected by pending requests</span><strong>${pendingCount}</strong></div>`;
  const state=team.publication;
- $('workPublished').textContent=workPublicationLabel(state);
+ $('workPublished').textContent=workPublicationLabel(state)+(state?.published?
+  (state.draft?' · Employees still see the previous hours. Publish changes to update their schedules.':' · Select a shift to edit it.'):'');
+ $('workPublish').textContent=state?.published&&state.draft?'Publish changes':'Publish week';
  $('workPublish').disabled=!state||!!state.published&&!state.draft||week!==workData.week;
  const picker=$('workDayView'),selected=picker.value;
  picker.replaceChildren(new Option('Week',''),...days.map((d,i)=>new Option(d.label+' '+d.day.slice(5),String(i))));
@@ -3048,7 +3067,7 @@ function workRenderGrid(team,week){
    const shifts=shownShifts.filter(s=>s.start<next+'T00:00'&&s.end>day+'T00:00').sort((a,b)=>a.start.localeCompare(b.start));
    return `<section class="workTeamDay"><div class="workSectionHeading"><h4>${esc(workFriendlyDate(day))}</h4><button type="button" data-grid-account="${esc(employee)}" data-grid-day="${day}" data-grid-job="${esc(jobFilter?jobFilter.slice(4):'')}" aria-label="Add shift on ${day}">＋ Add shift</button></div>${shifts.map(s=>{
     const person=team.people.find(p=>p.id===s.account),conflict=(team.absences||[]).some(b=>workShiftOverlapsAbsence(s,b)),pending=(team.pending_absences||[]).some(b=>workShiftOverlapsAbsence(s,b));
-    return `<button type="button" class="workTeamAgendaShift" data-edit-shift="${s.id}"><strong>${esc(person?.name||'Employee')}</strong><span>${workShiftTime(s.start)} – ${workShiftTime(s.end)}${s.start.slice(0,10)!==s.end.slice(0,10)?' · Overnight':''}</span><span>${esc(s.job||'Unassigned job')} · ${esc(s.location||'No location specified')}</span><span>${workScheduleHours([s],'week_seconds')} hours · ${workScheduleHours([s],'week_net_seconds')} after break</span>${conflict?'<span class="workConflictFlag">Approved request conflict</span>':pending?'<span class="workPill">Pending request overlaps</span>':''}</button>`;
+    return `<button type="button" class="workTeamAgendaShift" data-edit-shift="${s.id}"><strong>${esc(person?.name||'Employee')}</strong><span>${workShiftTime(s.start)} – ${workShiftTime(s.end)}${s.start.slice(0,10)!==s.end.slice(0,10)?' · Overnight':''}</span><span>${esc(s.job||'Unassigned job')} · ${esc(s.location||'No location specified')}</span><span>${workScheduleHours([s],'week_seconds')} hours · ${workScheduleHours([s],'week_net_seconds')} after break</span>${conflict?'<span class="workConflictFlag">Approved request conflict</span>':pending?'<span class="workPill">Pending request overlaps</span>':''}<span class="workEditLabel">Edit shift</span></button>`;
    }).join('')||'<p class="workDayEmpty">No shifts match these filters.</p>'}</section>`;
   }).join('');
   return;
@@ -3066,7 +3085,8 @@ function workRenderGrid(team,week){
      const ghost=s.job!==job;
      const conflict=(team.absences||[]).some(b=>workShiftOverlapsAbsence(s,b));
      const contents=`<strong>${workShiftTime(s.start)} – ${workShiftTime(s.end)}</strong><span>${esc(s.job||'Unassigned job')}${ghost?' · other job':''}</span>${s.location?`<span>${esc(s.location)}</span>`:''}${s.start.slice(0,10)!==s.end.slice(0,10)?'<span>Overnight shift</span>':''}${conflict?'<span class="workConflictFlag">Approved request conflict</span>':''}`;
-     return ghost?`<div class="workShiftCard workGhost" aria-label="Other job: ${esc(s.job)}">${contents}</div>`:`<button class="workShiftCard" style="--jobHue:${Array.from(job).reduce((h,c)=>(h*31+c.charCodeAt(0))%360,170)}" type="button" draggable="${!!s.job&&person.jobs.includes(s.job)}" data-edit-shift="${s.id}" title="Edit this shift, or drag it to another employee in this job">${contents}</button>`;
+     const card=ghost?`<button type="button" class="workShiftCard workGhost" data-edit-shift="${s.id}" title="Edit the original shift for this job">${contents}</button>`:`<button class="workShiftCard" style="--jobHue:${Array.from(job).reduce((h,c)=>(h*31+c.charCodeAt(0))%360,170)}" type="button" draggable="${!!s.job&&person.jobs.includes(s.job)}" data-edit-shift="${s.id}" title="Edit this shift, or drag it to another employee in this job">${contents}</button>`;
+     return `<div class="workShiftEntry">${card}<button type="button" class="workEditAction" data-open-shift="${s.id}" aria-label="Edit shift for ${esc(person.name)} on ${day} at ${workShiftTime(s.start)}">Edit shift</button></div>`;
     }).join('')}<button type="button" class="workGridAdd" data-grid-account="${esc(person.id)}" data-grid-day="${day}" data-grid-job="${esc(job)}" aria-label="Add ${esc(job)} shift for ${esc(person.name)} on ${day}">＋</button></td>`;
    }).join('')}<td class="workGrossHours">${workScheduleHours(own,'week_seconds')}</td><td class="workNetHours">${workScheduleHours(own,'week_net_seconds')}</td></tr>`;
   }).join('')}</tbody>`;
@@ -4183,7 +4203,7 @@ function renderShiftDays(){
  updateShiftHint();
 }
 const originalEditShift=workEditShift;
-workEditShift=function(...args){if(shiftAutoBusy||shiftAutoDirty||shiftAutoAttempt){toast('Finish saving the open shift first.');return;}originalEditShift(...args);delete shiftDays.dataset.start;renderShiftDays();shiftAutoLast=formSnapshot(shiftForm);shiftSaveStatus.textContent='Changes save automatically. Invalid or incomplete fields stay here until corrected.';};
+workEditShift=function(...args){if(shiftAutoBusy||shiftAutoDirty||shiftAutoAttempt){toast('Finish saving the open shift first.');return;}originalEditShift(...args);delete shiftDays.dataset.start;renderShiftDays();shiftAutoLast=formSnapshot(shiftForm);shiftSaveStatus.textContent=workTeam.publication?.published?'Edits save as drafts. Publish changes when the week is ready.':'Changes save automatically. Invalid or incomplete fields stay here until corrected.';};
 function queueShiftSave(){renderShiftDays();shiftAutoDirty=formSnapshot(shiftForm)!==shiftAutoLast;clearTimeout(shiftAutoTimer);shiftSaveStatus.textContent='Unsaved changes…';shiftAutoTimer=setTimeout(()=>{shiftSaveInFlight=saveShiftAutomatically();},650);}
 shiftForm.addEventListener('input',queueShiftSave);shiftForm.addEventListener('change',queueShiftSave);
 async function saveShiftAutomatically(){
@@ -4217,7 +4237,7 @@ async function saveShiftAutomatically(){
    shiftAutoLast=attempt.snapshot;shiftAutoAttempt=null;shiftAutoDirty=formSnapshot(shiftForm)!==shiftAutoLast;
    if(!shiftAutoDirty)changedForms.delete(shiftForm);
   }
-  $('workShiftError').textContent='';shiftSaveStatus.textContent='All changes saved.';return true;
+  $('workShiftError').textContent='';shiftSaveStatus.textContent=workTeam.publication?.published?'Draft saved. Close the editor and select Publish changes to update employee schedules.':'All changes saved.';return true;
  }catch(error){if(error.status>=400&&error.status<500)shiftAutoAttempt=null;shiftSaveStatus.textContent='Not saved — your edits are still in this form.';$('workShiftError').textContent=error.message+' Use Save & close to retry.';return false;}
  finally{shiftAutoBusy=false;}
 }

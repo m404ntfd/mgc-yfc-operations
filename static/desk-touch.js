@@ -46,7 +46,14 @@ function deskQuantityControl(line,index){
   const openPrice=input.id==='flowOpenPrice';
   const name=fieldName(input),decimal=input.step==='any'||(input.step&&Number(input.step)%1!==0);
   const dialog=flowModal(name,`<form id="deskAmountEntry"><label class="deskKeypadLabel">${esc(name)}<input id="deskKeypadValue" name="value" type="text" inputmode="${decimal?'decimal':'numeric'}" autocomplete="off"></label></form><p class="deskKeypadError" role="alert"></p><div class="deskKeypadGrid">${['7','8','9','4','5','6','1','2','3','clear','0',decimal?'.':'back'].map(key=>`<button type="button" data-key="${key}" aria-label="${key==='clear'?'Clear entry':key==='back'?'Backspace':key==='.'?'Decimal point':key}">${key==='clear'?'Clear':key==='back'?'⌫':key}</button>`).join('')}</div><div class="deskKeypadActions">${decimal?'<button type="button" data-key="back" aria-label="Backspace">⌫ Backspace</button>':''}<button type="button" class="deskKeypadCancel">Cancel</button><button type="button" class="primary deskKeypadApply">Use value</button></div>`);
-  dialog.classList.add('deskAmountPad');const value=dialog.querySelector('#deskKeypadValue'),error=dialog.querySelector('.deskKeypadError');value.value=input.value;const entry=dialog.querySelector("#deskAmountEntry");entry.onsubmit=e=>{e.preventDefault();apply();};changedForms.set(entry,snapshot(entry));value.focus();value.select();
+  dialog.classList.add('deskAmountPad');const value=dialog.querySelector('#deskKeypadValue'),error=dialog.querySelector('.deskKeypadError');value.value=input.value;const entry=dialog.querySelector("#deskAmountEntry");entry.onsubmit=e=>{e.preventDefault();apply();};changedForms.set(entry,snapshot(entry));
+  const phonePrice=openPrice&&document.body.dataset.phoneDesk&&matchMedia('(max-width:900px)').matches;
+  if(phonePrice){
+   dialog.classList.add('phonePrice');value.inputMode='none';
+   const grid=dialog.querySelector('.deskKeypadGrid');
+   for(const digit of '123456789')grid.insertBefore(grid.querySelector('[data-key="'+digit+'"]'),grid.querySelector('[data-key="clear"]'));
+   dialog.querySelector('.flowClose').focus();
+  }else{value.focus();value.select();}
   const choiceForm=input.form,parentDialog=input.closest('dialog'),moved=[];
   const tagPicker=choiceForm?.querySelector('.productTagPicker');
   if(tagPicker){const marker=document.createComment('color tags');tagPicker.before(marker);moved.push([tagPicker,marker]);entry.prepend(tagPicker);dialog.classList.add('deskTagAmountPad');}

@@ -1,5 +1,14 @@
 // Connection checks only. Never retry a sale, payment, or sign-in submission.
 (()=>{
+ // Some mobile browsers provide AbortController but lack the timeout helper.
+ // Without it the first health check throws before sending a request.
+ if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout!=='function'&&typeof AbortController==='function'){
+  Object.defineProperty(AbortSignal,'timeout',{configurable:true,writable:true,value(milliseconds){
+   const controller=new AbortController();
+   setTimeout(()=>controller.abort(new DOMException('Request timed out','TimeoutError')),milliseconds);
+   return controller.signal;
+  }});
+ }
  const app=location.pathname.startsWith('/office')?'office':location.pathname.startsWith('/pos')?'pos':'ops';
  const key='coastyouth-connection-'+app,logoutKey=key+'-logout';
  const read=()=>{try{return JSON.parse(localStorage.getItem(key)||'{}');}catch{return {};}};

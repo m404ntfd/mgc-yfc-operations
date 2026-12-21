@@ -14,6 +14,16 @@ def run():
         with sync_playwright() as pw:
             browser=pw.chromium.launch(executable_path=os.environ.get('TEST_CHROMIUM') or None)
             origin=f'http://127.0.0.1:{fixture.port}'
+            mobile=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
+            mobile.add_init_script('delete AbortSignal.timeout')
+            with mobile.expect_response('**/api/connection-status') as check:
+                mobile.goto(origin+'/')
+            assert check.value.ok
+            expect(mobile.locator('#auth')).to_be_visible()
+            expect(mobile.locator('#offline')).not_to_be_visible()
+            assert mobile.evaluate('''async()=>{const signal=AbortSignal.timeout(10);
+                await new Promise(resolve=>setTimeout(resolve,50));return signal.aborted;}''')
+            mobile.close()
             for app,path in [('DESK','/pos'),('OFFICE','/office'),('STORE OPS','/')]:
                 print('Connection screen',app,flush=True)
                 context=browser.new_context(viewport={'width':1440,'height':960})
