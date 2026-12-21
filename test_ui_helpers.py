@@ -44,7 +44,11 @@ def fill_shift_datetime(form,name,value):
 def office_setting(page, action):
  """Find a permitted setting through the visible category and group controls."""
  from playwright.sync_api import expect
- page.locator('#officeSettingsSearch').wait_for(state='visible')
+ search=page.locator('#officeSettingsSearch')
+ menu=page.locator('#mobileAppDock').get_by_role('button',name='Menu',exact=True)
+ page.locator('#officeSettingsSearch:visible, #mobileAppDock:visible [aria-controls=officeNav]').first.wait_for(state='visible')
+ if not search.is_visible():menu.click()
+ search.wait_for(state='visible')
  info=page.evaluate("""action=>{action=officeNavigationAliases[action]||action;
  const group=officeNavigationGroups.find(g=>g.actions.includes(action));
  return {action,group:group?.id,section:group?.section,allowed:officeMenuCards().some(c=>c.action===action)};}""",action)

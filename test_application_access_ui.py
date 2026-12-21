@@ -62,7 +62,9 @@ def run():
    keypad(p,'.deskKeypad');gate=p.locator('#workAccessDialog');expect(gate).to_be_visible()
    gate.locator('[data-work-access-out]').click();expect(pin).to_be_visible();expect(gate).to_be_hidden()
    keypad(p,'.deskKeypad');expect(gate).to_be_visible();gate.locator('[data-work-access-in]').click()
-   expect(p.locator('#posCatalog')).to_be_visible();expect(gate).to_be_hidden();p.set_viewport_size({'width':1920,'height':1080})
+   expect(p.locator('#phoneSale .phoneTiles button').filter(has_text='Sample product')).to_be_visible()
+   expect(gate).to_be_hidden();p.set_viewport_size({'width':1920,'height':1080})
+   expect(p.locator('#posCatalog')).to_be_visible()
    p.locator('[data-pos-product="'+product+'"]').click();expect(p.locator('#posCart')).to_contain_text('Sample product');before=cart_rows()
    clock_out();p.evaluate('()=>WorkAccess.check()');expect(gate).to_be_visible();assert cart_rows()==before
    p.screenshot(path=str(out/'DESK-Clock-Out-Keeps-Sale.png'))
