@@ -128,7 +128,8 @@ try:
         page.locator('.flowProductCancel').tap();page.locator('[data-product-cancel-ok]').tap()
         # The selector remains usable on a narrow touch display.
         mobile=fresh();mobile.set_viewport_size({'width':390,'height':844})
-        mobile.locator('[data-pos-product="'+opened+'"]').tap()
+        mobile.locator('#phoneSale [data-tab=products]').tap()
+        mobile.locator('#phoneSale .phoneTiles button').filter(has_text='Clothing').tap()
         expect(mobile.locator('.deskAmountPad')).to_be_visible()
         assert mobile.locator('.deskAmountPad').evaluate('(d)=>d.scrollWidth<=d.clientWidth+2')
         mobile.locator('.deskAmountPad [data-color-tag=Green]').tap()
