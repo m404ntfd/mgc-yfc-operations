@@ -15,6 +15,13 @@ async function openPrintStudio(){
  const id=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');
  const button=(act,label,data='')=>`<button type="button" data-act="${act}" ${data}>${label}</button>`;
  const read64=f=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=reject;reader.onload=()=>resolve(reader.result.split(',')[1]);reader.readAsDataURL(f)});
+ function* decodeParts(data){
+  for(let i=0;i<data.length;i+=1048576){
+   const str=atob(data.slice(i,i+1048576)),bytes=new Uint8Array(str.length);
+   for(let n=0;n<str.length;n++)bytes[n]=str.charCodeAt(n);
+   yield bytes;
+  }
+ }
  function shortcuts(){
   const link=(key,label,kind)=>state.records.some(x=>x.id===key&&x.kind===kind&&!x.archived)?button('quick',label,'data-key="'+key+'"'):'';
   q('.studioShortcuts').innerHTML=button('new-product','+ New product')+link('starter','Starter package','package')+link('custom-1','T-shirt pricing','product');
@@ -102,7 +109,7 @@ async function openPrintStudio(){
   state=await call('save',{records,files});list();msg('Saved draft · '+x.name+(included?' · '+included+' linked records included':''));
  }
  function zip(){
-  bundle=null;show(`<h3>Bulk catalog</h3><p>Use catalog.json and optional images/ and artwork/ folders. Up to 24 MB. Matching IDs require confirmation. Imported records start hidden.</p>${button('export','Export draft ZIP including private files')}<label>Choose ZIP<input type="file" accept=".zip"></label>${button('inspect','Validate & preview')}<div id="zipReview"></div>`);
+  bundle=null;show(`<h3>Bulk catalog</h3><p>Use catalog.json and optional images/ and artwork/ folders. Up to 256 MB per ZIP and expanded catalog, 8 MB per file. Matching IDs require confirmation. Imported records start hidden.</p>${button('export','Export draft ZIP including private files')}<label>Choose ZIP<input type="file" accept=".zip"></label>${button('inspect','Validate & preview')}<div id="zipReview"></div>`);
  }
  async function requests(){
   tabs();const {requests}=await call('requests');
@@ -150,14 +157,24 @@ async function openPrintStudio(){
    if(act==='zip'){zip();return}
    if(act==='export'||act==='download'){
     const result=act==='download'?await call('artwork',{id:pick}):await call('export'),a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(result.zip||result.data),c=>c.charCodeAt(0))],{type:result.zip?'application/zip':'application/octet-stream'}));a.download=result.filename||'Print-Shop-PRIVATE.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return
+    a.href=URL.createObjectURL(new Blob([...decodeParts(result.zip||result.data)],{type:result.zip?'application/zip':'application/octet-stream'}));a.download=result.filename||'Print-Shop-PRIVATE.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return
    }
    if(act==='inspect'){
-    zipReset();const f=q('[type=file]').files[0];if(!f||f.size>25165824)throw Error('Choose a ZIP up to 24 MB.');
-    const zip=await read64(f);review=await call('preview',{zip});bundle=zip;
+    zipReset();const f=q('[type=file]').files[0];if(!f?.size||f.size>256*1024*1024)throw Error('Choose a ZIP up to 256 MB.');
+    let upload,offset=0;
+    while(offset<f.size){
+     if(!dlg.open)throw Error('Upload closed.');
+     msg('Uploading ZIP '+Math.floor(offset*100/f.size)+'%');
+     const end=Math.min(offset+3*1024*1024,f.size);
+     const part=await call('chunk',{upload,offset,size:f.size,data:await read64(f.slice(offset,end))});
+     if(!part.upload||part.offset!==end)throw Error('Upload interrupted. Validate and preview again.');
+     upload=part.upload;offset=end;
+    }
+    msg('Validating ZIP…');
+    review=await call('preview',{upload});bundle=upload;
     q('#zipReview').innerHTML=`<h3>${review.added.length} new · ${review.matching.length} matching · ${review.files} files</h3>${review.records.map(a=>`<p>${review.matching.includes(a.id)?'Replace':'Add'} · ${esc(a.name)} · ${a.kind} · ${a.id} ${a.price!=null?money(a.price):''}</p>`).join('')}${review.matching.length?'<label><input type="checkbox"> Replace matching drafts</label>':''}${button('import','Import as hidden drafts')}`;msg('Validated. No records changed.');return
    }
-   if(act==='import'){state=await call('import',{zip:bundle,token:review.token,replace:!!q('#zipReview input')?.checked});bundle=null;tab='product';list();msg('Imported hidden drafts. Published items are unchanged.');return}
+   if(act==='import'){state=await call('import',{upload:bundle,token:review.token,replace:!!q('#zipReview input')?.checked});bundle=null;tab='product';list();msg('Imported hidden drafts. Published items are unchanged.');return}
    const x=state.records.find(a=>a.id===key);
    if(act==='edit')edit(x);
    if(act==='add'||act==='copy')edit({...x,name:x?x.name+' copy':'',kind:tab,id:id(),sort_order:state.records.length,visible:false,archived:false});

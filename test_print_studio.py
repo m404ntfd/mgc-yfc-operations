@@ -25,6 +25,26 @@ class Studio(unittest.TestCase):
     except urllib.error.HTTPError as err:
         with err:self.assertEqual(err.code,status,err.read()[:200])
 
+ def test_zip_parts(self):
+    import server
+    self.assertEqual(server.STUDIO_LIMIT,256*1024*1024)
+    z=base64.b64decode(self.act('export')['zip'])
+    def chunk(offset,part,status=200,**kw):
+        return self.act('chunk',status,offset=offset,data=base64.b64encode(part).decode(),**kw)
+    chunk(0,z,400,size=server.STUDIO_LIMIT+1)
+    first=chunk(0,z[:100],size=len(z))
+    key=first['upload']
+    self.addCleanup(server.studio_drop,'Admin',key)
+    self.act('preview',400,upload=key)
+    chunk(99,z[100:],400,size=len(z),upload=key)
+    chunk(100,z[100:]+b'x',400,size=len(z),upload=key)
+    chunk(100,z[100:],size=len(z),upload=key)
+    preview=self.act('preview',upload=key)
+    self.act('import',400,upload=key,token=preview['token'])
+    self.act('import',400,upload=key,token='invalid',replace=True)
+    self.act('import',upload=key,token=preview['token'],replace=True)
+    self.act('preview',400,upload=key)
+
  def test_catalog(self):
     import server
     from PIL import Image

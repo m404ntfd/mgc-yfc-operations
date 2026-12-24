@@ -1,3 +1,15 @@
+# CoastYouth Retail v0.92.0
+
+Verify a recoverable backup and make sure active work can be preserved before updating the Operations Server. Update OFFICE next. This version is authorized for unsigned distribution. Windows may block the installer. Keep Windows protection enabled.
+
+## OFFICE and Operations Server
+
+- In Products > Print Shop website > ZIP tools, upload catalog ZIPs up to 256 MB. OFFICE displays progress and transfers the file in 3 MB parts. Preview once and import without uploading the file again.
+- The expanded archive and total catalog media can each be up to 256 MB. Each file can be up to 8 MB. Temporary uploads expire after 15 minutes of inactivity or are removed after import.
+- Matching IDs still require confirmation. Imports remain hidden drafts until published separately.
+
+---
+
 # CoastYouth Retail v0.91.0
 
 Update the Operations Server first after checking the backup and that active work can be preserved. Then update OFFICE, DESK and STORE OPS. This version is authorized for unsigned distribution. Windows may block unsigned installers. Keep Windows protection enabled.

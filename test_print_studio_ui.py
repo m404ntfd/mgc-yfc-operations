@@ -4,6 +4,46 @@ from playwright.sync_api import sync_playwright,expect
 from test_update_coordination import CoordinatorFixture
 from test_ui_helpers import office_setting,password_login_page
 
+def check_large_zip(studio):
+    import json,tempfile,zipfile,server
+    limit=256*1024*1024
+    rows=[dict(kind='product',id=f'bulk-{i}',name=f'Bulk {i}',artwork=f'artwork/{i}.pdf') for i in range(32)]
+    with tempfile.TemporaryDirectory() as folder:
+        path=Path(folder)/'bulk.zip'
+        manifest=json.dumps(dict(schema_version=1,records=rows)).encode()
+        def write(size):
+            with zipfile.ZipFile(path,'w') as z:
+                for row in rows:z.writestr(row['artwork'],b'x'*size)
+                z.writestr('catalog.json',manifest)
+        write(0)
+        size,extra=divmod(limit-path.stat().st_size,32)
+        manifest+=b' '*extra
+        write(size)
+        assert path.stat().st_size==limit
+        studio.locator('[data-act=zip]').click()
+        status=studio.locator('[role=status]')
+        def preview():
+            studio.locator('input[type=file]').set_input_files(str(path))
+            studio.locator('[data-act=inspect]').click()
+        with path.open('ab') as file:file.write(b'x')
+        preview()
+        expect(status).to_contain_text('up to 256 MB')
+        with path.open('rb+') as file:file.truncate(limit)
+        preview()
+        expect(studio.locator('section')).not_to_have_attribute('inert','',timeout=240000)
+        expect(status).to_contain_text('Validated')
+        expect(studio.locator('#zipReview')).to_contain_text('32 new')
+        studio.locator('[data-act=import]').click()
+        expect(studio.locator('section')).not_to_have_attribute('inert','',timeout=120000)
+        expect(status).to_contain_text('Imported hidden drafts')
+        assert not server.studio_uploads
+        with server.connect() as c:
+            state=server.studio_read(c)
+            assert len([x for x in state['records'] if x['id'].startswith('bulk-') and not x['visible']])==32
+            assert not state['live']
+            assert c.execute('SELECT sum(length(body)) FROM studio_assets').fetchone()[0]==size*32
+        print('PASS exact 256 MB OFFICE ZIP, oversized rejection, preview, private artwork and hidden drafts')
+
 def run():
     out=Path('output/studio');out.mkdir(parents=True,exist_ok=True)
     f=CoordinatorFixture()
@@ -26,6 +66,9 @@ def run():
                 p.locator('#login button').click()
                 office_setting(p,'print-studio').click()
                 studio=p.locator('#printStudio')
+                if os.environ.get('TEST_STUDIO_LIMIT'):
+                    check_large_zip(studio)
+                    return
                 studio.locator('[data-act=new-product]').click()
                 studio.locator('[name=name]').fill('Practice product')
                 studio.locator('[name=price]').fill('18.50')

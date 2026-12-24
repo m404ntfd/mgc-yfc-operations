@@ -4,7 +4,56 @@ import io as studio_io, zipfile as studio_zip, zlib as studio_zlib
 STUDIO_KINDS=('category','collection','product','package','service','modifier','banner','page')
 STUDIO_SALES=('product','package','service')
 STUDIO_PROPOSED={'starter','crew','contractor','bring-your-own','custom-1'}
-STUDIO_LIMIT=24*1024*1024
+STUDIO_LIMIT=256*1024*1024
+# Called under the server lock. Keep private uploads out of the catalog and backups.
+studio_uploads={}
+
+def studio_drop(owner,key):
+    with LOCK:
+        item=studio_uploads.get(owner)
+        if item and item['key']==key:
+            studio_uploads.pop(owner)
+            item['timer'].cancel()
+            item['file'].close()
+
+def studio_transfer(owner,d):
+    item=studio_uploads.get(owner)
+    key=d.get('upload')
+    writing=d.get('op')=='chunk'
+    if writing:
+        size=d.get('size')
+        studio_check(type(size)==int and 0<size<=STUDIO_LIMIT,'Choose a ZIP up to 256 MB.')
+        data=d.get('data')
+        studio_check(isinstance(data,str) and 0<len(data)<=4194304,'Invalid ZIP part.')
+        try:part=base64.b64decode(data,validate=True)
+        except ValueError:raise Problem('Invalid ZIP part.')
+        if key is None:
+            studio_check(d.get('offset')==0 and len(part)<=size,'Invalid first ZIP part.')
+            if item:studio_drop(owner,item['key'])
+            studio_check(len(studio_uploads)<4,'Other catalog uploads are in progress. Try again shortly.')
+            key=secrets.token_hex(24)
+            item=studio_uploads[owner]=dict(key=key,file=tempfile.TemporaryFile(),size=size,n=0,hash=hashlib.sha256())
+    studio_check(item and item['key']==key,'ZIP upload expired. Validate and preview again.')
+    if 'timer' in item:item['timer'].cancel()
+    def expire():
+        with LOCK:
+            if item['timer'] is timer:studio_drop(owner,key)
+    timer=item['timer']=threading.Timer(900,expire)
+    timer.daemon=True
+    timer.start()
+    if writing:
+        studio_check(size==item['size'] and d.get('offset')==item['n'] and item['n']+len(part)<=size,'Invalid ZIP part order or size.')
+        try:
+            item['file'].write(part)
+            item['file'].flush()
+        except OSError:
+            studio_drop(owner,key)
+            raise Problem('Could not store ZIP. Check server disk space.')
+        item['hash'].update(part)
+        item['n']+=len(part)
+        return dict(upload=key,offset=item['n'])
+    studio_check(item['n']==item['size'],'Incomplete ZIP. Validate and preview again.')
+    return item
 
 def studio_seed(s):
     rows=[]
@@ -115,17 +164,20 @@ def studio_blob(path,raw):
             studio_check(path.lower().split('.')[-1] in {'JPEG':['jpg','jpeg'],'PNG':['png'],'WEBP':['webp']}[im.format],'Check the picture extension.')
     except (OSError,ValueError,Image.DecompressionBombError) as exc:raise Problem('Invalid website picture.') from exc
 
-def studio_unpack(encoded):
+def studio_unpack(encoded,source=None):
     try:
-        raw=base64.b64decode(encoded,validate=True)
-        studio_check(len(raw)<=STUDIO_LIMIT,'ZIP exceeds 24 MB.')
-        with studio_zip.ZipFile(studio_io.BytesIO(raw)) as z:
+        if source is None:
+            raw=base64.b64decode(encoded,validate=True)
+            studio_check(len(raw)<=STUDIO_LIMIT,'ZIP exceeds 256 MB.')
+            source=studio_io.BytesIO(raw)
+        with studio_zip.ZipFile(source) as z:
             files={};total=0
             studio_check(len(z.infolist())<=501,'Too many files.')
             for f in z.infolist():
                 if f.filename in ('artwork/','images/'):continue
                 total+=f.file_size
-                studio_check(f.filename not in files and total<=STUDIO_LIMIT and f.file_size<=8388608 and f.compress_type in (0,8) and not f.flag_bits&1,'Duplicate, encrypted or oversized ZIP entry.')
+                studio_check(total<=STUDIO_LIMIT,'Expanded ZIP exceeds 256 MB.')
+                studio_check(f.filename not in files and f.file_size<=8388608 and f.compress_type in (0,8) and not f.flag_bits&1,'Duplicate, encrypted or oversized ZIP entry.')
                 files[f.filename]=z.read(f)
             manifest=json.loads(files.pop('catalog.json').decode('utf-8-sig'))
             studio_check(isinstance(manifest,dict) and manifest.get('schema_version')==1,'Expected catalog.json schema 1.')
@@ -194,9 +246,11 @@ def studio_office(c,u,d):
                 z.writestr(path,blob)
         return dict(zip=base64.b64encode(out.getvalue()).decode())
     if d.get('revision')!=state['revision']:raise Problem('Catalog changed. Reload before saving.',409)
-    files={}
+    if op=='chunk':return studio_transfer(u['name'],d)
+    files={};upload=None
     if op in ('preview','import'):
-        batch,files=studio_unpack(d.get('zip'))
+        if 'upload' in d:upload=studio_transfer(u['name'],d)
+        batch,files=studio_unpack(d.get('zip'),upload['file'] if upload else None)
         current={x['id']:x for x in rows}
         changed=[];added=[]
         for x in batch:
@@ -208,7 +262,7 @@ def studio_office(c,u,d):
             x['visible']=False
             current[key]=x
         rows=list(current.values())
-        token=hashlib.sha256(d['zip'].encode()).hexdigest()
+        token=upload['hash'].hexdigest() if upload else hashlib.sha256(d['zip'].encode()).hexdigest()
         if op=='import':
             studio_check(token==d.get('token') and (not changed or d.get('replace') is True),'Preview first and confirm matching IDs.')
     elif op=='save':
@@ -230,7 +284,7 @@ def studio_office(c,u,d):
         if path in existing:studio_check(c.execute('SELECT body FROM studio_assets WHERE path=?',(path,)).fetchone()[0]==blob,'Use a new filename for changed artwork or pictures.')
         existing[path]=len(blob)
     studio_check(paths<=existing.keys(),'Missing referenced media.')
-    studio_check(len(paths)<=500 and sum(existing[p] for p in paths)+len(json.dumps(rows,indent=2))+65536<=STUDIO_LIMIT,'Catalog exceeds the 24 MB ZIP budget.')
+    studio_check(len(paths)<=500 and sum(existing[p] for p in paths)<=STUDIO_LIMIT,'Combined catalog exceeds 500 files or 256 MB of media.')
     if op=='preview':return dict(added=added,matching=changed,token=token,files=len(files),records=[dict(id=x['id'],name=x['name'],kind=x['kind'],price=x.get('price')) for x in batch])
     state['verified']={k:v for k,v in state['verified'].items() if k in ids and v==studio_signature(ids[k],ids)}
     if op=='verify':
@@ -246,6 +300,7 @@ def studio_office(c,u,d):
     c.execute('INSERT INTO studio_catalog VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,body=excluded.body',(rev,json.dumps(state)))
     c.execute('INSERT INTO audit VALUES(?,?,?,?)',(dt.datetime.now().isoformat(),u['name'],'Print Shop '+op,str(rev)+' '+str(d.get('id',''))[:64]))
     c.commit()
+    if upload:studio_drop(u['name'],upload['key'])
     state['revision']=rev
     return report()
 
