@@ -17,7 +17,7 @@ def run():
     origin=f'http://127.0.0.1:{f.port}';errors=[]
     try:
         f.call('vehicle',dict(name='Test truck'))
-        f.call('account/landing',dict(home_section='dispatch'))
+        assert f.call('account/landing',dict(section='dispatch'))[0]==200
         notes='Website reference: 12345678-abcd\nEmail: sample@example.test\nTest request only'
         job=dict(type='Pickup',customer='Sample Customer',phone='2285550100',
                  street='123 Sample Street',city='Gulfport',state='MS',zip='39501',
@@ -60,8 +60,10 @@ def run():
             expect(page.locator('#customerContactForm [name=email]')).to_have_value('sample@example.test')
             expect(page.locator('#customerContactForm [name=confirmations]')).not_to_be_visible()
             page.locator('#customerContactDiscard').click()
-            page.goto(origin);expect(page.locator('#addPickup')).to_be_visible()
-            page.wait_for_function("state.jobs.some(j=>j.id==='email-preview')")
+            with page.expect_response('**/api/state') as loaded:
+                page.goto(origin)
+            assert any(job['id']=='email-preview' for job in loaded.value.json()['jobs'])
+            expect(page.locator('#addPickup')).to_be_visible()
             page.locator('#date').fill('2099-06-01');page.locator('#date').dispatch_event('change')
             page.locator('[data-edit="email-preview"]').click()
             editor=page.locator('#jobForm')

@@ -25,7 +25,7 @@ def run():
    p.locator('#officeRoleForm [data-ops-discard]').click();p.locator('#officeBack').click();expect(p.locator('#officeTiles')).to_be_visible();frame=p.frame_locator('#officeSecurityFrame')
    office_setting(p,'user-setup').click();expect(p.locator('[data-employee-list]')).to_contain_text('Employee');expect(p.locator('#officeEmployeeIdentity')).to_be_visible();expect(p.locator('#officeSecurityFrame')).to_have_count(0);p.screenshot(path=str(out/'OFFICE-Full-User-Setup.png'));p.locator('#officeBack').click()
    office_setting(p,'report-center').click();expect(p.locator('.rrDocumentHeader')).to_contain_text('Thrift Mart');p.locator('.rrFilters [name=kind]').select_option('products');p.locator('.rrFilters button').first.click();expect(p.locator('.rrTable')).to_contain_text('Sofa');expect(p.locator('.rrDocumentHeader img')).to_be_visible();p.screenshot(path=str(out/'OFFICE-Branded-Report.png'))
-   p.evaluate("()=>{window.print=()=>{window.printedDocument=document.querySelector('#retailPrintReport').outerHTML}}");p.locator('[data-rr-print]').click();p.wait_for_function('window.printedDocument');assert 'Thrift Mart' in p.evaluate('window.printedDocument')
+   p.evaluate("()=>{window.print=()=>{window.printedDocument=document.querySelector('#retailPrintReport').outerHTML;document.body.dataset.printed='yes'}}");p.locator('[data-rr-print]').click();expect(p.locator('body')).to_have_attribute('data-printed','yes');assert 'Thrift Mart' in p.evaluate('window.printedDocument')
    if os.environ.get('REPORT_PREVIEW_PDF'):
     target=Path('output/pdf');target.mkdir(parents=True,exist_ok=True)
     p.evaluate("document.body.insertAdjacentHTML('beforeend',window.printedDocument);document.body.classList.add('retailPrinting')")
