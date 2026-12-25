@@ -15,3 +15,8 @@ Verify the upgraded Operations server exposes the public store endpoint, then co
 - System > Application manuals and settings search open eight guides for OFFICE, DESK, STORE OPS, Print Shop Order Manager, Operations Server, Remote Manager, Computer Setup & Registration and Customer Display. Each guide has a one-page PDF download and an email draft containing the instructions.
 - OFFICE bundles the suite version and latest release highlights with the guides. The release workflow checks the manual review version. Previously downloaded PDFs and sent emails are snapshots.
 - Verified all eight PDF downloads and extracted text, email draft contents without sending, settings search, phone width, navigation across 20 themes/modes and the updater size limit.
+
+## v0.93.0 release validation
+
+- Owner authorized unsigned distribution for v0.93.0 only, conditional on all required checks passing. Windows protection remains enabled.
+- Align Remote Manager version with the suite release so the existing no-repeat updater check remains effective. Static manuals are available to signed-in OFFICE users without granting access to operational settings; report-only regression coverage now verifies this distinction. Full CI rerun required.
