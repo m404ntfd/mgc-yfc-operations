@@ -1,6 +1,6 @@
 # CoastYouth Retail v0.93.0
 
-Verify a recoverable backup and coordinate active work before installing. Update Operations Server first, then OFFICE. Windows protection must remain enabled. This version requires signing unless separately authorized by the owner.
+Verify a recoverable backup and coordinate active work before installing. Update Operations Server first, then OFFICE. Windows protection must remain enabled. This version is authorized for unsigned distribution only after all required checks pass. Windows may block the unsigned installer.
 
 ## OFFICE - Application manuals
 
