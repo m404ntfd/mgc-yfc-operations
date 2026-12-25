@@ -39,6 +39,7 @@ const officeNavigationGroups=[
  {section:'reports',id:'customer-feedback',title:'Customer feedback',description:'Read completed pickup and delivery surveys and customer comments.',actions:['customer-surveys']},
  {section:'reports',id:'store',title:'Store activity',description:'Donations, color tags, pickups, vouchers and employee cash advances.',actions:['thrift-reports','cash-advance-report']},
  {section:'reports',id:'labor',title:'Labor & schedules',description:'Time-entry reports and printable employee schedules.',actions:['labor-reports','schedule-report']},
+ {section:'system',id:'manuals',title:'Application manuals',description:'Read, download and email guides for the YFC suite.',actions:['suite-manuals']},
  {section:'system',id:'stores',title:'Appearance',description:'Choose your application color theme.',actions:['office-appearance']},
  {section:'system',id:'checkout',title:'Checkout & printing',description:'Terminals, DESK layouts, customer displays and ticket printing.',actions:['terminals','layouts','customer-display','printing-categories','printing']},
  {section:'system',id:'computers',title:'Computers & versions',description:'Computer registration, installed versions and the shared server.',actions:['computer-register','computer-updates','connection-settings','server']}
@@ -59,7 +60,7 @@ function officeSyncStoreContext(pending=false){
 }
 function officeMenuCards(){
  if(!user)return [];
- return [...officeAvailableCards().filter(c=>!officeNavigationAliases[c.action]),{action:'office-appearance',title:'Appearance & themes',description:'Choose your color theme or the store default.',section:'system',icon:'◐',keywords:'color colour liquid glass aero dark light gray grey'}];
+ return [...officeAvailableCards().filter(c=>!officeNavigationAliases[c.action]),{action:'suite-manuals',title:'Application manuals',description:'Choose an app to read its guide, download a PDF or share by email.',section:'system',icon:'?',keywords:'help training guide manuals print shop orders desk store ops registration remote server customer display'},{action:'office-appearance',title:'Appearance & themes',description:'Choose your color theme or the store default.',section:'system',icon:'◐',keywords:'color colour liquid glass aero dark light gray grey'}];
 }
 if(officeMode){
  officeCards.push({section:'products',action:'print-studio',title:'Print Shop website',description:'Catalog, pictures, pricing, artwork, ZIP imports and quotes.',icon:'▤',permission:'manage_pos',keywords:'apparel shirts printing price match packages'});
@@ -164,7 +165,8 @@ if(officeMode){
   const group=officeNavigationGroups.find(g=>g.actions.includes(action));
   if(group){officeSection=group.section;officeGroup=group.id;}
   officeOpenedAction=action;officeRender();
-  if(action==='office-appearance')retailAppearanceButton.click();
+  if(action==='suite-manuals')officeManuals();
+  else if(action==='office-appearance')retailAppearanceButton.click();
   else if(action==='connection-settings')await officeConnectionSettings();
   else if(action==='print-studio')await openPrintStudio();
   else if(action==='website-activity')await officeWebsiteActivityOpen();
