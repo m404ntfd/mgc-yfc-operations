@@ -218,6 +218,7 @@ jobs:
       - run: python test_mobile_web_apps_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_office_navigation_ui.py
+      - run: python test_office_manuals_ui.py
         if: ${{ !cancelled() && steps.install-browsers.outcome == 'success' }}
       - run: python test_ops_access_ui.py
       - run: python test_mobile_experience_ui.py
