@@ -1,0 +1,81 @@
+0.92.0
+
+OFFICE
+Get started
+Open OFFICE or operations.coastyfc.com/office/ and sign in. Check the active store before editing store tools. Global settings apply across stores. Search for a setting by name if you cannot find its category.
+Products and pricing
+Open Products, choose an item, edit its price and tax options, then save. For online merchandise open Print Shop website. In ZIP tools, validate and preview the archive. Review matching IDs before replacing drafts. Check images and prices before publishing.
+Staff and schedules
+In Staff, open Users & permissions to assign roles, work sites and jobs. In scheduling, choose the week and employee, set the shift and break, then select workdays. Publish changes when ready. Employees see the last published schedule.
+Review and report
+Check timecards against shifts before approving. In Accounting, open submitted receipts to review documents and category totals. In Reports, confirm the date range and store before printing or exporting.
+
+DESK
+Open a register
+Sign in with your own PIN or account. Clock in if prompted. Confirm the store and register, then follow the shift prompt and enter the opening cash count if required.
+Build a sale
+Select an item by category or search. For an open price, enter the amount and choose the applicable color tag before adding. On a phone, use All products or Categories and tap View Cart to review quantities, savings and tax.
+Take payment
+Confirm the customer's round-up choice. Choose cash or store credit, verify the account for credit, and enter the amount. For split payments, check the posted amount before taking the remaining balance. Confirm change and offer a receipt.
+Finish safely
+If a payment is interrupted, check Transactions before trying again. Keep unfinished sales on hold. Reconcile the drawer before closing your shift. Use Log out when changing cashiers or Exit POS to close.
+
+STORE OPS
+Sign in and clock in
+Open STORE OPS or operations.coastyfc.com. Enter your staff PIN or switch to username and password. Use the approved work site. If an early or unscheduled punch needs approval, request the manager code and enter it before it expires.
+Time & Schedule
+Check your published shifts. Open Requests for time off and Messages for staff updates. Review any timecard changes, then accept or reject them. Use break controls for breaks and clock out at the end of work.
+Dispatch
+In Dispatch, open Requests. Review the contact, address, photos and preferred dates. Confirm the appointment window, vehicle and staff before saving as Scheduled. A requested date alone is not an appointment.
+On the road
+Check the correct reservation before changing its status. Mark it in progress when leaving and completed after service. Check message status before resending. Service acceptance does not guarantee delivery. Sign out on shared devices.
+
+Print Shop Order Manager
+Connect
+Open the order station shortcut or operations.coastyfc.com/print-order-manager/. Sign in with an account allowed to view print orders. Ask an administrator to check the assigned role if the board is unavailable.
+Review new orders
+Open New and match the order number to the job. Check garments, sizes, colors, quantities and placement. Resolve incomplete artwork or instructions with the person handling the order before starting.
+Track production
+Move the job to Printing when work begins. Compare the finished items with the order and check quantities. Move it to Ready when it can be collected. Check the order number again before handoff and mark it Completed.
+Recover and exit
+After a connection interruption, reload the board and check the current stage before changing it again. Use the in-app exit control before leaving an unattended station. Sign back in after an update or restart.
+
+Operations Server
+Start and monitor
+Launch Operations Server on the designated server computer. Open its tray window to check status, address and version. Keep the computer awake and connected while staff are working.
+Connect devices
+Use the address displayed by the server in client setup. Confirm the server is running before troubleshooting individual devices. Check connectivity from a second workstation before changing a saved address.
+Back up and update
+Confirm a current recoverable backup. Coordinate with staff to preserve active sales, payments and time punches. Defer an update if work cannot be preserved. Update the server first and verify client connections, records and totals afterward.
+Close the controls
+Sign out of the control window when done. Leave the server process running. If records appear missing after restart, pause new entries and contact the administrator. Never replace current data with an older backup during normal updates.
+
+Remote Manager
+Connect
+On a trusted staff computer open Remote Manager. Enter the address and port displayed by Operations Server. Test the connection and sign in with an authorized administrator account.
+Check the server
+Verify the server identity and version before making changes. If connection fails, check the address, network and server status on the host. Do not create another server to resolve a connection problem.
+Coordinate maintenance
+Verify a recoverable backup and check with staff before applying updates or restarting. If work is active, defer maintenance until it can be preserved. Reconnect afterward and verify the expected version and records.
+Finish
+Close the management session when finished. Leave the host running for staff. If an update fails, keep the error details and contact the administrator before attempting recovery.
+
+Computer Setup & Registration
+Choose components
+Start the all-in-one installer. Choose Server computer only on the designated host. For a workstation choose Office computer, POS checkout computer or Print Shop Order Manager. Use Custom selection to review individual components.
+Connect
+Use the existing Operations Server address. Test the connection and sign in with an account authorized to register the workstation. Check the store and computer name before selecting Register computer.
+Keep device history
+When replacing a removed checkout, verify the original terminal identity and store before re-registering it. If the identity is unclear, stop and ask the administrator. Avoid duplicate checkout records.
+Verify
+Launch the installed apps and verify the registered device, active store and connection. On checkout stations check printer and customer display settings before the first sale.
+
+Customer Display
+Prepare the display
+Connect the customer screen to the DESK computer. Check the customer display settings in OFFICE under System. Open the display in DESK and verify that the customer sees the correct register.
+Review the sale
+Check that each item appears as it is added. Point out discounts, savings, taxes and the total. If the customer spots an error, correct the sale in DESK before taking payment.
+Round up and pay
+When prompted, the customer can tap a round-up choice or tell the cashier. Confirm the gift only once. Check any cash rounding and partial payments against the remaining balance.
+Complete the sale
+Read back change due and offer a receipt. Confirm the display clears before the next sale. If it stops updating, check the current sale on DESK before reopening the display.
