@@ -59,7 +59,14 @@ def run():
    held=[];page.route('**/api/website-activity/report?*',lambda r:held.append(r));page.locator('#websiteRun').click();page.locator('#officeBack').click();expect(page.locator('#websiteActivity')).to_be_hidden();assert held;held[0].fulfill(json=dict(sample_report(),filters=queries[-1]));page.unroute('**/api/website-activity/report?*');expect(page.locator('#websiteActivity')).to_be_hidden()
    # Report-only staff can use OFFICE without POS, customer data, or a clock punch.
    page.context.clear_cookies();assert f.call('admin/permissions',dict(name='Employee',admin=False,grants={'view_website_activity':True}))[0]==200
-   login('Employee');open_report();assert page.evaluate("officeMenuCards().filter(c=>c.action!=='office-appearance').map(c=>c.action)")==['website-activity']
+   login('Employee');open_report();assert page.evaluate("officeMenuCards().filter(c=>!['office-appearance','suite-manuals'].includes(c.action)).map(c=>c.action)")==['website-activity']
+   # Static help is available to signed-in OFFICE users, not a new operational grant.
+   assert page.evaluate("officeMenuCards().some(c=>c.action==='suite-manuals')")
+   page.evaluate("officeAction('suite-manuals')")
+   expect(page.locator('#suiteManuals')).to_be_visible()
+   expect(page.locator('#suiteManuals h3')).to_have_text('OFFICE')
+   page.locator('#suiteManuals button').first.click()
+   expect(page.locator('#suiteManuals')).to_have_count(0)
    with server.connect() as c:assert c.execute('SELECT count(*) FROM work_periods').fetchone()[0]==0
    page.get_by_role('button',name='Log out',exact=True).click();expect(page.locator('#auth')).to_be_visible();expect(page.locator('#websiteActivity')).to_be_hidden();expect(page.locator('#websiteTable')).to_have_text('');assert not errors,errors
    browser.close()
