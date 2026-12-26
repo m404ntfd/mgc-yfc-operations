@@ -64,7 +64,16 @@ try:
   p.evaluate('posLoad()');p.locator('[data-pos-product="'+custom+'"]').tap();p.locator('#deskKeypadValue').fill('5.00');p.locator('.deskKeypadApply').tap();expect(p.locator('.deskAmountPad')).to_be_visible();p.locator('#deskAmountEntry select').select_option('large');p.locator('.deskKeypadApply').tap();expect(p.locator('#posCart')).to_contain_text('Size: Large');settle()
   p.locator('#posDiscard').tap();expect(p.locator('[data-cancel-reason=entry-error]')).to_be_visible();p.locator('[data-cancel-reason=entry-error]').tap();p.wait_for_function('()=>!posCurrent')
   p.goto(origin+'/office');p.wait_for_function('()=>!!user');p.evaluate('officeAction("checkout-buttons")');expect(p.locator('#checkoutChoiceForm')).to_be_visible();p.screenshot(path=str(out/'OFFICE-Checkout-Choices.png'))
-  choice=p.locator('#checkoutChoiceForm');choice.locator('[name=name]').fill('Sample button');choice.locator('[name=value]').fill('3');choice.locator('button.primary').click();expect(p.locator('[data-choice]').filter(has_text='Sample button')).to_have_count(1);assert p.evaluate('unfinished()'), 'Unsaved choices must block updates';p.locator('#checkoutSettingsSave').click();expect(p.locator('#checkoutChoiceForm')).to_have_count(0);assert not p.evaluate('unfinished()')
+  choice=p.locator('#checkoutChoiceForm');choice.locator('[name=name]').fill('Sample button');choice.locator('[name=value]').fill('3')
+  assert choice.evaluate('f=>f.checkValidity()'),choice.evaluate('f=>Array.from(f.elements,e=>[e.name,e.value,e.validationMessage])')
+  choice.locator('button.primary').click()
+  try:expect(p.locator('[data-choice]').filter(has_text='Sample button')).to_have_count(1)
+  except AssertionError as exc:
+   raise AssertionError(f'Checkout choice not added: browser errors={errors!r}; dialog={p.locator("dialog[open]").inner_text()!r}') from exc
+  assert p.evaluate('unfinished()'), 'Unsaved choices must block updates'
+  p.locator('#checkoutSettingsSave').click();expect(p.locator('#checkoutChoiceForm')).to_have_count(0);assert not p.evaluate('unfinished()')
+  saved=f.call('pos/checkout-settings')[1]['settings']['presets']
+  assert sum(x['name']=='Sample button' and x['value']==300 and x['kind']=='percent' for x in saved)==1,saved
   assert not errors,errors;b.close()
 finally:f.close()
 print('PASS automatic product entry, cancel preservation, presets, pay later/find, cash cents keypad, partial credit, payment replay, receipts, exit and OFFICE preview')
