@@ -20,3 +20,5 @@ Verify the upgraded Operations server exposes the public store endpoint, then co
 
 - Owner authorized unsigned distribution for v0.93.0 only, conditional on all required checks passing. Windows protection remains enabled.
 - Align Remote Manager version with the suite release so the existing no-repeat updater check remains effective. Static manuals are available to signed-in OFFICE users without granting access to operational settings; report-only regression coverage now verifies this distinction. Full CI rerun required.
+
+- Hardened checkout choice editor form binding and choice ID generation; added browser diagnostics and a saved-preset assertion. The earlier CI checkout failure is not considered resolved until the new run passes.
