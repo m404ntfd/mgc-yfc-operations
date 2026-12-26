@@ -98,6 +98,20 @@ def prepare(root=None):
   target=root/'static'/('pos.'+ext)
   text=re.sub(r'\n*/\* BEGIN PRINT STUDIO \*/.*?/\* END PRINT STUDIO \*/\n*','\n',target.read_text(encoding='utf8'),flags=re.S)
   target.write_text(text.rstrip()+'\n/* BEGIN PRINT STUDIO */\n'+(studio/'static'/('print-studio.'+ext)).read_text(encoding='utf8')+'\n/* END PRINT STUDIO */\n',encoding='utf8')
+ # Generate manuals with the web bundle so installed and online OFFICE stay in sync.
+ guide_root=root if (root/'APPLICATION-MANUALS.txt').exists() else Path(__file__).parent
+ version=((root/'VERSION') if (root/'VERSION').exists() else guide_root/'VERSION').read_text().strip()
+ guides=[g.splitlines() for g in (guide_root/'APPLICATION-MANUALS.txt').read_text('ascii').strip().split('\n\n')[1:]]
+ if any(len(g)!=9 or any(not s.strip() for s in g) or len('\n'.join(g))>1250 for g in guides):
+  raise ValueError('Check manual headings and one-page size in APPLICATION-MANUALS.txt')
+ notes=(guide_root/'RELEASE-NOTES.md').read_text('utf8').split('\n---',1)[0]
+ changes=[line[2:] for line in notes.splitlines() if line.startswith('- ')] if notes.startswith('# CoastYouth Retail v'+version+'\n') else []
+ data=json.dumps(dict(version=version,guides=guides,changes=changes),ensure_ascii=True)
+ for ext in ('js','css'):
+  target=root/'static'/('pos.'+ext)
+  text=re.sub(r'\n*/\* BEGIN SUITE MANUALS \*/.*?/\* END SUITE MANUALS \*/\n*','\n',target.read_text(encoding='utf8'),flags=re.S)
+  code=(guide_root/'static'/('office-manuals.'+ext)).read_text('utf8').replace('__YFC_GUIDES__',data)
+  target.write_text(text.rstrip()+'\n/* BEGIN SUITE MANUALS */\n'+code+'\n/* END SUITE MANUALS */\n',encoding='utf8')
  pos={name:(root/'static'/name).read_text(encoding='utf-8') for name in ('pos.html','pos.js','pos.css','customer-display.html','customer-display.js','customer-display.css','hr.html','hr.js','hr.css')}
  source,count=re.subn(r'^POS_ASSETS=.* # prepared POS application assets$',lambda _: 'POS_ASSETS='+repr(pos)+' # prepared POS application assets',source,flags=re.M)
  if count!=1:raise ValueError('POS asset marker missing')
