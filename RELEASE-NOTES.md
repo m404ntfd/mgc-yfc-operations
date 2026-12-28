@@ -1,3 +1,15 @@
+# CoastYouth Retail v0.94.0
+
+Verify a recoverable backup and coordinate active work before installing. Update Operations Server first, then POS 1 DESK. Unsigned distribution authorized for this version only. Keep Windows protection enabled. Live Clover payments and merchant authorization remain disabled.
+
+## DESK - Clover connection pilot
+
+- Administrators can run the existing no-charge physical Clover network check from the assigned register.
+- Practice approved, declined, canceled and interrupted payment outcomes in a clearly labeled local-only simulation. No real card, reader command, payment API or sale record is involved.
+- Simulated interruption blocks another attempt until the simulated status is checked. This is not real payment recovery or merchant authorization.
+
+---
+
 # CoastYouth Retail v0.93.0
 
 Verify a recoverable backup and coordinate active work before installing. Update Operations Server first, then OFFICE. Windows protection must remain enabled. This version is authorized for unsigned distribution only after all required checks pass. Windows may block the unsigned installer.

@@ -21,13 +21,18 @@ async function cloverPilotSetup(selected){
   d.classList.add('cloverPilotDialog');let busy=false,details=null;
   d.beforeDismiss=()=>!busy;
   function status(message,error=false){const target=d.querySelector('#cloverTestResult');if(target){target.textContent=message;target.dataset.error=String(error);}}
-  function setBusy(value){busy=value;for(const control of d.querySelectorAll('input,select,#cloverSave,#cloverTest'))control.disabled=value;d.querySelector('.flowClose').disabled=value;if(!value)updateTest();}
+  function setBusy(value){busy=value;for(const control of d.querySelectorAll('input,select,#cloverSave,#cloverTest,#cloverPractice'))control.disabled=value;d.querySelector('.flowClose').disabled=value;if(!value)updateTest();}
   function updateTest(){const button=d.querySelector('#cloverTest');if(!button||!details)return;button.disabled=busy||!details.settings.revision||details.store_changed||officeMode||!native?.clover_connection_check||info?.device!==details.terminal.device;}
   async function render(){
    details=await api('pos/clover-settings?terminal='+encodeURIComponent(selected));
    if(!d.isConnected)return;
    const s=details.settings,t=details.terminal;
    d.querySelector('#cloverSetupBody').innerHTML=`<div class="cloverPilotColumns"><form id="cloverSettingsForm"><h3>${esc(t.name)} · ${esc(t.store_name)}</h3><p>The saved assignment follows this registered terminal. It does not change store receipts, taxes, or existing transactions.</p>${details.store_changed?'<p class="cloverPilotNotice">This terminal moved to another store. Confirm and save the correct Clover details before testing again.</p>':''}<label>Clover local IP address<input name="address" inputmode="decimal" maxlength="15" required value="${esc(s.address)}" placeholder="For example, 192.168.2.50" autocomplete="off"></label><label>Clover serial number<input name="serial" maxlength="64" pattern="[A-Za-z0-9]{6,64}" required value="${esc(s.serial)}" placeholder="Printed underneath the Clover" autocomplete="off"></label><label>Clover merchant ID (optional for network check)<input name="merchant_id" maxlength="64" pattern="[A-Za-z0-9]{6,64}" value="${esc(s.merchant_id)}" placeholder="Leave blank until confirmed" autocomplete="off"></label><p>The merchant ID identifies the Clover account. Do not enter a password, API key, or card number.</p><button id="cloverSave" class="primary" type="submit">Save connection details</button></form><section class="cloverPilotSteps"><h3>Connection progress</h3><ol><li><strong>Register selected</strong><span>${esc(t.name)} · ${esc(t.store_name)}</span></li><li><strong>${s.revision&&!details.store_changed?'Connection details saved':'Save the Clover details'}</strong><span>Use the local address and serial shown on your device.</span></li><li><strong>Check from this register</strong><span>${officeMode?'Open DESK on '+esc(t.name)+' → MORE → Clover connection setup to run the check from that computer.':native?.clover_connection_check?'REST Pay Display must be running. The check only verifies network access.':'This DESK installation needs the connection-test update before it can run the check.'}</span></li><li><strong>Merchant authorization pending</strong><span>Clover approval and merchant authorization are still required. A successful network check does not enable card payments.</span></li></ol><button type="button" id="cloverTest">Check connection · no charge</button><p id="cloverTestResult" role="status" aria-live="polite">No authorized connection has been confirmed.</p><p>Connection uses the local network. The USB cable can remain connected.</p></section></div>`;
+   if(!officeMode&&info?.device===t.device&&s.revision&&!details.store_changed){
+    const practice=document.createElement('button');practice.type='button';practice.id='cloverPractice';practice.textContent='Practice card payment (simulation only)';
+    practice.onclick=()=>{if(!busy&&user?.admin&&!changedForms.has(d.querySelector('#cloverSettingsForm')))cloverPractice(d);};
+    d.querySelector('.cloverPilotSteps').append(practice);
+   }
    updateTest();
    const form=d.querySelector('#cloverSettingsForm');
    form.onsubmit=async e=>{
@@ -79,3 +84,20 @@ if(!officeMode){
   const beforeCloverRender=posRender;posRender=function(...args){const result=beforeCloverRender(...args);button.hidden=!user?.admin;return result;};
  }
 }
+
+ // Deliberately local-only exercise. No cart, API, native bridge, or storage access.
+ function cloverPractice(parent){
+  if(officeMode||!user?.admin||!parent.isConnected)return;
+  const d=checkoutModal('Clover practice - NO CHARGE',`<p>SIMULATION ONLY. Do not present a real card. This exercise does not contact Clover or record a sale.</p><p>Sample amount: <strong>$25.00</strong></p><p>Simulate a card payment result:</p><div class="checkoutFooter"><button type="button" data-practice="approved">Approved</button><button type="button" data-practice="declined">Declined</button><button type="button" data-practice="interrupted">Connection lost</button><button type="button" data-practice="canceled">Canceled</button></div><p id="cloverPracticeResult" role="status">Ready for a simulated payment.</p><button type="button" id="cloverPracticeRecover" hidden>Check simulated transaction status</button><button type="button" id="cloverPracticeReset" hidden>Start another practice</button>`);
+  let state='ready';
+  const result=d.querySelector('#cloverPracticeResult'), recover=d.querySelector('#cloverPracticeRecover'), reset=d.querySelector('#cloverPracticeReset'), choices=[...d.querySelectorAll('[data-practice]')];
+  function draw(){
+   choices.forEach(b=>b.disabled=state!=='ready');
+   recover.hidden=state!=='interrupted';reset.hidden=!['approved','declined','canceled','recovered'].includes(state);
+   result.textContent={ready:'Ready for a simulated payment.',approved:'SIMULATED APPROVED. No funds collected.',declined:'SIMULATED DECLINED. No funds collected.',canceled:'SIMULATED CANCELED. No funds collected.',interrupted:'SIMULATED UNKNOWN RESULT. Check status before another attempt.',recovered:'SIMULATED STATUS: APPROVED. Do not retry. No funds collected.'}[state];
+  }
+  choices.forEach(b=>b.onclick=()=>{if(state==='ready'){state=b.dataset.practice;draw();}});
+  recover.onclick=()=>{if(state==='interrupted'){state='recovered';draw();}};
+  reset.onclick=()=>{if(['approved','declined','canceled','recovered'].includes(state)){state='ready';draw();}};
+  draw();
+ }

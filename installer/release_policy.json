@@ -1,5 +1,5 @@
 {
-  "unsigned_version": "0.93.0",
-  "authorized_on": "2026-12-25",
-  "reason": "Owner explicitly authorized unsigned distribution of v0.93.0 only, subject to all required checks passing."
+  "unsigned_version": "0.94.0",
+  "authorized_on": "2026-12-28",
+  "reason": "Owner explicitly authorized unsigned distribution of v0.94.0 only after all required checks pass."
 }

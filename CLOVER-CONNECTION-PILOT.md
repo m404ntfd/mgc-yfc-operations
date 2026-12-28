@@ -153,3 +153,7 @@ mistaken for a check originating on pos1. Install server 0.66.0 first and DESK
 - [TLS cipher guidance](https://docs.clover.com/dev/docs/faqs)
 - [Refresh-token lifecycle](https://docs.clover.com/dev/docs/use-refresh-token-to-generate-new-expiring-token)
 - [Clover 2026 approval pause](https://docs.clover.com/dev/docs/announcing-2026-clover-code-freeze)
+
+## v0.94.0 practice extension
+
+On a configured native DESK register, administrators can open Clover connection setup and select Practice card payment (simulation only). Use the fixed sample amount and choose a simulated result. An interrupted result must be checked before another practice. This demonstration has no payment transport, durable payment tracking, accounting entry, or real authorization. Do not present a card. The existing physical check remains a no-charge network preflight. POS 1 is the intended pilot; other registered, configured terminals can access the administrator-only simulation. Real card acceptance still requires a separate approved implementation.

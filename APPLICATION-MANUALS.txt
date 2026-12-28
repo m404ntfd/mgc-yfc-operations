@@ -1,4 +1,4 @@
-0.93.0
+0.94.0
 
 OFFICE
 Get started
@@ -16,7 +16,7 @@ Sign in with your own PIN or account. Clock in if prompted. Confirm the store an
 Build a sale
 Select an item by category or search. For an open price, enter the amount and choose the applicable color tag before adding. On a phone, use All products or Categories and tap View Cart to review quantities, savings and tax.
 Take payment
-Confirm the customer's round-up choice. Choose cash or store credit, verify the account for credit, and enter the amount. For split payments, check the posted amount before taking the remaining balance. Confirm change and offer a receipt.
+Confirm the customer's round-up choice. Choose cash or store credit, verify the account for credit, and enter the amount. For split payments, check the posted amount before taking the remaining balance. Confirm change and offer a receipt. Admins can open MORE > Clover connection setup for a no-charge check or practice. Never present a real card in practice.
 Finish safely
 If a payment is interrupted, check Transactions before trying again. Keep unfinished sales on hold. Reconcile the drawer before closing your shift. Use Log out when changing cashiers or Exit POS to close.
 

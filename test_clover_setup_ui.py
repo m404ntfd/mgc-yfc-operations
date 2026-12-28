@@ -75,6 +75,31 @@ def run():
             assert page.evaluate('JSON.stringify(posCurrent)') == before
             page.evaluate("document.body.dataset.retailTheme='midnight';document.documentElement.dataset.theme='dark'")
             dialog.screenshot(path=str(out/'desk-connection.png'))
+            # Practice never calls an API, changes the live cart, or invokes the reader.
+            calls=[]
+            def block_api(route):
+                calls.append(route.request.url)
+                route.abort()
+            page.route('**/api/pos/**', block_api)
+            page.locator('#cloverPractice').click()
+            practice=page.locator('dialog').filter(has_text='Clover practice - NO CHARGE')
+            expect(practice).to_be_visible()
+            for scenario, expected in [('approved','SIMULATED APPROVED'),('declined','SIMULATED DECLINED'),('canceled','SIMULATED CANCELED')]:
+                practice.locator('[data-practice='+scenario+']').click()
+                expect(practice.locator('#cloverPracticeResult')).to_contain_text(expected)
+                practice.locator('#cloverPracticeReset').click()
+            practice.locator('[data-practice=interrupted]').click()
+            expect(practice.locator('#cloverPracticeReset')).to_be_hidden()
+            expect(practice.locator('[data-practice=approved]')).to_be_disabled()
+            practice.locator('#cloverPracticeRecover').click()
+            expect(practice.locator('#cloverPracticeResult')).to_contain_text('Do not retry')
+            practice.locator('.flowClose').click()
+            page.unroute('**/api/pos/**', block_api)
+            assert page.evaluate('window.fixtureChecks') == 1
+            assert page.evaluate('JSON.stringify(posCurrent)') == before
+            with server.connect() as c:
+                assert c.execute('SELECT count(*) FROM pos_sales').fetchone()[0] == 0
+            assert not any('/api/pos/' in url and any(x in url for x in ('/cash','/credit','/payment','/sale','/clover-test')) for url in calls), calls
             # Unsaved edits cannot silently test the older saved address.
             page.locator('#cloverSettingsForm [name=address]').fill('192.168.2.51')
             page.locator('#cloverTest').click()
