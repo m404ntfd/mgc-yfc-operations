@@ -11,3 +11,5 @@ Published v0.93.0 from ce30827; all required release jobs passed.
 ## Existing follow-up
 
 Verify Print Shop public endpoint and confirm draft product prices and contents before publishing listings.
+
+- Corrected stale DESK v1.29.0 references in the all-in-one installer to v1.30.0 and added a version-consistency check. Run #263 passed five required jobs; the corrected build requires fresh validation.

@@ -25,6 +25,13 @@ def run():
     files = re.findall(r'Source: "\.\.\\dist\\([^"]+)"', source)
     files = [name.replace('{#AppVersion}', version) for name in files]
     assert len(files) == 5
+    # The suite must package and launch the same DESK version as its standalone
+    # installer and updater; catch stale references before building fixtures.
+    desk_version = re.search(r"^VERSION='([^']+)'", (root/'pos_updater.py').read_text(), re.M).group(1)
+    desk_file = 'MGC-YFC-POS-Setup-v' + desk_version + '.exe'
+    assert files[2] == desk_file
+    assert "RunInstaller('CoastYouth Retail DESK', '" + desk_file + "'" in source
+    assert 'OutputBaseFilename=' + Path(desk_file).stem in (root/'installer/pos.iss').read_text()
     roles = ['server', 'office', 'desk', 'ops', 'registration']
     flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 

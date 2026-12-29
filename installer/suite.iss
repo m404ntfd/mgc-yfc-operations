@@ -31,7 +31,7 @@ Name: "ops"; Description: "CoastYouth Retail STORE OPS (all web operations)"; Ty
 [Files]
 Source: "..\dist\MGC-YFC-Operations-Setup-v{#AppVersion}.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 Source: "..\dist\CoastYouth-Retail-OFFICE-Setup-v1.25.0.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
-Source: "..\dist\MGC-YFC-POS-Setup-v1.29.0.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "..\dist\MGC-YFC-POS-Setup-v1.30.0.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 Source: "..\dist\CoastYouth-Retail-STORE-OPS-Setup-v1.12.0.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 Source: "..\dist\CoastYouth Retail Computer Registration.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 [Code]
@@ -146,7 +146,7 @@ begin
  if CurStep <> ssPostInstall then Exit;
  if WizardIsComponentSelected('server') then RunInstaller('Operations server and controller', 'MGC-YFC-Operations-Setup-v{#AppVersion}.exe', '/NORESTART /TYPE=both', 'SERVERDIR');
  if WizardIsComponentSelected('office') then RunInstaller('CoastYouth Retail OFFICE', 'CoastYouth-Retail-OFFICE-Setup-v1.25.0.exe', '/NORESTART /FROMCOMPUTERSETUP=1', 'OFFICEDIR');
- if WizardIsComponentSelected('pos') then RunInstaller('CoastYouth Retail DESK', 'MGC-YFC-POS-Setup-v1.29.0.exe', '/NORESTART /FROMCOMPUTERSETUP=1', 'POSDIR');
+ if WizardIsComponentSelected('pos') then RunInstaller('CoastYouth Retail DESK', 'MGC-YFC-POS-Setup-v1.30.0.exe', '/NORESTART /FROMCOMPUTERSETUP=1', 'POSDIR');
  if WizardIsComponentSelected('ops') or WizardIsComponentSelected('orders') then begin
   Params := '/NORESTART /FROMCOMPUTERSETUP=1';
   if WizardIsComponentSelected('ops') then Params := Params + ' /SHOWOPS=1';
